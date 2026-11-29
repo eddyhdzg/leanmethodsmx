@@ -1,24 +1,35 @@
 import handler from "@tanstack/react-start/server-entry";
-import { englishOffPath } from "./lib/i18n";
+import { redirectTarget } from "./lib/redirects";
 import { paraglideMiddleware } from "./paraglide/server.js";
 
 /**
- * The Worker entry (cloudflare.config.ts `entrypoint`). Paraglide reads the
- * locale from the URL (`/en/...` is English, everything else Spanish) and
- * scopes it to this request.
+ * The Worker entry (cloudflare.config.ts `entrypoint`). Static files answer
+ * first; the Worker sees what they do not cover, plus `runWorkerFirst`: the
+ * old WordPress URLs and `/`.
  *
+ * Paraglide reads the locale from the URL (`/en/...` is English when
+ * FEATURE_EN is on, everything else Spanish) and scopes it to this request.
  * The handler gets the request Paraglide was given, never its de-localized
  * copy: the router de-localizes the URL itself (`rewrite` in router.tsx), and
  * doing it twice redirect-loops `/en`.
  */
 export default {
-  fetch(request: Request): Promise<Response> {
+  async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
-    const spanish404 = englishOffPath(url.pathname);
-    if (spanish404) {
-      url.pathname = spanish404;
+    const target = redirectTarget(url);
+    if (target) {
+      // A fixed site path from the map: nothing of the request goes into it.
+      return new Response(null, { status: 301, headers: { location: target } });
     }
-    const routed = spanish404 ? new Request(url, request) : request;
-    return paraglideMiddleware(routed, () => handler.fetch(routed));
+    if (url.pathname === "/") {
+      // `/` runs the Worker only so `/?sitemap.xml` can redirect: serve the
+      // prerendered page. While the build prerenders it, it does not exist
+      // yet, so render it.
+      const page = await env.ASSETS.fetch(request);
+      if (page.status !== 404) {
+        return page;
+      }
+    }
+    return paraglideMiddleware(request, () => handler.fetch(request));
   },
 };
