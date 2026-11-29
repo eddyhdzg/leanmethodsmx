@@ -52,6 +52,8 @@ export const leads = sqliteTable(
     index("leads_pending").on(t.deployEnv, t.notified, t.attempts),
     // The 10-minute window: one address's recent leads.
     index("leads_by_ip").on(t.ipHash, t.ts),
+    // /admin (brief 05): leads newest first, and counts per time range.
+    index("leads_by_ts").on(t.ts),
   ]
 );
 

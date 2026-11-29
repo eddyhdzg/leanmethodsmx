@@ -19,4 +19,5 @@ CREATE TABLE `leads` (
 );
 --> statement-breakpoint
 CREATE INDEX `leads_pending` ON `leads` (`deploy_env`,`notified`,`attempts`);--> statement-breakpoint
-CREATE INDEX `leads_by_ip` ON `leads` (`ip_hash`,`ts`);
+CREATE INDEX `leads_by_ip` ON `leads` (`ip_hash`,`ts`);--> statement-breakpoint
+CREATE INDEX `leads_by_ts` ON `leads` (`ts`);

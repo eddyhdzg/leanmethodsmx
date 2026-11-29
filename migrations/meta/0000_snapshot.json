@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "c115196c-8fac-4d05-9d94-f31b083d1fc2",
+  "id": "af781771-1b2c-4109-957d-748a2fa84d66",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "leads": {
@@ -143,6 +143,13 @@
           "name": "leads_by_ip",
           "columns": [
             "ip_hash",
+            "ts"
+          ],
+          "isUnique": false
+        },
+        "leads_by_ts": {
+          "name": "leads_by_ts",
+          "columns": [
             "ts"
           ],
           "isUnique": false
