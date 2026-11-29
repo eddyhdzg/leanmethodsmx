@@ -91,6 +91,8 @@ describe("LeadRequestSchema", () => {
     for (const page of [
       "https://elsewhere.example/",
       "//elsewhere.example",
+      "/\\elsewhere.example",
+      "/contacto\\..\\x",
       "/contacto?x=1",
       "contacto",
     ]) {

@@ -1,6 +1,6 @@
 import { env } from "cloudflare:workers";
 import { eq } from "drizzle-orm";
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { getDb } from "./db";
 import { parseServerEnv } from "./env";
 import { handleLeadRequest, retryPendingLeads } from "./leads";
@@ -110,6 +110,26 @@ async function rows() {
 beforeEach(async () => {
   await base.DB.prepare("DELETE FROM leads").run();
 });
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+/** Six leads one after another (each count must see the rows before it). */
+async function sixLeads(
+  addresses: string[],
+  prod: ReturnType<typeof production>
+): Promise<number[]> {
+  return await addresses.reduce<Promise<number[]>>(async (previous, ip) => {
+    const done = await previous;
+    const response = await handleLeadRequest(
+      post(VALID, { "cf-connecting-ip": ip }),
+      prod,
+      OPTIONS
+    );
+    return [...done, response.status];
+  }, Promise.resolve([]));
+}
 
 describe("POST /api/lead", () => {
   it("stores a valid lead, emails it and marks it notified", async () => {
@@ -227,18 +247,9 @@ describe("POST /api/lead", () => {
     const { mailer } = fakeMailer();
     const prod = production(mailer);
     const same = { "cf-connecting-ip": "203.0.113.50" };
-    // One after another: each count has to see the rows before it.
-    const statuses = await Array.from({ length: 6 }).reduce<Promise<number[]>>(
-      async (previous) => {
-        const done = await previous;
-        const response = await handleLeadRequest(
-          post(VALID, same),
-          prod,
-          OPTIONS
-        );
-        return [...done, response.status];
-      },
-      Promise.resolve([])
+    const statuses = await sixLeads(
+      Array.from({ length: 6 }, () => same["cf-connecting-ip"]),
+      prod
     );
     expect(statuses).toEqual([200, 200, 200, 200, 200, 429]);
     const elevenMinutesLater = new Date(NOW.getTime() + 11 * 60 * 1000);
@@ -317,6 +328,66 @@ describe("POST /api/lead", () => {
       OPTIONS
     );
     expect(previewLog.status).toBe(200);
+  });
+
+  it("counts an IPv6 address by its /64, so rotating within it does not help", async () => {
+    const { mailer } = fakeMailer();
+    const rotating = Array.from(
+      { length: 6 },
+      (_, i) => `2001:db8:1:2:${i.toString(16)}::${i + 1}`
+    );
+    expect(await sixLeads(rotating, production(mailer))).toEqual([
+      200, 200, 200, 200, 200, 429,
+    ]);
+  });
+
+  it("hands the row and the email to waitUntil, so a closed tab cannot cancel them", async () => {
+    const { mailer, sent } = fakeMailer();
+    const kept: Promise<unknown>[] = [];
+    const response = await handleLeadRequest(post(VALID), production(mailer), {
+      ...OPTIONS,
+      waitUntil: (work) => kept.push(work),
+    });
+    expect(response.status).toBe(200);
+    expect(kept).toHaveLength(1);
+    await Promise.all(kept);
+    expect(sent).toHaveLength(1);
+  });
+
+  it("stores a request without an address with no hash, not a placeholder", async () => {
+    const { mailer } = fakeMailer();
+    const request = post(VALID);
+    request.headers.delete("cf-connecting-ip");
+    const response = await handleLeadRequest(
+      request,
+      production(mailer),
+      OPTIONS
+    );
+    expect(response.status).toBe(200);
+    const [row] = await rows();
+    expect(row?.ipHash).toBeNull();
+  });
+
+  it("keeps the visitor's data out of a D1 failure's log line", async () => {
+    const logged: string[] = [];
+    vi.spyOn(console, "log").mockImplementation((line: unknown) => {
+      logged.push(String(line));
+    });
+    const broken = {
+      prepare() {
+        throw new Error("D1 is down");
+      },
+    };
+    const { mailer } = fakeMailer();
+    await handleLeadRequest(
+      post(VALID),
+      production(mailer, { DB: broken }),
+      OPTIONS
+    );
+    const failure = logged.find((line) => line.includes("lead.insert_failed"));
+    expect(failure).toBeDefined();
+    expect(failure).not.toContain("ana@example.com");
+    expect(failure).not.toContain("Ana López");
   });
 
   it("only logs a preview's lead, even with the real inboxes bound by mistake", async () => {

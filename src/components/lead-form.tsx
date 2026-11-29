@@ -1,5 +1,11 @@
 import type { FormEvent, ReactNode } from "react";
-import { useCallback, useId, useRef, useState } from "react";
+import {
+  useCallback,
+  useId,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { z } from "zod/mini";
 import { Button } from "@/components/ui/button";
 import { useTurnstile } from "@/hooks/use-turnstile";
@@ -149,6 +155,19 @@ function focusOnMount(node: HTMLElement | null) {
   node?.focus();
 }
 
+const noSubscription = () => () => undefined;
+const onClient = () => true;
+const onServer = () => false;
+
+/**
+ * False in the prerendered HTML, true once React runs. The send button waits
+ * for it: a native post before then would show the endpoint's JSON instead of
+ * the form's answer.
+ */
+function useHydrated(): boolean {
+  return useSyncExternalStore(noSubscription, onClient, onServer);
+}
+
 /** id and ARIA wiring for a field's control. */
 function control(prefix: string, name: LeadField, error: string | undefined) {
   const id = `${prefix}-${name}`;
@@ -211,7 +230,8 @@ export function LeadForm({ program }: LeadFormProps) {
   const formRef = useRef<HTMLFormElement>(null);
   const prefix = useId();
   const locale = getLocale();
-  const { container, reset, token } = useTurnstile(
+  const hydrated = useHydrated();
+  const { container, ensure, reset, token } = useTurnstile(
     SITE_KEY,
     LEAD_TURNSTILE_ACTION,
     locale
@@ -234,13 +254,15 @@ export function LeadForm({ program }: LeadFormProps) {
       setErrors({});
       if (SITE_KEY && !token) {
         setStatus({ state: "failed", failure: "pending" });
+        // The widget may never have loaded (a dropped request): try again.
+        ensure();
         return;
       }
       setStatus({ state: "sending" });
       // A token is good once: whatever the answer, the widget gets a new one.
       postLead(form, token, locale).then(setStatus).finally(reset);
     },
-    [token, locale, reset]
+    [token, locale, reset, ensure]
   );
 
   const onFieldInput = useCallback((event: FormEvent<HTMLFormElement>) => {
@@ -447,7 +469,7 @@ export function LeadForm({ program }: LeadFormProps) {
       ) : null}
       <Button
         className="h-11 w-full px-6 sm:w-auto sm:justify-self-start"
-        disabled={sending}
+        disabled={sending || !hydrated}
         type="submit"
       >
         {sending ? m.lead_sending() : m.lead_submit()}

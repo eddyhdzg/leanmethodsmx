@@ -61,9 +61,13 @@ describe("verifyTurnstile", () => {
 
   it("refuses a token minted for another action or host", async () => {
     const other = siteverify({ ...PASS, action: "login" });
+    expect(await verifyTurnstile({ ...CHECK, fetcher: other.fetcher })).toEqual(
+      { success: false, reason: "action-mismatch" }
+    );
+    const elsewhere = siteverify({ ...PASS, hostname: "elsewhere.example" });
     expect(
-      (await verifyTurnstile({ ...CHECK, fetcher: other.fetcher })).success
-    ).toBe(false);
+      await verifyTurnstile({ ...CHECK, fetcher: elsewhere.fetcher })
+    ).toEqual({ success: false, reason: "hostname-mismatch" });
     // Cloudflare's always-pass test secret answers like this.
     const dummy = siteverify({ success: true, hostname: "example.com" });
     expect(

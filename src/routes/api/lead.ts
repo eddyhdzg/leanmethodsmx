@@ -1,4 +1,4 @@
-import { env } from "cloudflare:workers";
+import { env, waitUntil } from "cloudflare:workers";
 import { createFileRoute } from "@tanstack/react-router";
 import { safeParseServerEnv } from "@/server/env";
 import { handleLeadRequest } from "@/server/leads";
@@ -22,6 +22,7 @@ export const Route = createFileRoute("/api/lead")({
         }
         return await handleLeadRequest(request, parsed.data, {
           siteKey: import.meta.env.VITE_TURNSTILE_SITE_KEY?.trim() || null,
+          waitUntil,
         });
       },
     },

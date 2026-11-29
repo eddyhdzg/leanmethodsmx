@@ -65,6 +65,8 @@ function loadTurnstile(): Promise<TurnstileApi> {
 export interface Turnstile {
   /** Callback ref for the widget's container. */
   container: (node: HTMLDivElement | null) => (() => void) | undefined;
+  /** Renders the widget now if it is not there (after a failed load, too). */
+  ensure: () => void;
   /** A token is good once: reset after every submit that used one. */
   reset: () => void;
   token: string | null;
@@ -82,20 +84,22 @@ export function useTurnstile(
   language: string
 ): Turnstile {
   const [token, setToken] = useState<string | null>(null);
+  const node = useRef<HTMLDivElement | null>(null);
   const widgetId = useRef<string | null>(null);
 
-  const container = useCallback(
-    (node: HTMLDivElement | null) => {
-      if (!(node && siteKey)) {
-        return;
-      }
-      let active = true;
-      const render = (api: TurnstileApi) => {
-        if (!active) {
+  const ensure = useCallback(() => {
+    const element = node.current;
+    if (!(element && siteKey) || widgetId.current) {
+      return;
+    }
+    loadTurnstile()
+      .then((api) => {
+        // Unmounted, or rendered by an earlier call, while the script loaded.
+        if (node.current !== element || widgetId.current) {
           return;
         }
         widgetId.current =
-          api.render(node, {
+          api.render(element, {
             sitekey: siteKey,
             action,
             language,
@@ -108,29 +112,36 @@ export function useTurnstile(
             "expired-callback": () => setToken(null),
             "error-callback": () => setToken(null),
           }) ?? null;
-      };
+      })
+      .catch(() => setToken(null));
+  }, [siteKey, action, language]);
+
+  const container = useCallback(
+    (element: HTMLDivElement | null) => {
+      if (!element) {
+        return;
+      }
+      node.current = element;
       const observer = new IntersectionObserver(
         (entries) => {
           if (entries.some((entry) => entry.isIntersecting)) {
             observer.disconnect();
-            loadTurnstile()
-              .then(render)
-              .catch(() => setToken(null));
+            ensure();
           }
         },
         { rootMargin: NEAR }
       );
-      observer.observe(node);
+      observer.observe(element);
       return () => {
-        active = false;
         observer.disconnect();
+        node.current = null;
         if (widgetId.current) {
           window.turnstile?.remove(widgetId.current);
           widgetId.current = null;
         }
       };
     },
-    [siteKey, action, language]
+    [ensure]
   );
 
   const reset = useCallback(() => {
@@ -140,5 +151,5 @@ export function useTurnstile(
     }
   }, []);
 
-  return { container, reset, token };
+  return { container, ensure, reset, token };
 }

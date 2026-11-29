@@ -33,6 +33,8 @@ type LeadError =
 
 const NO_STORE = { "cache-control": "no-store" };
 const COUNTRY = /^[A-Z]{2}$/u;
+/** The limiter's key for requests that carry no address (local runs only). */
+const NO_ADDRESS = "no-address";
 
 function reply(status: number, error?: LeadError, fields?: string[]): Response {
   const body = error
@@ -43,6 +45,17 @@ function reply(status: number, error?: LeadError, fields?: string[]): Response {
 
 function log(event: string, details: Record<string, unknown> = {}): void {
   console.log(JSON.stringify({ event, ...details }));
+}
+
+/**
+ * A D1 failure for the logs. Drizzle's own message repeats the query with its
+ * bound values, which are the visitor's data; the cause is D1's error alone.
+ */
+function dbError(error: unknown): string {
+  if (error instanceof Error && error.cause instanceof Error) {
+    return error.cause.message;
+  }
+  return error instanceof Error ? error.name : "unknown error";
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -68,8 +81,29 @@ function foreignOrigin(request: Request): boolean {
   return origin !== null && origin !== new URL(request.url).origin;
 }
 
-function clientIp(request: Request): string {
-  return request.headers.get("cf-connecting-ip") ?? "unknown";
+/**
+ * Who the limits count: an IPv4 address, or the /64 an IPv6 address sits in
+ * (one subscriber gets a whole /64, so per-address keys would let a bot
+ * rotate). Null when the request carries no address, as in a local run.
+ */
+function addressKey(request: Request): string | null {
+  const ip = request.headers.get("cf-connecting-ip");
+  if (!ip?.includes(":") || ip.includes(".")) {
+    return ip;
+  }
+  const [head = "", tail] = ip.toLowerCase().split("::");
+  const left = head ? head.split(":") : [];
+  const right = tail ? tail.split(":") : [];
+  const zeros = tail === undefined ? 0 : 8 - left.length - right.length;
+  const groups = [
+    ...left,
+    ...Array.from({ length: zeros }, () => "0"),
+    ...right,
+  ];
+  const prefix = groups
+    .slice(0, 4)
+    .map((group) => Number.parseInt(group, 16).toString(16));
+  return `${prefix.join(":")}::/64`;
 }
 
 function countryOf(request: Request): string | null {
@@ -94,6 +128,11 @@ export interface LeadRequestOptions {
   now?: Date;
   /** The build's public VITE_TURNSTILE_SITE_KEY: no key, no widget. */
   siteKey: string | null;
+  /**
+   * `waitUntil` from cloudflare:workers. A visitor who closes the tab cancels
+   * the request's own work; handed to it, the row and the email still finish.
+   */
+  waitUntil?: (work: Promise<unknown>) => void;
 }
 
 /**
@@ -155,7 +194,7 @@ async function overWindowLimit(
       .where(and(eq(leads.ipHash, ipHash), gt(leads.ts, since)));
     return (row?.n ?? 0) >= WINDOW_LIMIT;
   } catch (error) {
-    log("lead.window_unreadable", { error: String(error) });
+    log("lead.window_unreadable", { error: dbError(error) });
     return false;
   }
 }
@@ -164,7 +203,7 @@ function newLead(
   data: LeadRequest,
   request: Request,
   env: ServerEnv,
-  ipHash: string,
+  ipHash: string | null,
   now: Date
 ): Lead {
   return {
@@ -193,7 +232,7 @@ async function insertLead(db: Db, lead: Lead): Promise<boolean> {
     await db.insert(leads).values(lead);
     return true;
   } catch (error) {
-    log("lead.insert_failed", { id: lead.id, error: String(error) });
+    log("lead.insert_failed", { id: lead.id, error: dbError(error) });
     return false;
   }
 }
@@ -206,7 +245,7 @@ async function recordAttempt(db: Db, id: string, sent: boolean): Promise<void> {
       .set({ notified: sent, attempts: sql`${leads.attempts} + 1` })
       .where(eq(leads.id, id));
   } catch (error) {
-    log("lead.update_failed", { id, sent, error: String(error) });
+    log("lead.update_failed", { id, sent, error: dbError(error) });
   }
 }
 
@@ -241,8 +280,9 @@ async function storeAndSend(
 /**
  * POST /api/lead, in order: JSON (400) → honeypot (200, dropped) → another
  * site's Origin (403) → schema (400) → rate limit binding, 5 a minute per
- * address (429) → Turnstile (403) → 5 leads per address in 10 minutes (429)
- * → D1 row → email → `notified`.
+ * address or IPv6 /64 (429) → Turnstile (403) → 5 stored leads per address
+ * in 10 minutes (429) → D1 row and email at once (kept alive with
+ * `waitUntil`) → `notified`.
  */
 export async function handleLeadRequest(
   request: Request,
@@ -265,8 +305,8 @@ export async function handleLeadRequest(
     const fields = parsed.error.issues.map((issue) => issue.path.join("."));
     return reply(400, "invalid", [...new Set(fields)]);
   }
-  const ip = clientIp(request);
-  if (await overBurstLimit(env, ip)) {
+  const address = addressKey(request);
+  if (await overBurstLimit(env, address ?? NO_ADDRESS)) {
     return reply(429, "rate_limited");
   }
   const token = parsed.data.turnstileToken;
@@ -275,15 +315,17 @@ export async function handleLeadRequest(
   }
   const db = getDb(env.DB);
   const now = options.now ?? new Date();
-  const ipHash = await sha256(ip);
-  if (await overWindowLimit(db, ipHash, now)) {
+  const ipHash = address ? await sha256(address) : null;
+  if (ipHash && (await overWindowLimit(db, ipHash, now))) {
     return reply(429, "rate_limited");
   }
-  return await storeAndSend(
+  const work = storeAndSend(
     db,
     env,
     newLead(parsed.data, request, env, ipHash, now)
   );
+  options.waitUntil?.(work);
+  return await work;
 }
 
 export interface RetrySummary {

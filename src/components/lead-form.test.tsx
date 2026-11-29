@@ -5,6 +5,8 @@ import { LeadForm } from "./lead-form";
 // The prerendered HTML is what ships, so the server render is what counts.
 
 // The value of the one <option> marked selected, whatever the attribute order.
+const SUBMIT_DISABLED =
+  /<button[^>]* type="submit"[^>]* disabled=""|<button[^>]* disabled=""[^>]* type="submit"/u;
 const SELECTED = /<option(?=[^>]* selected="")[^>]* value="(?<value>[^"]*)"/u;
 
 describe("LeadForm", () => {
@@ -36,5 +38,10 @@ describe("LeadForm", () => {
     }
     expect(html).toContain('href="/aviso-de-privacidad"');
     expect(html).toContain('name="website"');
+  });
+
+  it("keeps the send button off until React runs", () => {
+    // A native post before hydration would show the endpoint's JSON.
+    expect(renderToString(<LeadForm />)).toMatch(SUBMIT_DISABLED);
   });
 });

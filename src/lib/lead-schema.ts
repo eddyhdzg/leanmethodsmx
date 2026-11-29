@@ -64,8 +64,9 @@ const SPACES = /\s+/gu;
 const LINE_BREAKS = /\r\n?/gu;
 const PHONE = /^\+?[\d\s().-]+$/u;
 const NON_DIGITS = /\D/gu;
-// A site path, never another origin (`//host`), a query or a fragment.
-const PAGE_PATH = /^\/(?!\/)[^\s?#]*$/u;
+// A site path, never another origin (`//host`, or `/\host`, which URL
+// parsing reads as `//host`), a query or a fragment.
+const PAGE_PATH = /^\/(?![/\\])[^\s?#\\]*$/u;
 
 /** Collapses every whitespace run, line breaks included, into one space. */
 function oneLine(value: string): string {

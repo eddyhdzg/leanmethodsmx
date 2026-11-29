@@ -125,6 +125,8 @@ test("field errors are Spanish, beside each field, and focus the first", async (
 test("the form works from the keyboard alone", async ({ page }) => {
   const bodies = await answerLeads(page, [200]);
   await page.goto("/contacto");
+  // The prerendered button waits for React, so Enter never posts natively.
+  await expect(page.getByRole("button", { name: "Enviar" })).toBeEnabled();
   await page.getByLabel("Nombre").focus();
   await page.keyboard.type("Ana López");
   await page.keyboard.press("Tab");

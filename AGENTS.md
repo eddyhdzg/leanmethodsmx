@@ -24,7 +24,7 @@ their installed sources or docs before framework work, never guess an API.
 | `src/content/`            | Zod schemas for Page, Program, Cohort, the seeded fixtures, and the cohort date rules  |
 | `src/server/`             | Worker-only code: env, D1 + Drizzle, handlers. Tested inside workerd                    |
 | `src/lib/`                | Shared helpers: `cn`, public env, locale helpers, the admin roles and pageview rules    |
-| `src/hooks/`              | React hooks: the pageview beacon                                                        |
+| `src/hooks/`              | React hooks: the pageview beacon, the lazy Turnstile widget of the lead form            |
 | `src/styles/app.css`      | Tailwind 4 theme: the brand and shadcn tokens, light first                              |
 | `messages/`, `project.inlang/` | Paraglide catalog, one JSON per locale. `src/paraglide/` is generated, not committed |
 | `migrations/`             | D1 migrations from `pnpm db:generate`. The release applies them                         |
