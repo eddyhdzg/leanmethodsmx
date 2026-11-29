@@ -1,4 +1,6 @@
 import { z } from "zod";
+import type { Contact } from "../content/schema.ts";
+import { ContactSchema } from "../content/schema.ts";
 
 /**
  * Build-time flags and values, read by vite.config.ts and cloudflare.config.ts
@@ -20,6 +22,23 @@ const optional = <T extends z.ZodType<string, string>>(schema: T) =>
     .default("")
     .transform((value) => value || null);
 
+/** JSON in an env var: unset is `null`, malformed JSON fails the build. */
+const json = z
+  .string()
+  .trim()
+  .default("")
+  .transform((value, ctx): unknown => {
+    if (!value) {
+      return null;
+    }
+    try {
+      return JSON.parse(value);
+    } catch {
+      ctx.addIssue("must be JSON");
+      return z.NEVER;
+    }
+  });
+
 const BuildEnvSchema = z.object({
   /** English routes, switch and sitemap entries (M3). */
   FEATURE_EN: flag,
@@ -37,6 +56,8 @@ const BuildEnvSchema = z.object({
   LEAD_BCC: optional(z.email()),
   /** The only inbox a preview may send leads to. Unset, previews only log. */
   LEAD_TEST_RECIPIENT: optional(z.email()),
+  /** Public contact details (ContactSchema) as JSON. Repository variable only. */
+  PUBLIC_CONTACT: json.pipe(ContactSchema.nullable()),
 });
 
 export type BuildEnv = z.infer<typeof BuildEnvSchema>;
@@ -72,4 +93,31 @@ export function leadMailVars(env: BuildEnv, preview: boolean): LeadMailVars {
     LEAD_BCC: env.LEAD_BCC,
     LEAD_TEST_RECIPIENT: null,
   };
+}
+
+/** Production's origin until the domain moves (M4: https://leanmethods.com.mx). */
+export const PRODUCTION_URL = "https://leanmethodsmx.eddyhdzg.workers.dev";
+
+/** What a build knows about the site it serves (vite.config.ts `__SITE__`). */
+export interface Site {
+  contact: Contact | null;
+  /** Off on PR previews: noindex header and meta, disallow-all robots.txt. */
+  indexable: boolean;
+  /** Origin of every canonical, og:url, sitemap and llms.txt link. No slash. */
+  url: string;
+}
+
+/**
+ * A preview build points at its own host, so its links, OG images and `.md`
+ * twins resolve on the preview, and it asks not to be indexed.
+ */
+export function siteFor(env: BuildEnv): Site {
+  if (env.PR_NUMBER) {
+    return {
+      url: `https://leanmethodsmx-pr-${env.PR_NUMBER}.eddyhdzg.workers.dev`,
+      indexable: false,
+      contact: env.PUBLIC_CONTACT,
+    };
+  }
+  return { url: PRODUCTION_URL, indexable: true, contact: env.PUBLIC_CONTACT };
 }

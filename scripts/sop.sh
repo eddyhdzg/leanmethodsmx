@@ -9,7 +9,7 @@ set -uo pipefail
 cd "$(dirname "$0")/.."
 
 WANT_WORKER=8   # vitest project "worker": workerd + local D1
-WANT_UNIT=27    # vitest project "unit", in EACH of the three time zones
+WANT_UNIT=57    # vitest project "unit", in EACH of the three time zones
 WANT_PAGES=1    # prerendered HTML pages today
 TARGET_PAGES=13 # the 13 public Spanish pages, once brief 02 lands
 
@@ -68,6 +68,8 @@ if pnpm build >/dev/null 2>&1; then
   else
     bad "prerendered: $PAGES page(s), expected >= $WANT_PAGES"
   fi
+  # Titles, canonicals, OG cards, sitemap, robots, llms.txt and the JS budget.
+  gate "SEO and agent files (check-seo)" node scripts/check-seo.ts
 else
   bad "build failed"
 fi

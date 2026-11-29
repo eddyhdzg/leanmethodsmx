@@ -1,5 +1,6 @@
 import handler from "@tanstack/react-start/server-entry";
 import { englishOffPath } from "./lib/i18n";
+import { agentResponse, withIndexing } from "./lib/seo/agent-files";
 import { paraglideMiddleware } from "./paraglide/server.js";
 
 /**
@@ -10,15 +11,23 @@ import { paraglideMiddleware } from "./paraglide/server.js";
  * The handler gets the request Paraglide was given, never its de-localized
  * copy: the router de-localizes the URL itself (`rewrite` in router.tsx), and
  * doing it twice redirect-loops `/en`.
+ *
+ * Agent files (robots.txt, sitemap.xml, llms*.txt, `.md` twins) answer before
+ * the router. On a preview every response also carries `X-Robots-Tag:
+ * noindex`; static assets get it from the build's `_headers`.
  */
+function route(request: Request): Promise<Response> {
+  const url = new URL(request.url);
+  const spanish404 = englishOffPath(url.pathname);
+  if (spanish404) {
+    url.pathname = spanish404;
+  }
+  const routed = spanish404 ? new Request(url, request) : request;
+  return paraglideMiddleware(routed, () => handler.fetch(routed));
+}
+
 export default {
-  fetch(request: Request): Promise<Response> {
-    const url = new URL(request.url);
-    const spanish404 = englishOffPath(url.pathname);
-    if (spanish404) {
-      url.pathname = spanish404;
-    }
-    const routed = spanish404 ? new Request(url, request) : request;
-    return paraglideMiddleware(routed, () => handler.fetch(routed));
+  async fetch(request: Request): Promise<Response> {
+    return withIndexing(agentResponse(request) ?? (await route(request)));
   },
 };

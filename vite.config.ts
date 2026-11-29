@@ -5,9 +5,11 @@ import tailwindcss from "@tailwindcss/vite";
 import { tanstackStart } from "@tanstack/react-start/plugin/vite";
 import viteReact from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
-import { parseBuildEnv } from "./src/lib/build-env.ts";
+import { ogImages } from "./scripts/og-images.ts";
+import { parseBuildEnv, siteFor } from "./src/lib/build-env.ts";
 
 const buildEnv = parseBuildEnv(process.env);
+const site = siteFor(buildEnv);
 
 // TanStack Start on Cloudflare Workers. Plugin order matters: Paraglide
 // compiles the catalog, then Tailwind, cloudflare() wraps the SSR environment,
@@ -18,7 +20,11 @@ export default defineConfig({
   },
   // A bare global, not import.meta.env: vitest turns import.meta.env defines
   // into strings ("false" is truthy), while a global keeps the boolean.
-  define: { __FEATURE_EN__: JSON.stringify(buildEnv.FEATURE_EN) },
+  define: {
+    __FEATURE_EN__: JSON.stringify(buildEnv.FEATURE_EN),
+    // Origin, indexing and public contact of this build (siteFor).
+    __SITE__: JSON.stringify(site),
+  },
   plugins: [
     paraglideVitePlugin({
       project: "./project.inlang",
@@ -42,7 +48,21 @@ export default defineConfig({
         crawlLinks: true,
         autoSubfolderIndex: false,
       },
+      // The agent files, written as static files (src/lib/seo/agent-files.ts
+      // answers them). The crawl from "/" finds the pages. `.md` twins stay
+      // in the Worker: no link reaches them for the crawler to follow.
+      pages: [
+        "/",
+        "/robots.txt",
+        "/sitemap.xml",
+        "/llms.txt",
+        "/llms-full.txt",
+      ].map((path) => ({ path })),
+      // Ours lists hreflang alternates and lastmod from the content.
+      sitemap: { enabled: false },
     }),
     viteReact(),
+    // After the prerender: a 1200x630 card per page, `_headers` on previews.
+    ogImages(site),
   ],
 });

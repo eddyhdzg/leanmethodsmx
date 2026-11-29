@@ -1,5 +1,23 @@
 import { describe, expect, it } from "vitest";
-import { leadMailVars, parseBuildEnv } from "./build-env";
+import {
+  leadMailVars,
+  PRODUCTION_URL,
+  parseBuildEnv,
+  siteFor,
+} from "./build-env";
+
+// Example values only: the real contact lives in a repository variable.
+const CONTACT = {
+  email: "hola@example.com",
+  telephone: "+1-555-0100",
+  address: {
+    streetAddress: "1 Example St",
+    addressLocality: "Springfield",
+    addressRegion: "IL",
+    postalCode: "62701",
+    addressCountry: "US",
+  },
+};
 
 const INBOXES = {
   LEAD_RECIPIENT: "leads@example.com",
@@ -17,6 +35,7 @@ describe("parseBuildEnv", () => {
       LEAD_RECIPIENT: null,
       LEAD_BCC: null,
       LEAD_TEST_RECIPIENT: null,
+      PUBLIC_CONTACT: null,
     });
   });
 
@@ -28,6 +47,7 @@ describe("parseBuildEnv", () => {
         VITE_TURNSTILE_SITE_KEY: " 0x4AAAAAAGX6EDQCuHjMIuyA ",
         PR_NUMBER: "12",
         ...INBOXES,
+        PUBLIC_CONTACT: JSON.stringify(CONTACT),
       })
     ).toEqual({
       FEATURE_EN: true,
@@ -35,6 +55,7 @@ describe("parseBuildEnv", () => {
       VITE_TURNSTILE_SITE_KEY: "0x4AAAAAAGX6EDQCuHjMIuyA",
       PR_NUMBER: "12",
       ...INBOXES,
+      PUBLIC_CONTACT: CONTACT,
     });
   });
 
@@ -55,6 +76,34 @@ describe("parseBuildEnv", () => {
     expect(() => parseBuildEnv({ FEATURE_EN: "yes" })).toThrow();
     expect(() => parseBuildEnv({ PR_NUMBER: "abc" })).toThrow();
     expect(() => parseBuildEnv({ LEAD_BCC: "not-an-address" })).toThrow();
+    expect(() => parseBuildEnv({ PUBLIC_CONTACT: "{not json" })).toThrow();
+    expect(() =>
+      parseBuildEnv({
+        PUBLIC_CONTACT: JSON.stringify({ ...CONTACT, telephone: "5550100" }),
+      })
+    ).toThrow();
+  });
+});
+
+describe("siteFor", () => {
+  it("serves production indexable at its workers.dev origin", () => {
+    expect(siteFor(parseBuildEnv({}))).toEqual({
+      url: PRODUCTION_URL,
+      indexable: true,
+      contact: null,
+    });
+  });
+
+  it("points a preview at its own host and keeps it out of search", () => {
+    const env = parseBuildEnv({
+      PR_NUMBER: "12",
+      PUBLIC_CONTACT: JSON.stringify(CONTACT),
+    });
+    expect(siteFor(env)).toEqual({
+      url: "https://leanmethodsmx-pr-12.eddyhdzg.workers.dev",
+      indexable: false,
+      contact: CONTACT,
+    });
   });
 });
 

@@ -91,6 +91,7 @@ jobs:
           CF_SEND_EMAIL: ${{ vars.CF_SEND_EMAIL }}
           FEATURE_EN: ${{ vars.FEATURE_EN }}
           LEAD_TEST_RECIPIENT: ${{ vars.LEAD_TEST_RECIPIENT }}
+          PUBLIC_CONTACT: ${{ vars.PUBLIC_CONTACT }}
         run: pnpm build
 
       - name: Deploy the preview Worker
@@ -181,6 +182,8 @@ jobs:
     env:
       BASE_URL: ${{ needs.preview.outputs.url }}
       FEATURE_EN: ${{ vars.FEATURE_EN }}
+      # The e2e derives the expected site from it: a preview is noindex.
+      PR_NUMBER: ${{ github.event.number }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -206,8 +209,14 @@ jobs:
       - name: Playwright + axe
         run: pnpm e2e
 
+      # The templates the preview's sitemap lists. LHCI_PREVIEW skips the
+      # crawlability audit (previews are noindex) and adds the JS budget,
+      # which only a compressed deploy can measure.
       - name: Lighthouse (mobile)
-        run: pnpm exec lhci autorun --collect.url="$BASE_URL/"
+        run: |
+          curl -fsS "$BASE_URL/sitemap.xml" -o "$RUNNER_TEMP/sitemap.xml"
+          LHCI_BASE_URL="$BASE_URL" LHCI_SITEMAP="$RUNNER_TEMP/sitemap.xml" LHCI_PREVIEW=1 \
+            pnpm exec lhci autorun
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()

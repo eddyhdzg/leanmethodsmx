@@ -1,10 +1,15 @@
 import { fileURLToPath } from "node:url";
 import { cloudflareTest, readD1Migrations } from "@cloudflare/vitest-plugin";
 import { defineConfig } from "vitest/config";
+import { parseBuildEnv, siteFor } from "./src/lib/build-env.ts";
 
 const alias = { "@": fileURLToPath(new URL("./src", import.meta.url)) };
 // Every build today has English off (vite.config.ts defines the same global).
-const define = { __FEATURE_EN__: "false" };
+const define = {
+  __FEATURE_EN__: "false",
+  // A production build with no contact set (vite.config.ts defines the same).
+  __SITE__: JSON.stringify(siteFor(parseBuildEnv({}))),
+};
 
 // The migrations the release applies to production, applied here to a local
 // D1 (test/apply-migrations.ts), so a test exercises the DDL that ships.

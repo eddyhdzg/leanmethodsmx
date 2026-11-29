@@ -32,6 +32,7 @@ nothing. All are set except `GOOGLE_SERVICE_ACCOUNT_JSON` and
 | `LEAD_TEST_RECIPIENT`         | variable | The only inbox a preview may mail. Unset: previews only log leads    | preview builds only |
 | `CF_WEB_ANALYTICS_TOKEN`      | variable | Web Analytics beacon token (brief 05)                                | brief 05 |
 | `FEATURE_EN`                  | variable | `true` once English ships (M3)                                       | builds |
+| `PUBLIC_CONTACT`              | variable | Public email, phone and address as JSON (`ContactSchema`); the Organization JSON-LD reads it. Unset: no contact in the JSON-LD | builds |
 
 The D1 database id is pinned in `cloudflare.config.ts` and `release.yml`, not
 read from a variable, so nothing can point a migration at another database.
@@ -63,8 +64,17 @@ Empty values are skipped. Nothing pushes secrets from a laptop.
 2. `cf deploy --prebuilt --no-provision` (never creates a resource), then
    pushes the Worker secrets onto it ([Secrets](#secrets)).
 3. Smokes it (`scripts/smoke.mjs`), runs Playwright + axe and Lighthouse
-   (mobile, at least 95 in every category) against the preview URL.
+   (mobile, at least 95 in every category, `llms.txt` valid, at most 120 KiB
+   of transferred JS) against the preview URL, one page per template the
+   sitemap lists (`lighthouserc.mjs`).
 4. Writes the URL into one sticky PR comment (`<!-- pr-preview -->`).
+
+A preview never gets indexed: its build (`PR_NUMBER` set) points every
+canonical, OG card, sitemap and llms.txt link at its own host, ships a
+disallow-all `robots.txt`, a `<meta name="robots" content="noindex">` and a
+`_headers` file that sends `X-Robots-Tag: noindex` on static assets, and the
+Worker adds the same header to everything it answers (`withIndexing`,
+`src/lib/seo/agent-files.ts`). Production stays indexable.
 
 Closing the PR deletes the Worker and sweeps any other `leanmethodsmx-pr-*`
 Worker whose PR is closed (`scripts/sweep-preview-workers.mjs`). A PR whose
@@ -130,7 +140,9 @@ stops reading the old shape is live. Tests apply the same files to a local D1.
 home page is Spanish HTML with a title, its stylesheet holds compiled
 utilities and self-hosted fonts, `/api/health` reaches D1 and reports the
 expected `DEPLOY_ENV` and version (and, on a preview, that leads never route
-to the real inbox), unknown paths are 404, and `/en/` follows `FEATURE_EN`.
+to the real inbox), unknown paths are 404, `/en/` follows `FEATURE_EN`, and
+the agent files answer: robots.txt names the absolute sitemap, llms.txt lists
+`/index.md`, the twin is Markdown, and only a preview says noindex.
 It retries while isolates settle.
 
 ## Rollback
@@ -167,4 +179,5 @@ Optional features stay off until their flag is set at build time
   `/en/api` included, is the Spanish 404 (`src/server.ts`).
 - **At M4** (domain move): set `workersDev` and `previewUrls` to `false` and
   add the domain in `cloudflare.config.ts`; the next release applies them
-  (step 6 above).
+  (step 6 above). Point `PRODUCTION_URL` (`src/lib/build-env.ts`) at the
+  domain in the same PR: canonicals, the sitemap and llms.txt follow it.

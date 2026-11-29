@@ -23,7 +23,7 @@ their installed sources or docs before framework work, never guess an API.
 | `src/components/`         | React components; `ui/` is shadcn on Base UI (`components.json`)                        |
 | `src/content/`            | Zod schemas for Page, Program, Cohort, the seeded fixtures, and the cohort date rules  |
 | `src/server/`             | Worker-only code: env, D1 + Drizzle, handlers. Tested inside workerd                    |
-| `src/lib/`                | Shared helpers: `cn`, public env, locale helpers                                        |
+| `src/lib/`                | Shared helpers: `cn`, public env, locale helpers. `seo/`: head tags, JSON-LD, agent files |
 | `src/styles/app.css`      | Tailwind 4 theme: the brand and shadcn tokens, light first                              |
 | `messages/`, `project.inlang/` | Paraglide catalog, one JSON per locale. `src/paraglide/` is generated, not committed |
 | `migrations/`             | D1 migrations from `pnpm db:generate`. The release applies them                         |
@@ -53,6 +53,9 @@ Code:
 - Cohort dates are calendar days in Monterrey (`src/content/cohort.ts`). Never
   read the host's day. Date code gets a test, and `pnpm test` runs it under
   UTC, America/Chicago and Australia/Sydney.
+- Every public route's head comes from `pageHead()` (`src/lib/seo/head.ts`):
+  title, description, canonical, hreflang, OG and the `.md` twin. Heads run in
+  the browser too, so pass them plain data, never the Zod content layer.
 - Spanish (es-MX) is the base locale. UI text lives in `messages/*.json`; no
   English string on a Spanish page.
 - D1 bills rows scanned: every new query gets an index or a stated reason it
@@ -128,6 +131,10 @@ Git and PRs:
   (`autoSubfolderIndex: false` in vite.config.ts) so the asset router serves
   `/page` and 307s `/page/` to it; the default `page/index.html` would do the
   opposite of the router. The English home is the one exception: `/en/`.
+- Canonicals, OG cards, the sitemap and llms.txt use the build's own origin
+  (`siteFor` in `src/lib/build-env.ts`): a preview points at itself and is
+  noindex. Public contact details come only from `PUBLIC_CONTACT`; this repo is
+  public.
 - `src/paraglide/` and `.cloudflare/` are generated (`pnpm i18n`,
   `cf workers types`) and gitignored; `src/routeTree.gen.ts` is generated and
   committed.

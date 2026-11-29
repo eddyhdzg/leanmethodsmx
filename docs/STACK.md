@@ -55,6 +55,7 @@ palette (03), Better Auth (05).
 | **TypeScript, Node**              | Types; scripts run on Node 24 directly (`.ts` through Node's type stripping), no runner package  | [docs](https://www.typescriptlang.org)            |
 | **vitest + @cloudflare/vitest-plugin** | Worker code runs its tests inside workerd against a local D1; pure code runs in Node under three time zones | [docs](https://developers.cloudflare.com/workers/testing/vitest-integration/) |
 | **@playwright/test + @axe-core/playwright** | End-to-end and accessibility checks. **Approved by Eddy on 2026-11-28 for e2e and axe only, never scraping** | [docs](https://playwright.dev) |
+| **fontkit, sharp**                | Build-time OG cards (`scripts/og-images.ts`): fontkit turns the self-hosted Newsreader and Montserrat into glyph paths, sharp rasterizes the SVG to PNG. Dev only. Added by brief 06, pending Eddy's OK | [docs](https://github.com/foliojs/fontkit) |
 | **Lighthouse CI**                 | Mobile scores, at least 95 in every category, on each PR preview. Approved by Eddy on 2026-11-28 | [docs](https://github.com/GoogleChrome/lighthouse-ci) |
 | **GitHub Actions**                | CI, one preview Worker per PR, the production canary on every push to `main`                     | [docs](https://docs.github.com/actions)           |
 
