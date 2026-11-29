@@ -1,0 +1,285 @@
+name: Production release
+
+# Every push to main: wait for CI on the same commit, upload a new version,
+# bookmark D1 and apply migrations, send the version 10% of traffic, smoke it,
+# then 100%, then re-apply the script settings. A failure after the 10% shift
+# rolls traffic back to the previous version. Runbook:
+# docs/sop/deploy.md#production.
+#
+# Run it by hand (Actions, Production release, Run workflow) to release main
+# again, for example after changing workersDev, previewUrls or observability.
+#
+# Without the CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID repository
+# secrets, the gate ends green with a notice and nothing deploys.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: production-release
+  # Never cancel: a cancelled run could leave traffic on the 10% split.
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  # No telemetry from the CLIs, and no runtime fetch of cf.json by Miniflare.
+  DO_NOT_TRACK: "1"
+  CLOUDFLARE_CF_FETCH_ENABLED: "false"
+  WORKER: leanmethodsmx
+  SITE_URL: https://leanmethodsmx.eddyhdzg.workers.dev
+  D1_DATABASE_ID: 588df4bb-5601-4580-9945-24190dc24e39
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    # The wait below allows up to 200 x 10 s, past CI's own 25 minutes and
+    # some queueing.
+    timeout-minutes: 40
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      ready: ${{ steps.creds.outputs.ready }}
+    steps:
+      - name: Check Cloudflare credentials
+        id: creds
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -n "$CLOUDFLARE_API_TOKEN" ] && [ -n "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice title=Release skipped::CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID are not set. Nothing was deployed. Setup: docs/sop/deploy.md#one-time-setup"
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Wait for CI on this commit
+        if: steps.creds.outputs.ready == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          line=missing
+          for _ in $(seq 1 200); do
+            line=$(gh run list --workflow ci.yml --commit "$GITHUB_SHA" --limit 20 --json event,status,conclusion \
+              --jq '[.[] | select(.event == "push")][0] | if . == null then "missing" elif .status != "completed" then "pending" else .conclusion end') || line=lookup-failed
+            case "$line" in
+              success) exit 0 ;;
+              missing|pending|lookup-failed) sleep 10 ;;
+              *) echo "::error::CI on $GITHUB_SHA finished as $line"; exit 1 ;;
+            esac
+          done
+          echo "::error::CI on $GITHUB_SHA did not finish (last state: $line)"
+          exit 1
+
+  release:
+    needs: gate
+    if: needs.gate.outputs.ready == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    # Secrets reach only the steps that call Cloudflare, never install or
+    # build, which run third-party code.
+    env:
+      # The build flags and values, from repository variables. Empty means
+      # off. The lead inboxes reach production builds only.
+      VITE_TURNSTILE_SITE_KEY: ${{ vars.TURNSTILE_SITE_KEY }}
+      CF_SEND_EMAIL: ${{ vars.CF_SEND_EMAIL }}
+      FEATURE_EN: ${{ vars.FEATURE_EN }}
+      LEAD_RECIPIENT: ${{ vars.LEAD_RECIPIENT }}
+      LEAD_BCC: ${{ vars.LEAD_BCC }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - run: pnpm build
+
+      # The version serving traffic now is the rollback target. Only "no such
+      # Worker" (API code 10007) means a first release; anything else that
+      # cannot be read stops the release rather than skip the canary.
+      - name: Read the current deployment
+        id: previous
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          if pnpm exec cf workers deployments list --worker "$WORKER" > deployments.json 2> deployments.err; then
+            list='(if type == "array" then . else (.deployments // .result.deployments // null) end)'
+            if ! jq -e "$list | type == \"array\"" deployments.json > /dev/null; then
+              echo "::error::cannot read the deployment list"; cat deployments.json; exit 1
+            fi
+            # The first deployment serves traffic; its largest share is the
+            # version to roll back to.
+            prev=$(jq -r "${list}[0].versions // [] | max_by(.percentage) | .version_id // empty" deployments.json)
+            if [ -z "$prev" ] && [ "$(jq "$list | length" deployments.json)" != "0" ]; then
+              echo "::error::cannot read the serving version"; cat deployments.json; exit 1
+            fi
+          elif grep -q '10007' deployments.err; then
+            prev=""
+          else
+            cat deployments.err
+            exit 1
+          fi
+          echo "previous=$prev" >> "$GITHUB_OUTPUT"
+          echo "Previous version: ${prev:-none (first release)}" >> "$GITHUB_STEP_SUMMARY"
+
+      # The Worker's secrets go up WITH the version (--secrets-file), before
+      # any traffic moves: the first deploy that declares a secret already
+      # has it, and a 100% secret PUT never bypasses the canary. Only the
+      # names cloudflare.config.ts declares are uploaded.
+      - name: Write the secrets file
+        env:
+          TURNSTILE_SECRET_KEY: ${{ secrets.TURNSTILE_SECRET_KEY }}
+          BETTER_AUTH_SECRET: ${{ secrets.BETTER_AUTH_SECRET }}
+          CF_ANALYTICS_API_TOKEN: ${{ secrets.CF_ANALYTICS_API_TOKEN }}
+        run: node scripts/push-secrets.mjs --file "$RUNNER_TEMP/secrets.json"
+
+      # Uploaded before D1 is touched: a refused upload (a missing secret, a
+      # conflict) leaves the database as it was.
+      - name: Upload the version
+        id: upload
+        if: steps.previous.outputs.previous != ''
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          pnpm exec cf workers versions create --prebuilt --worker "$WORKER" \
+            --secrets-file "$RUNNER_TEMP/secrets.json" \
+            --tag "$GITHUB_SHA" --message "main $GITHUB_SHA" > version.txt 2>&1 || { cat version.txt; exit 1; }
+          cat version.txt
+          id=$(grep -oiE 'worker version id:[[:space:]]*[0-9a-f-]{36}' version.txt | grep -oiE '[0-9a-f-]{36}$' | head -1 || true)
+          if [ -z "$id" ]; then
+            echo "::error::no Worker Version ID in the upload output"
+            exit 1
+          fi
+          echo "version=$id" >> "$GITHUB_OUTPUT"
+          echo "Uploaded version: \`$id\`" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Bookmark D1, then apply migrations
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          pnpm exec cf d1 time-travel get-bookmark "$D1_DATABASE_ID" > bookmark.json
+          bookmark=$(jq -r '.bookmark // .result.bookmark // empty' bookmark.json)
+          if [ -z "$bookmark" ]; then
+            echo "::error::no D1 Time Travel bookmark; migrations not applied"
+            exit 1
+          fi
+          {
+            echo "D1 bookmark before migrations: \`$bookmark\`"
+            echo "Restore (from CI credentials): \`pnpm exec cf d1 time-travel restore $D1_DATABASE_ID --bookmark $bookmark --force\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "$bookmark" > d1-bookmark.txt
+          pnpm exec cf d1 migrations apply "$D1_DATABASE_ID" --dir migrations
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: d1-bookmark
+          path: d1-bookmark.txt
+          if-no-files-found: ignore
+
+      # No version to split traffic with: deploy at 100%.
+      - name: First release
+        id: first
+        if: steps.previous.outputs.previous == ''
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          pnpm exec cf deploy --prebuilt --no-provision --worker "$WORKER" \
+            --secrets-file "$RUNNER_TEMP/secrets.json" \
+            --tag "$GITHUB_SHA" --message "main $GITHUB_SHA"
+
+      - name: Smoke the first release
+        if: steps.first.outcome == 'success'
+        timeout-minutes: 5
+        env:
+          SMOKE_DEPLOY_ENV: production
+          SMOKE_FEATURE_EN: ${{ vars.FEATURE_EN }}
+        run: node scripts/smoke.mjs "$SITE_URL"
+
+      - name: Shift 10 percent
+        id: shift
+        if: steps.upload.outcome == 'success'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          NEW: ${{ steps.upload.outputs.version }}
+          PREV: ${{ steps.previous.outputs.previous }}
+        run: |
+          pnpm exec cf workers deployments create --worker "$WORKER" --strategy percentage \
+            --versions "[{\"version_id\":\"$NEW\",\"percentage\":10},{\"version_id\":\"$PREV\",\"percentage\":90}]"
+
+      # Every request pinned to the new version with a version override.
+      - name: Smoke the new version
+        if: steps.shift.outcome == 'success'
+        timeout-minutes: 10
+        env:
+          SMOKE_VERSION_ID: ${{ steps.upload.outputs.version }}
+          SMOKE_DEPLOY_ENV: production
+          SMOKE_FEATURE_EN: ${{ vars.FEATURE_EN }}
+        run: node scripts/smoke.mjs "$SITE_URL"
+
+      - name: Shift 100 percent
+        id: full
+        if: steps.shift.outcome == 'success'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          NEW: ${{ steps.upload.outputs.version }}
+        run: |
+          pnpm exec cf workers deployments create --worker "$WORKER" --strategy percentage \
+            --versions "[{\"version_id\":\"$NEW\",\"percentage\":100}]"
+
+      # Script settings are not part of a version: `versions create` sends
+      # none. Re-apply workers.dev, preview URLs and observability from this
+      # build, and fail unless Cloudflare reads observability back. No
+      # rollback here: the version already serves all traffic.
+      - name: Apply the script settings
+        if: steps.full.outcome == 'success' || steps.first.outcome == 'success'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          pnpm exec cf workers triggers deploy --prebuilt --worker "$WORKER"
+          node scripts/apply-observability.mjs "$WORKER"
+
+      # Also when the 10% shift itself failed or was cancelled after Cloudflare
+      # applied it.
+      - name: Roll back to the previous version
+        if: (failure() || cancelled()) && steps.shift.outcome != 'skipped' && steps.full.outcome != 'success'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          PREV: ${{ steps.previous.outputs.previous }}
+        run: |
+          pnpm exec cf workers deployments create --worker "$WORKER" --strategy percentage \
+            --bypass-deployment-checks \
+            --versions "[{\"version_id\":\"$PREV\",\"percentage\":100}]"
+          echo "Rolled back to \`$PREV\`. D1 was not reverted: restore from the bookmark above if a migration caused this." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Remove the secrets file
+        if: always()
+        run: rm -f "$RUNNER_TEMP/secrets.json"

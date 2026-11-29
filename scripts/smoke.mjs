@@ -1,0 +1,169 @@
+#!/usr/bin/env node
+/**
+ * Post-deploy smoke: `node scripts/smoke.mjs <base-url>`.
+ *
+ * Only what a running Worker can answer belongs here; anything a unit test
+ * can assert lives in a unit test. Green builds have shipped a Worker with no
+ * compiled CSS and one that redirected forever (eddyhdzg, 2026-08/09), so
+ * this asks the deployed thing.
+ *
+ * Env:
+ *   SMOKE_VERSION_ID  pin every request to this Worker version (release canary)
+ *   SMOKE_WORKER      Worker name the pin applies to (default leanmethodsmx)
+ *   SMOKE_DEPLOY_ENV  expected DEPLOY_ENV: preview or production (optional)
+ *   SMOKE_FEATURE_EN  "true" or "1" when the build has English on (as the
+ *                     build reads FEATURE_EN, src/lib/build-env.ts)
+ */
+
+const base = (process.argv[2] ?? "").replace(/\/$/u, "");
+const VERSION_ID = (process.env.SMOKE_VERSION_ID ?? "").trim();
+const WORKER = (process.env.SMOKE_WORKER ?? "leanmethodsmx").trim();
+const DEPLOY_ENV = (process.env.SMOKE_DEPLOY_ENV ?? "").trim();
+const FEATURE_EN = ["1", "true"].includes(process.env.SMOKE_FEATURE_EN ?? "");
+
+const TITLE = /<title[^>]*>(?<title>[^<]+)<\/title>/u;
+const STYLESHEET = /href="(?<href>\/assets\/[^"]+\.css)"/gu;
+const UTILITY = /\.text-wordmark\s*\{/u;
+const FONT_FACE = /@font-face/u;
+const FONT_URL = /url\("?(?<url>\/assets\/[^")]+\.woff2)"?\)/u;
+
+// A fresh deploy does not flip every isolate at once, and a new preview's
+// workers.dev name can take a moment: retry before failing.
+const ATTEMPTS = 8;
+const SETTLE_MS = 5000;
+
+const headers = {
+  "user-agent": "leanmethodsmx-smoke",
+  ...(VERSION_ID
+    ? {
+        "cloudflare-workers-version-overrides": `${WORKER}="${VERSION_ID}"`,
+      }
+    : {}),
+};
+
+async function get(path) {
+  return await fetch(`${base}${path}`, {
+    headers,
+    redirect: "manual",
+    signal: AbortSignal.timeout(30_000),
+  });
+}
+
+async function checkHome(add) {
+  const res = await get("/");
+  const type = res.headers.get("content-type") ?? "none";
+  const html = res.status === 200 ? await res.text() : "";
+  add(
+    "home is Spanish HTML",
+    res.status === 200 &&
+      type.startsWith("text/html") &&
+      html.includes('<html lang="es-MX"'),
+    `${res.status} ${type} bytes=${html.length}`
+  );
+  const title = TITLE.exec(html)?.groups?.title ?? "";
+  add("home has a title", title.length > 0, JSON.stringify(title));
+  return html;
+}
+
+// A build once shipped stylesheet URLs that held only tokens and zero
+// compiled utilities. Assert on the content, and on the self-hosted fonts.
+async function checkAssets(add, html) {
+  const sheets = [...html.matchAll(STYLESHEET)].map((m) => m.groups?.href);
+  add("home links a stylesheet", sheets.length > 0, `${sheets.length} sheets`);
+  const css = sheets[0] ? await (await get(sheets[0])).text() : "";
+  add(
+    "stylesheet has compiled utilities",
+    UTILITY.test(css) && FONT_FACE.test(css),
+    `bytes=${css.length}`
+  );
+  const font = FONT_URL.exec(css)?.groups?.url;
+  const fontRes = font ? await get(font) : null;
+  add(
+    "fonts are self-hosted",
+    fontRes?.status === 200,
+    `${font ?? "no woff2 url"} -> ${fontRes?.status ?? "none"}`
+  );
+}
+
+async function checkHealth(add) {
+  const res = await get("/api/health");
+  const body = (await res.json().catch(() => null)) ?? {};
+  add(
+    "health reaches D1",
+    res.status === 200 && body.status === "ok" && body.db === "ok",
+    `${res.status} ${JSON.stringify(body)}`
+  );
+  checkHealthExpectations(add, body);
+}
+
+// What this deploy must report, beyond being up.
+function checkHealthExpectations(add, body) {
+  if (DEPLOY_ENV) {
+    add(
+      "health deploy env",
+      body.deployEnv === DEPLOY_ENV,
+      `${body.deployEnv} expected ${DEPLOY_ENV}`
+    );
+  }
+  if (DEPLOY_ENV === "preview") {
+    // A preview mails only LEAD_TEST_RECIPIENT, or logs. Never the inbox.
+    add(
+      "preview never routes leads to the real inbox",
+      body.leads === "test-inbox" || body.leads === "log",
+      `leads=${body.leads}`
+    );
+  }
+  if (VERSION_ID) {
+    add(
+      "health answers from the pinned version",
+      body.version?.id === VERSION_ID,
+      `${body.version?.id} expected ${VERSION_ID}`
+    );
+  }
+}
+
+async function checkRouting(add) {
+  const missing = await get("/no-existe-esta-pagina");
+  add("unknown path is a 404", missing.status === 404, `${missing.status}`);
+  const en = await get("/en/");
+  add(
+    `/en/ is ${FEATURE_EN ? "on" : "off"}`,
+    en.status === (FEATURE_EN ? 200 : 404),
+    `${en.status}`
+  );
+}
+
+async function pass() {
+  const failures = [];
+  const add = (name, ok, detail) => {
+    console.log(`  ${ok ? "ok  " : "FAIL"}  ${name}: ${detail}`);
+    if (!ok) {
+      failures.push(`${name}: ${detail}`);
+    }
+  };
+  try {
+    const html = await checkHome(add);
+    await checkAssets(add, html);
+    await checkHealth(add);
+    await checkRouting(add);
+  } catch (error) {
+    failures.push(`threw: ${error}`);
+  }
+  return failures;
+}
+
+if (!base) {
+  console.error("usage: smoke.mjs <base-url>");
+  process.exit(1);
+}
+let failures = await pass();
+for (let attempt = 1; attempt < ATTEMPTS && failures.length > 0; attempt += 1) {
+  console.log(`  -- ${failures.length} failure(s), retrying in ${SETTLE_MS}ms`);
+  await new Promise((resolve) => setTimeout(resolve, SETTLE_MS));
+  failures = await pass();
+}
+if (failures.length > 0) {
+  console.error(`\nsmoke: ${failures.length} failure(s) against ${base}`);
+  process.exit(1);
+}
+console.log(`\nsmoke: all checks passed against ${base}`);
