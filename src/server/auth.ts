@@ -10,6 +10,7 @@ import type { ServerEnv } from "./env";
 import type { StrictLimit } from "./rate-limit";
 import { limitFirst, limitStrictly } from "./rate-limit";
 import { account, session, user, verification } from "./schema";
+import { turnstileSecret } from "./turnstile";
 
 /**
  * Better Auth for /admin (brief 05): magic link only, sessions in D1, an
@@ -48,7 +49,7 @@ const SITEVERIFY_TIMEOUT_MS = 10_000;
 
 type AuthEnv = Pick<
   ServerEnv,
-  "DB" | "ADMIN_EMAILS" | "EMAIL" | "TURNSTILE_SECRET_KEY"
+  "DB" | "ADMIN_EMAILS" | "DEPLOY_ENV" | "EMAIL" | "TURNSTILE_SECRET_KEY"
 > & { BETTER_AUTH_SECRET: string };
 
 interface MagicLink {
@@ -160,7 +161,7 @@ async function passesTurnstile(
   request: Request
 ): Promise<boolean> {
   const token = request.headers.get("x-turnstile-token");
-  const secret = env.TURNSTILE_SECRET_KEY;
+  const secret = turnstileSecret(env);
   if (!(token && secret)) {
     return false;
   }

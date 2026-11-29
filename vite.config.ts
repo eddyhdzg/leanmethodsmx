@@ -10,6 +10,7 @@ import { ogImages } from "./scripts/og-images.ts";
 import {
   parseBuildEnv,
   siteFor,
+  turnstileSiteKey,
   webAnalyticsToken,
 } from "./src/lib/build-env.ts";
 
@@ -37,6 +38,10 @@ export default defineConfig({
     __CF_WEB_ANALYTICS_TOKEN__: JSON.stringify(webAnalyticsToken(buildEnv)),
     // This build's origin, and whether it may be indexed (siteFor).
     __SITE__: JSON.stringify(site),
+    // Previews always show Turnstile's test key (turnstileSiteKey).
+    "import.meta.env.VITE_TURNSTILE_SITE_KEY": JSON.stringify(
+      turnstileSiteKey(buildEnv) ?? ""
+    ),
   },
   plugins: [
     paraglideVitePlugin({

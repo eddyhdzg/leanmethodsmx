@@ -82,12 +82,13 @@ jobs:
       # PR_NUMBER makes cloudflare.config.ts build leanmethodsmx-pr-<n>:
       # DEPLOY_ENV=preview, no declared secrets. LEAD_RECIPIENT and LEAD_BCC
       # are never passed here: a preview may only mail LEAD_TEST_RECIPIENT,
-      # and without it only logs leads.
+      # and without it only logs leads. No Turnstile key either: a preview
+      # build always ships Cloudflare's test key (turnstileSiteKey) and its
+      # Worker verifies with the test secret, so QA can send a lead.
       - name: Build
         if: steps.creds.outputs.ready == 'true'
         env:
           PR_NUMBER: ${{ github.event.number }}
-          VITE_TURNSTILE_SITE_KEY: ${{ vars.TURNSTILE_SITE_KEY }}
           CF_SEND_EMAIL: ${{ vars.CF_SEND_EMAIL }}
           FEATURE_EN: ${{ vars.FEATURE_EN }}
           LEAD_TEST_RECIPIENT: ${{ vars.LEAD_TEST_RECIPIENT }}
@@ -113,13 +114,13 @@ jobs:
 
       # A deploy keeps only the secrets the config declares, and a preview
       # declares none, so they go back on after every deploy. Empty values are
-      # skipped: a no-op until the repository secrets exist.
+      # skipped: a no-op until the repository secrets exist. Never the real
+      # TURNSTILE_SECRET_KEY: previews verify with Cloudflare's test secret.
       - name: Push preview secrets
         if: steps.creds.outputs.ready == 'true'
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          TURNSTILE_SECRET_KEY: ${{ secrets.TURNSTILE_SECRET_KEY }}
           BETTER_AUTH_SECRET: ${{ secrets.BETTER_AUTH_SECRET }}
           CF_ANALYTICS_API_TOKEN: ${{ secrets.CF_ANALYTICS_API_TOKEN }}
           ADMIN_EMAILS: ${{ secrets.ADMIN_EMAILS }}

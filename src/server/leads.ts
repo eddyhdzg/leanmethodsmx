@@ -16,7 +16,7 @@ import {
 } from "./rate-limit";
 import type { Lead } from "./schema";
 import { leads } from "./schema";
-import { verifyTurnstile } from "./turnstile";
+import { turnstileSecret, verifyTurnstile } from "./turnstile";
 
 type Db = ReturnType<typeof getDb>;
 
@@ -111,7 +111,7 @@ async function passesTurnstile(
   options: LeadRequestOptions,
   token: string | undefined
 ): Promise<boolean> {
-  const secret = env.TURNSTILE_SECRET_KEY;
+  const secret = turnstileSecret(env);
   if (!(options.siteKey && secret)) {
     if (options.siteKey) {
       log("lead.turnstile_off", { reason: "no TURNSTILE_SECRET_KEY" });

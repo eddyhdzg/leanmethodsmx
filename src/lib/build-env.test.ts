@@ -4,6 +4,8 @@ import {
   PRODUCTION_URL,
   parseBuildEnv,
   siteFor,
+  TURNSTILE_TEST_SITE_KEY,
+  turnstileSiteKey,
   webAnalyticsToken,
 } from "./build-env";
 
@@ -109,6 +111,28 @@ describe("siteFor", () => {
       url: "https://leanmethodsmx-pr-12.eddyhdzg.workers.dev",
       indexable: false,
     });
+  });
+});
+
+describe("turnstileSiteKey", () => {
+  const REAL_KEY = "0x4AAAAAAGX6EDQCuHjMIuyA";
+
+  it("ships production's real key, or none", () => {
+    expect(
+      turnstileSiteKey(parseBuildEnv({ VITE_TURNSTILE_SITE_KEY: REAL_KEY }))
+    ).toBe(REAL_KEY);
+    expect(turnstileSiteKey(parseBuildEnv({}))).toBeNull();
+  });
+
+  it("ships the always-pass test key on every preview, real key or not", () => {
+    const env = parseBuildEnv({
+      PR_NUMBER: "12",
+      VITE_TURNSTILE_SITE_KEY: REAL_KEY,
+    });
+    expect(turnstileSiteKey(env)).toBe(TURNSTILE_TEST_SITE_KEY);
+    expect(turnstileSiteKey(parseBuildEnv({ PR_NUMBER: "12" }))).toBe(
+      "1x00000000000000000000AA"
+    );
   });
 });
 

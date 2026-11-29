@@ -85,6 +85,18 @@ export function webAnalyticsToken(env: BuildEnv): string | null {
   return env.PR_NUMBER ? null : env.CF_WEB_ANALYTICS_TOKEN;
 }
 
+/** Cloudflare's always-pass Turnstile test site key, a public value. */
+export const TURNSTILE_TEST_SITE_KEY = "1x00000000000000000000AA";
+
+/**
+ * The Turnstile widget key a build ships. Every preview gets the test key
+ * (its Worker verifies with the test secret, src/server/turnstile.ts), so QA
+ * can send a lead there; production gets its real key, or none.
+ */
+export function turnstileSiteKey(env: BuildEnv): string | null {
+  return env.PR_NUMBER ? TURNSTILE_TEST_SITE_KEY : env.VITE_TURNSTILE_SITE_KEY;
+}
+
 /**
  * The lead inboxes a Worker build is given. Production gets the real ones; a
  * preview gets only LEAD_TEST_RECIPIENT, so no preview code can ever mail the

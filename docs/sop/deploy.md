@@ -24,12 +24,12 @@ a release refuses to upload until all three are set.
 | ----------------------------- | -------- | -------------------------------------------------------------------- | ------- |
 | `CLOUDFLARE_API_TOKEN`        | secret   | Token for this account: Workers Scripts Edit, D1 Edit, Account Analytics Read | every deploy step |
 | `CLOUDFLARE_ACCOUNT_ID`       | secret   | `109e7b284e1891b3a16c1a649f5f3143`                                    | every deploy step |
-| `TURNSTILE_SECRET_KEY`        | secret   | The widget's secret, never in the repo                               | Worker secret |
+| `TURNSTILE_SECRET_KEY`        | secret   | The widget's secret, never in the repo                               | production Worker secret (previews use the test secret) |
 | `BETTER_AUTH_SECRET`          | secret   | Magic-link sessions (brief 05)                                       | Worker secret |
 | `CF_ANALYTICS_API_TOKEN`      | secret   | RUM numbers on /admin (brief 05)                                     | Worker secret |
 | `ADMIN_EMAILS`                | secret   | Comma-separated addresses that may open /admin (brief 05). A secret, so no address is in the repo or a build log | Worker secret |
 | `GOOGLE_SERVICE_ACCOUNT_JSON` | secret   | Docs and Sheet sync (brief 02). Not set yet; the sync skips without it | brief 02's workflow |
-| `TURNSTILE_SITE_KEY`          | variable | `0x4AAAAAAGX6EDQCuHjMIuyA`, becomes `VITE_TURNSTILE_SITE_KEY`        | builds |
+| `TURNSTILE_SITE_KEY`          | variable | `0x4AAAAAAGX6EDQCuHjMIuyA`, becomes `VITE_TURNSTILE_SITE_KEY`        | production builds (previews ship the test key) |
 | `CF_SEND_EMAIL`               | variable | `1` adds the `EMAIL` binding                                         | builds |
 | `LEAD_RECIPIENT`, `LEAD_BCC`  | variable | Production's lead inbox and its backup copy                          | production builds only |
 | `LEAD_TEST_RECIPIENT`         | variable | The only inbox a preview may mail. Unset: previews only log leads    | preview builds only |
@@ -55,6 +55,8 @@ is the only path they take, in CI only:
   brief that starts using one only declares it there.
 - **Previews** declare none (a first deploy is never refused) and get every
   secret PUT right after each deploy, since a deploy drops undeclared ones.
+  The one exception is `TURNSTILE_SECRET_KEY`: a preview verifies with
+  Cloudflare's public test secret instead ([toggles](#toggles)).
 
 Empty values are skipped. Nothing pushes secrets from a laptop.
 
@@ -231,11 +233,15 @@ Optional features stay off until their flag is set at build time
 - **Turnstile**: `TURNSTILE_SITE_KEY` set makes production declare
   `TURNSTILE_SECRET_KEY`, and the release uploads it with the version. Keep
   the secret set whenever the variable is: a release that declares a secret
-  refuses to upload without it. Previews never declare it; CI pushes it after
-  each preview deploy. The lead form shows the widget once it nears the
-  viewport, and `/api/lead` enforces it when the build has the site key and
-  the Worker the secret; a preview missing the secret only logs that it
-  skipped the check.
+  refuses to upload without it. The lead form shows the widget once it nears
+  the viewport, and `/api/lead` enforces it when the build has the site key
+  and the Worker the secret. Every preview uses Cloudflare's always-pass test
+  keys instead (site key `1x00000000000000000000AA`, secret
+  `1x0000000000000000000000000000000AA`, both public): the build ships the
+  test site key (`turnstileSiteKey`) and the Worker verifies with the test
+  secret whenever `DEPLOY_ENV=preview` (`turnstileSecret`), so QA can send a
+  lead, which goes only to `LEAD_TEST_RECIPIENT` (or is only logged). The
+  real secret never reaches a preview.
 - **Email Sending**: `CF_SEND_EMAIL=1` adds the `EMAIL` binding, allowed to
   send only from `leads@eddyhdzg.com` and `noreply@eddyhdzg.com` (sending is
   enabled on `eddyhdzg.com`).
