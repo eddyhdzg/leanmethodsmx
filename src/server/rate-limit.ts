@@ -71,11 +71,12 @@ function tooMany(retryAfterS: number): Response {
 
 /**
  * The cheap first gate: the Rate Limiting binding, approximate and counted
- * per Cloudflare location. Same semantics as TC-25's shared helper:
- * - no binding: production answers 503 rather than run unlimited (a config
+ * per Cloudflare location.
+ * - No binding: production answers 503 rather than run unlimited (a config
  *   mistake the release smoke catches); a preview logs it and goes on.
- * - `limit()` throws: logged, and the request goes on everywhere. A binding
- *   that throws must not block every request, nor fail every canary.
+ * - `limit()` throws: logged, and the request goes on everywhere, to
+ *   `limitStrictly`'s D1 count, which still limits it. A binding that throws
+ *   must not block every request, nor roll back every canary.
  */
 export async function limitFirst(
   binding: RateLimit | undefined,

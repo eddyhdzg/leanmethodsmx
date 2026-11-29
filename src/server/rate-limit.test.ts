@@ -166,8 +166,9 @@ describe("limitFirst", () => {
 
   it("lets the request by, everywhere, when the binding throws", async () => {
     vi.spyOn(console, "error").mockImplementation(() => undefined);
-    // A binding that throws must not block every request, nor fail every
-    // release canary (TC-25's smoke refuses a 503).
+    // A binding that throws must not block every request, nor roll back
+    // every release canary (the smoke refuses a 503); limitStrictly's D1
+    // count still limits what gets through.
     const throwing = {
       limit: () => Promise.reject(new Error("rate limiter down")),
     };
