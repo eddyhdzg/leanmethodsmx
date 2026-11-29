@@ -118,18 +118,42 @@ afterEach(() => {
 /** Six leads one after another (each count must see the rows before it). */
 async function sixLeads(
   addresses: string[],
-  prod: ReturnType<typeof production>
+  prod: ReturnType<typeof production>,
+  options = OPTIONS
 ): Promise<number[]> {
   return await addresses.reduce<Promise<number[]>>(async (previous, ip) => {
     const done = await previous;
     const response = await handleLeadRequest(
       post(VALID, { "cf-connecting-ip": ip }),
       prod,
-      OPTIONS
+      options
     );
     return [...done, response.status];
   }, Promise.resolve([]));
 }
+
+/** The binding's count per key, without its wall-clock minute. */
+function countingLimiter(limit: number) {
+  const counts = new Map<string, number>();
+  return {
+    counts,
+    limit({ key }: RateLimitOptions) {
+      const seen = (counts.get(key) ?? 0) + 1;
+      counts.set(key, seen);
+      return Promise.resolve({ success: seen <= limit });
+    },
+  };
+}
+
+/** An IPv6 /64 no other test (or earlier run) has used. */
+function freshNetwork(): string {
+  const [a = 0, b = 0] = crypto.getRandomValues(new Uint16Array(2));
+  return `2001:db8:${a.toString(16)}:${b.toString(16)}::1`;
+}
+
+const ELEVEN_FAILED_TOKENS_THEN_LIMITED = [
+  403, 403, 403, 403, 403, 429, 429, 429, 429, 429, 429,
+];
 
 describe("POST /api/lead", () => {
   it("stores a valid lead, emails it and marks it notified", async () => {
@@ -200,6 +224,75 @@ describe("POST /api/lead", () => {
     expect(response.status).toBe(200);
     expect(await rows()).toEqual([]);
     expect(sent).toEqual([]);
+  });
+
+  it("limits first: the 11th request in a minute is a 429 even with a bad token", async () => {
+    const { mailer, sent } = fakeMailer();
+    const limiter = countingLimiter(5);
+    const ip = "203.0.113.77";
+    const statuses = await sixLeads(
+      Array.from({ length: 11 }, () => ip),
+      production(mailer, { LEAD_RATE_LIMITER: limiter }),
+      { ...OPTIONS, fetcher: siteverifyFail }
+    );
+    // Five failed Turnstile checks, then the limiter, before Turnstile.
+    expect(statuses).toEqual(ELEVEN_FAILED_TOKENS_THEN_LIMITED);
+    expect([...limiter.counts.keys()]).toEqual([`/api/lead:${ip}`]);
+    expect(sent).toEqual([]);
+    expect(await rows()).toEqual([]);
+  });
+
+  it("does the same with the real binding from cloudflare.config.ts", async () => {
+    // The binding counts in wall-clock minutes: start clear of a boundary.
+    const intoMinute = Date.now() % 60_000;
+    if (intoMinute > 50_000) {
+      await new Promise((resolve) => setTimeout(resolve, 60_100 - intoMinute));
+    }
+    const { mailer } = fakeMailer();
+    const statuses = await sixLeads(
+      Array.from({ length: 11 }, () => freshNetwork()),
+      production(mailer, { LEAD_RATE_LIMITER: base.LEAD_RATE_LIMITER }),
+      { ...OPTIONS, fetcher: siteverifyFail }
+    );
+    // Every request from its own /64: none is limited.
+    expect(statuses).toEqual(Array.from({ length: 11 }, () => 403));
+    const network = freshNetwork();
+    const same = await sixLeads(
+      Array.from({ length: 11 }, () => network),
+      production(mailer, { LEAD_RATE_LIMITER: base.LEAD_RATE_LIMITER }),
+      { ...OPTIONS, fetcher: siteverifyFail }
+    );
+    expect(same).toEqual(ELEVEN_FAILED_TOKENS_THEN_LIMITED);
+  }, 20_000);
+
+  it("limits before reading the body: a limited flood never sees a 400", async () => {
+    const { mailer } = fakeMailer();
+    const response = await handleLeadRequest(
+      post("not json"),
+      production(mailer, { LEAD_RATE_LIMITER: deny }),
+      OPTIONS
+    );
+    expect(response.status).toBe(429);
+  });
+
+  it("refuses in production without the binding, and goes on in a preview", async () => {
+    const { mailer } = fakeMailer();
+    const missing = await handleLeadRequest(
+      post(VALID),
+      production(mailer, { LEAD_RATE_LIMITER: undefined }),
+      OPTIONS
+    );
+    expect(missing.status).toBe(503);
+    expect(await rows()).toEqual([]);
+    const preview = await handleLeadRequest(
+      post(VALID),
+      production(mailer, {
+        LEAD_RATE_LIMITER: undefined,
+        DEPLOY_ENV: "preview",
+      }),
+      OPTIONS
+    );
+    expect(preview.status).toBe(200);
   });
 
   it("answers 429 when the rate limiter says no", async () => {

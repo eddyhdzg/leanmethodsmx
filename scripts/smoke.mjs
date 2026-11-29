@@ -123,7 +123,9 @@ function checkHealthExpectations(add, body) {
 }
 
 // The lead form is served, and its endpoint answers. An empty body is refused
-// before the rate limiter, Turnstile or D1: nothing is stored or sent.
+// before Turnstile or D1: nothing is stored or sent. The limiter counts first,
+// so a smoke that retries more than 5 times a minute gets 429, which proves
+// the endpoint answers just as well.
 async function checkLeads(add) {
   const contact = await get("/contacto");
   const html = contact.status === 200 ? await contact.text() : "";
@@ -140,9 +142,12 @@ async function checkLeads(add) {
     signal: AbortSignal.timeout(30_000),
   });
   const body = (await res.json().catch(() => null)) ?? {};
+  const refused =
+    (res.status === 400 && body.error === "invalid") ||
+    (res.status === 429 && body.error === "rate_limited");
   add(
     "/api/lead refuses an empty body",
-    res.status === 400 && body.error === "invalid",
+    refused,
     `${res.status} ${JSON.stringify(body)}`
   );
 }

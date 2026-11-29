@@ -35,6 +35,8 @@ const NO_STORE = { "cache-control": "no-store" };
 const COUNTRY = /^[A-Z]{2}$/u;
 /** The limiter's key for requests that carry no address (local runs only). */
 const NO_ADDRESS = "no-address";
+/** Part of the limiter's key, as the shared limiter helper will key it. */
+const ROUTE = "/api/lead";
 
 function reply(status: number, error?: LeadError, fields?: string[]): Response {
   const body = error
@@ -167,14 +169,24 @@ async function passesTurnstile(
   return result.success;
 }
 
-/** The binding's minute: 5 requests per address. */
-async function overBurstLimit(env: ServerEnv, key: string): Promise<boolean> {
-  if (!env.LEAD_RATE_LIMITER) {
-    log("lead.limiter_off", { reason: "no LEAD_RATE_LIMITER binding" });
-    return false;
+/**
+ * The first check, before the body is read or Turnstile asked: 5 requests a
+ * minute per address (or IPv6 /64) on this route, so a flood gets 429, never
+ * 400 or 403. Without the binding production refuses (503) instead of
+ * running unlimited; a preview logs it and goes on.
+ */
+async function limitFirst(
+  env: ServerEnv,
+  address: string | null
+): Promise<Response | null> {
+  const limiter = env.LEAD_RATE_LIMITER;
+  if (!limiter) {
+    log("lead.limiter_missing", { deployEnv: env.DEPLOY_ENV });
+    return env.DEPLOY_ENV === "production" ? reply(503, "unavailable") : null;
   }
-  const { success } = await env.LEAD_RATE_LIMITER.limit({ key });
-  return !success;
+  const key = `${ROUTE}:${address ?? NO_ADDRESS}`;
+  const { success } = await limiter.limit({ key });
+  return success ? null : reply(429, "rate_limited");
 }
 
 /**
@@ -278,17 +290,22 @@ async function storeAndSend(
 }
 
 /**
- * POST /api/lead, in order: JSON (400) → honeypot (200, dropped) → another
- * site's Origin (403) → schema (400) → rate limit binding, 5 a minute per
- * address or IPv6 /64 (429) → Turnstile (403) → 5 stored leads per address
- * in 10 minutes (429) → D1 row and email at once (kept alive with
- * `waitUntil`) → `notified`.
+ * POST /api/lead, in order: rate limit binding, 5 a minute per address or
+ * IPv6 /64 (429; 503 in production without it) → JSON (400) → honeypot
+ * (200, dropped) → another site's Origin (403) → schema (400) → Turnstile
+ * (403) → 5 stored leads per address in 10 minutes (429) → D1 row and email
+ * at once (kept alive with `waitUntil`) → `notified`.
  */
 export async function handleLeadRequest(
   request: Request,
   env: ServerEnv,
   options: LeadRequestOptions
 ): Promise<Response> {
+  const address = addressKey(request);
+  const limited = await limitFirst(env, address);
+  if (limited) {
+    return limited;
+  }
   const body = await readJson(request);
   if (!isRecord(body)) {
     return reply(400, "invalid");
@@ -304,10 +321,6 @@ export async function handleLeadRequest(
   if (!parsed.success) {
     const fields = parsed.error.issues.map((issue) => issue.path.join("."));
     return reply(400, "invalid", [...new Set(fields)]);
-  }
-  const address = addressKey(request);
-  if (await overBurstLimit(env, address ?? NO_ADDRESS)) {
-    return reply(429, "rate_limited");
   }
   const token = parsed.data.turnstileToken;
   if (!(await passesTurnstile(request, env, options, token))) {

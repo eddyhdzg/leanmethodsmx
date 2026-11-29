@@ -110,12 +110,14 @@ the dashboard.
 ## Lead mail
 
 `POST /api/lead` (brief 04, `src/server/leads.ts`) takes the contact form
-and, in order: drops a filled honeypot with a 200, refuses another site's
-`Origin` (403), validates the body with the form's own schema (400), counts
-the sender's address with the `LEAD_RATE_LIMITER` binding, 5 a minute (429),
+and, in order: counts the sender's address (IPv6: its /64) with the
+`LEAD_RATE_LIMITER` binding, 5 a minute, before anything else, so a flood
+gets 429 and never reaches the body or Turnstile (a production Worker without
+the binding answers 503); drops a filled honeypot with a 200; refuses another
+site's `Origin` (403); validates the body with the form's own schema (400);
 checks Turnstile when the build has a site key and the Worker the secret
-(403), allows 5 stored leads per address in 10 minutes (a D1 count, 429), then
-writes the D1 row and sends the email at once. The email goes from
+(403); allows 5 stored leads per address in 10 minutes (a D1 count, 429);
+then writes the D1 row and sends the email at once. The email goes from
 `leads@eddyhdzg.com`, Reply-To the visitor.
 
 No lead is lost to a failed send: the row keeps `notified = false`, and the
@@ -163,7 +165,8 @@ home page is Spanish HTML with a title, its stylesheet holds compiled
 utilities and self-hosted fonts, `/api/health` reaches D1 and reports the
 expected `DEPLOY_ENV` and version (and, on a preview, that leads never route
 to the real inbox), `/contacto` serves the form and `/api/lead` refuses an
-empty body with a 400 (nothing is stored or sent), a signed-out `/admin`
+empty body with a 400 (or a 429 once the limiter has counted 5 in a minute;
+nothing is stored or sent), a signed-out `/admin`
 redirects to `/admin/entrar` (so it is never a static file) and that page is
 `noindex`, unknown paths are 404, and `/en/` follows `FEATURE_EN`. It retries
 while isolates settle.

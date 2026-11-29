@@ -41,9 +41,9 @@ const ServerEnvSchema = z.object({
     .object({ id: z.string(), tag: z.string() })
     .partial()
     .optional(),
-  // Bursts on /api/lead, 5 a minute per address (src/server/leads.ts).
-  // cloudflare.config.ts always binds it; optional like the others, so an
-  // env without it reads as "no burst limit", never as a crash.
+  // /api/lead's first check, 5 a minute per address (src/server/leads.ts).
+  // cloudflare.config.ts always binds it. Optional like the others so a
+  // hand-built env parses; without it production answers 503, not unlimited.
   LEAD_RATE_LIMITER: z
     .custom<RateLimit>(isRateLimit, "LEAD_RATE_LIMITER must be a rate limit")
     .optional(),
