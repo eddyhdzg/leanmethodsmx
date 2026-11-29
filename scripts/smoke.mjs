@@ -173,6 +173,30 @@ async function checkAdmin(add) {
   );
 }
 
+// Production refuses sign-in with a 503 rate-limiter-unavailable when it has
+// no AUTH_RATE_LIMITER to ask (limitFirst, src/server/rate-limit.ts): such a
+// version locks the owners out, so it must not take traffic. A preview never
+// refuses. No Turnstile token and an example.com address: nothing is stored
+// or sent beyond the limiter's own short-lived count row.
+async function checkAuthLimiter(add) {
+  if (DEPLOY_ENV !== "production") {
+    return;
+  }
+  const res = await fetch(`${base}/api/auth/sign-in/magic-link`, {
+    method: "POST",
+    headers: { ...headers, "content-type": "application/json" },
+    body: JSON.stringify({ email: "smoke@example.com" }),
+    redirect: "manual",
+    signal: AbortSignal.timeout(30_000),
+  });
+  const body = await res.json().catch(() => null);
+  add(
+    "sign-in is not refused for lack of a rate limiter",
+    body?.error !== "rate-limiter-unavailable",
+    `${res.status} ${JSON.stringify(body)}`
+  );
+}
+
 async function checkRouting(add) {
   const missing = await get("/no-existe-esta-pagina");
   add("unknown path is a 404", missing.status === 404, `${missing.status}`);
@@ -198,6 +222,7 @@ async function pass() {
     await checkHealth(add);
     await checkLeads(add);
     await checkAdmin(add);
+    await checkAuthLimiter(add);
     await checkRouting(add);
   } catch (error) {
     failures.push(`threw: ${error}`);

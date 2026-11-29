@@ -9,9 +9,8 @@ import { rateLimits } from "./schema";
  * they refuse costs nothing more. Call `limitFirst`, then `limitStrictly`;
  * `null` from both means go on, anything else is the response to send.
  *
- * `limitFirst` has the shape of TC-25's shared helper (fix/auth-rate-limit-
- * first), so /api/lead can switch to that one as is once it lands on main;
- * `limitStrictly` stays.
+ * /api/lead (src/server/leads.ts) and magic-link sign-in and redeem
+ * (src/server/auth.ts) share both.
  *
  * Keys are the route and a SHA-256 of the address (an IPv6 address counts by
  * its /64): no log line or D1 row ever holds the address.
