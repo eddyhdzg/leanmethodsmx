@@ -30,12 +30,8 @@ const MAX_ATTEMPTS = 6;
 const RETRY_AFTER_MS = 60 * 1000;
 const RETRY_BATCH = 10;
 
-type LeadError =
-  | "invalid"
-  | "origin"
-  | "rate_limited"
-  | "verification"
-  | "unavailable";
+// A 429 is the limiter's own answer (src/server/rate-limit.ts).
+type LeadError = "invalid" | "origin" | "verification" | "unavailable";
 
 const NO_STORE = { "cache-control": "no-store" };
 const COUNTRY = /^[A-Z]{2}$/u;
