@@ -106,8 +106,11 @@ export default defineConfig((ctx) => {
         }),
         // The deployed version, reported by /api/health for the smoke.
         CF_VERSION_METADATA: bindings.versionMetadata(),
-        // Magic-link requests and redeems: 10 a minute per IP. Namespaces
-        // are account-wide, and eddyhdzg already holds 1 and 2.
+        // Magic-link sign-in and redeem: 10 a minute per IP and route,
+        // checked before anything else (src/server/rate-limit.ts). Counted
+        // per Cloudflare location and approximately (counts sync in the
+        // background), so a live burst can pass 10 before its first 429.
+        // Namespaces are account-wide, and eddyhdzg already holds 1 and 2.
         AUTH_RATE_LIMITER: bindings.rateLimit({
           namespace: "5001",
           simple: { limit: 10, period: 60 },

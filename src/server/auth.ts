@@ -7,6 +7,7 @@ import { m } from "@/paraglide/messages.js";
 import { baseLocale } from "@/paraglide/runtime.js";
 import { getDb } from "./db";
 import type { ServerEnv } from "./env";
+import { limitFirst } from "./rate-limit";
 import { account, session, user, verification } from "./schema";
 
 /**
@@ -46,7 +47,7 @@ const SITEVERIFY_TIMEOUT_MS = 10_000;
 
 type AuthEnv = Pick<
   ServerEnv,
-  "DB" | "ADMIN_EMAILS" | "EMAIL" | "AUTH_RATE_LIMITER" | "TURNSTILE_SECRET_KEY"
+  "DB" | "ADMIN_EMAILS" | "EMAIL" | "TURNSTILE_SECRET_KEY"
 > & { BETTER_AUTH_SECRET: string };
 
 interface MagicLink {
@@ -120,8 +121,8 @@ export function createAuth(env: AuthEnv) {
       updateAge: DAY_S,
       cookieCache: { enabled: true, maxAge: 5 * 60 },
     },
-    // AUTH_RATE_LIMITER guards the two endpoints that matter, across
-    // isolates; Better Auth's own limiter would count per isolate.
+    // AUTH_RATE_LIMITER guards sign-in and redeem, first (handleAuthRequest),
+    // across isolates; Better Auth's own limiter would count per isolate.
     rateLimit: { enabled: false },
     telemetry: { enabled: false },
     advanced: {
@@ -150,22 +151,6 @@ const SignInSchema = z.object({ email: z.email() });
 const SiteverifySchema = z.object({ success: z.boolean() });
 
 const clientIp = (request: Request) => request.headers.get("cf-connecting-ip");
-
-/** Over AUTH_RATE_LIMITER's 10 a minute for this IP. Fails open: a limiter
- * that errors must not lock the owners out, and Turnstile still stands. */
-async function overLimit(env: AuthEnv, request: Request): Promise<boolean> {
-  if (!env.AUTH_RATE_LIMITER) {
-    return false;
-  }
-  try {
-    const key = clientIp(request) ?? "unknown";
-    const { success } = await env.AUTH_RATE_LIMITER.limit({ key });
-    return !success;
-  } catch (error) {
-    console.error("auth rate limiter failed", String(error));
-    return false;
-  }
-}
 
 /** Turnstile Siteverify for the `x-turnstile-token` header. A missing token,
  * a missing secret, or a Siteverify that cannot be reached is a no. */
@@ -204,12 +189,6 @@ async function passesTurnstile(
   }
 }
 
-const tooMany = () =>
-  Response.json(
-    { error: "rate-limited" },
-    { status: 429, headers: { "retry-after": "60" } }
-  );
-
 /** The request's headers for a request Better Auth answers in its place. */
 function forwardHeaders(request: Request, contentType: string | null) {
   const headers = new Headers(request.headers);
@@ -240,11 +219,12 @@ interface AuthOptions {
 }
 
 /**
- * POST /api/auth/sign-in/magic-link: limit, Turnstile, then the allowlist,
- * all before Better Auth runs. Every address gets the same answer at the
- * same moment: an allowlisted one has its link written and mailed after the
- * response, so neither the body nor the timing tells whether an address has
- * access. Any other address gets nothing written and nothing sent.
+ * POST /api/auth/sign-in/magic-link, past the rate limit: Turnstile, then
+ * the allowlist, both before Better Auth runs. Every address gets the same
+ * answer at the same moment: an allowlisted one has its link written and
+ * mailed after the response, so neither the body nor the timing tells
+ * whether an address has access. Any other address gets nothing written and
+ * nothing sent.
  */
 async function requestMagicLink(
   request: Request,
@@ -252,9 +232,6 @@ async function requestMagicLink(
   auth: Auth,
   options: AuthOptions
 ): Promise<Response> {
-  if (await overLimit(env, request)) {
-    return tooMany();
-  }
   if (options.turnstile && !(await passesTurnstile(env, request))) {
     return Response.json({ error: "turnstile" }, { status: 403 });
   }
@@ -302,12 +279,8 @@ async function readToken(request: Request): Promise<string> {
  */
 async function redeemMagicLink(
   request: Request,
-  env: AuthEnv,
   auth: Auth
 ): Promise<Response> {
-  if (await overLimit(env, request)) {
-    return tooMany();
-  }
   const origin = request.headers.get("origin");
   if (origin && origin !== new URL(request.url).origin) {
     return Response.json({ error: "origin" }, { status: 403 });
@@ -339,9 +312,13 @@ const ROUTES: ReadonlyMap<string, Route> = new Map<string, Route>([
 ]);
 
 /**
- * The front door for /api/auth/*. `turnstile` is on when the build has a
- * site key (the widget renders); then a request without a valid token is
- * refused, even if the secret is missing.
+ * The front door for /api/auth/*. Sign-in and redeem meet AUTH_RATE_LIMITER
+ * first (`limitFirst`, 10 a minute per IP and route), before the secret,
+ * Turnstile or any body is read. Sign-out is never limited: it only removes
+ * access, and a refused one would look to the page like one that worked.
+ * `turnstile` is on when the build has a site key (the widget renders);
+ * then a request without a valid token is refused, even if the secret is
+ * missing.
  */
 export async function handleAuthRequest(
   request: Request,
@@ -357,6 +334,13 @@ export async function handleAuthRequest(
   if (!route) {
     return Response.json({ error: "not-found" }, { status: 404 });
   }
+  const refused =
+    route === "sign-out"
+      ? null
+      : await limitFirst(env.AUTH_RATE_LIMITER, request, route, env.DEPLOY_ENV);
+  if (refused) {
+    return refused;
+  }
   const secret = env.BETTER_AUTH_SECRET;
   if (!secret) {
     return Response.json({ error: "not-configured" }, { status: 503 });
@@ -367,7 +351,7 @@ export async function handleAuthRequest(
     return await requestMagicLink(request, authEnv, auth, options);
   }
   if (route === "redeem") {
-    return await redeemMagicLink(request, authEnv, auth);
+    return await redeemMagicLink(request, auth);
   }
   return await auth.handler(request);
 }

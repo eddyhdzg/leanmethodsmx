@@ -138,7 +138,10 @@ home page is Spanish HTML with a title, its stylesheet holds compiled
 utilities and self-hosted fonts, `/api/health` reaches D1 and reports the
 expected `DEPLOY_ENV` and version (and, on a preview, that leads never route
 to the real inbox), a signed-out `/admin` redirects to `/admin/entrar` (so
-it is never a static file) and that page is `noindex`, unknown paths are
+it is never a static file) and that page is `noindex`, on production a
+sign-in POST is not refused for a missing `AUTH_RATE_LIMITER` (production
+fails closed without it, so that version must not take traffic), unknown
+paths are
 404, and `/en/` follows `FEATURE_EN`.
 It retries while isolates settle.
 

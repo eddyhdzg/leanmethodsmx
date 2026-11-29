@@ -5,6 +5,7 @@ import {
   authEnv,
   authRequest,
   browserHeaders,
+  burst,
   cookieHeader,
   freshIp,
   ORIGIN,
@@ -25,8 +26,12 @@ async function verificationRows(): Promise<number> {
   return results[0]?.n ?? 0;
 }
 
+/** IPs freshIp() never hands out, so no other request shares their count. */
+const BURST_IP = { signIn: "198.51.100.1", redeem: "198.51.100.2" };
+
 afterEach(() => {
   vi.restoreAllMocks();
+  vi.unstubAllEnvs();
 });
 
 describe("asking for a magic link", () => {
@@ -143,22 +148,27 @@ describe("asking for a magic link", () => {
     expect(sent).toHaveLength(0);
   });
 
-  it("answers the 11th request in a minute from one IP with 429", async () => {
-    const { env: serverEnv } = authEnv();
-    const ip = freshIp();
-    // One after another, as a script hammering the form would.
-    const statuses = await Array.from({ length: 11 }).reduce<Promise<number[]>>(
-      async (earlier) => {
-        const done = await earlier;
-        const response = await requestLink(serverEnv, OTHER, {
-          "cf-connecting-ip": ip,
-        });
-        return [...done, response.status];
-      },
-      Promise.resolve([])
+  it("answers the 11th request in a minute with 429, before Turnstile runs", async () => {
+    const { env: serverEnv, sent } = authEnv({
+      TURNSTILE_SECRET_KEY: "turnstile-secret",
+    });
+    const siteverify = vi
+      .spyOn(globalThis, "fetch")
+      .mockImplementation(() =>
+        Promise.resolve(Response.json({ success: false }))
+      );
+    const statuses = await burst(11, () =>
+      requestLink(
+        serverEnv,
+        ADMIN,
+        { "cf-connecting-ip": BURST_IP.signIn, "x-turnstile-token": "invalid" },
+        true
+      )
     );
-    expect(statuses.slice(0, 10).every((status) => status === 200)).toBe(true);
-    expect(statuses[10]).toBe(429);
+    expect(statuses).toEqual([...Array.from({ length: 10 }, () => 403), 429]);
+    // The 11th never reached Siteverify.
+    expect(siteverify).toHaveBeenCalledTimes(10);
+    expect(sent).toHaveLength(0);
   });
 
   it("is not configured without BETTER_AUTH_SECRET", async () => {
@@ -218,6 +228,19 @@ describe("redeeming a magic link", () => {
       `${ORIGIN}/admin/entrar?error=INVALID_TOKEN`
     );
     expect(response.headers.getSetCookie()).toEqual([]);
+  });
+
+  it("answers the 11th redeem in a minute with 429, on a budget of its own", async () => {
+    const { env: serverEnv } = authEnv();
+    const statuses = await burst(11, () =>
+      redeem(serverEnv, "not-a-real-token", ORIGIN, BURST_IP.redeem)
+    );
+    expect(statuses).toEqual([...Array.from({ length: 10 }, () => 302), 429]);
+    // The key is IP and route: the same IP may still ask for a link.
+    const link = await requestLink(serverEnv, OTHER, {
+      "cf-connecting-ip": BURST_IP.redeem,
+    });
+    expect(link.status).toBe(200);
   });
 
   it("refuses an unknown token", async () => {
@@ -314,6 +337,20 @@ describe("the front door", () => {
     expect(await verificationRows()).toBe(before);
   });
 
+  it("fails closed on production without a limiter; a preview goes on", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    // A deployed build, not `pnpm dev` (src/server/rate-limit.ts).
+    vi.stubEnv("DEV", false);
+    const production = authEnv({ AUTH_RATE_LIMITER: undefined });
+    const preview = authEnv({
+      DEPLOY_ENV: "preview",
+      AUTH_RATE_LIMITER: undefined,
+    });
+    expect((await requestLink(production.env, OTHER)).status).toBe(503);
+    expect((await redeem(production.env, "any")).status).toBe(503);
+    expect((await requestLink(preview.env, OTHER)).status).toBe(200);
+  });
+
   it("signs out, and the session is gone from D1", async () => {
     const { env: serverEnv, sent } = authEnv();
     await requestLink(serverEnv, ADMIN);
@@ -325,8 +362,12 @@ describe("the front door", () => {
       return results[0]?.n ?? 0;
     };
     const before = await sessions();
+    // Never limited: even a limiter that refuses everything lets it out.
+    const refusing = authEnv({
+      AUTH_RATE_LIMITER: { limit: () => Promise.resolve({ success: false }) },
+    }).env;
     const response = await authRequest(
-      serverEnv,
+      refusing,
       new Request(`${ORIGIN}/api/auth/sign-out`, {
         method: "POST",
         headers: {
