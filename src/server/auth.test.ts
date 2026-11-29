@@ -1,0 +1,335 @@
+import { env } from "cloudflare:workers";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import {
+  ADMIN,
+  authEnv,
+  browserHeaders,
+  cookieHeader,
+  freshIp,
+  ORIGIN,
+  OTHER,
+  redeem,
+  requestLink,
+  tokenFrom,
+} from "../../test/auth-helpers";
+import { adminAccess } from "./admin/require-admin";
+import { AUTH_ALLOWED_HOSTS, handleAuthRequest } from "./auth";
+
+const SUBJECT = "Tu enlace para entrar a Lean Methods admin";
+
+async function verificationRows(): Promise<number> {
+  const { results } = await env.DB.prepare(
+    "SELECT count(*) AS n FROM verification"
+  ).all<{ n: number }>();
+  return results[0]?.n ?? 0;
+}
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+describe("asking for a magic link", () => {
+  it("mails an allowlisted address a Spanish link to /admin/entrar", async () => {
+    const { env: serverEnv, sent } = authEnv();
+    const before = await verificationRows();
+    const response = await requestLink(serverEnv, ADMIN);
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ status: true });
+    expect(sent).toHaveLength(1);
+    expect(sent[0]?.to).toBe(ADMIN);
+    expect(sent[0]?.subject).toBe(SUBJECT);
+    expect(sent[0]?.text).toContain(`${ORIGIN}/admin/entrar?token=`);
+    // The link never points at Better Auth's GET verify.
+    expect(sent[0]?.text).not.toContain("/api/auth/magic-link/verify");
+    expect(await verificationRows()).toBe(before + 1);
+  });
+
+  it("stores only a hash of the token", async () => {
+    const { env: serverEnv, sent } = authEnv();
+    await requestLink(serverEnv, ADMIN);
+    const token = tokenFrom(sent);
+    const { results } = await env.DB.prepare(
+      "SELECT identifier FROM verification"
+    ).all<{ identifier: string }>();
+    expect(results.some((row) => row.identifier.includes(token))).toBe(false);
+  });
+
+  it("answers any other address the same way, writing and sending nothing", async () => {
+    const { env: serverEnv, sent } = authEnv();
+    const before = await verificationRows();
+    const response = await requestLink(serverEnv, OTHER);
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ status: true });
+    expect(sent).toHaveLength(0);
+    expect(await verificationRows()).toBe(before);
+  });
+
+  it("refuses a malformed body", async () => {
+    const { env: serverEnv } = authEnv();
+    const response = await requestLink(serverEnv, "not-an-email");
+    expect(response.status).toBe(400);
+  });
+
+  it("refuses a missing or failed Turnstile token with 403 and sends nothing", async () => {
+    const { env: serverEnv, sent } = authEnv({
+      TURNSTILE_SECRET_KEY: "turnstile-secret",
+    });
+    const siteverify = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValue(Response.json({ success: false }));
+    const missing = await requestLink(serverEnv, ADMIN, {}, true);
+    expect(missing.status).toBe(403);
+    expect(siteverify).not.toHaveBeenCalled();
+    const failed = await requestLink(
+      serverEnv,
+      ADMIN,
+      { "x-turnstile-token": "bad" },
+      true
+    );
+    expect(failed.status).toBe(403);
+    expect(sent).toHaveLength(0);
+  });
+
+  it("sends once Turnstile says yes", async () => {
+    const { env: serverEnv, sent } = authEnv({
+      TURNSTILE_SECRET_KEY: "turnstile-secret",
+    });
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      Response.json({ success: true })
+    );
+    const response = await requestLink(
+      serverEnv,
+      ADMIN,
+      { "x-turnstile-token": "good" },
+      true
+    );
+    expect(response.status).toBe(200);
+    expect(sent).toHaveLength(1);
+  });
+
+  it("fails closed when the widget is on but the secret is missing", async () => {
+    const { env: serverEnv, sent } = authEnv();
+    const response = await requestLink(
+      serverEnv,
+      ADMIN,
+      { "x-turnstile-token": "any" },
+      true
+    );
+    expect(response.status).toBe(403);
+    expect(sent).toHaveLength(0);
+  });
+
+  it("answers the 11th request in a minute from one IP with 429", async () => {
+    const { env: serverEnv } = authEnv();
+    const ip = freshIp();
+    // One after another, as a script hammering the form would.
+    const statuses = await Array.from({ length: 11 }).reduce<Promise<number[]>>(
+      async (earlier) => {
+        const done = await earlier;
+        const response = await requestLink(serverEnv, OTHER, {
+          "cf-connecting-ip": ip,
+        });
+        return [...done, response.status];
+      },
+      Promise.resolve([])
+    );
+    expect(statuses.slice(0, 10).every((status) => status === 200)).toBe(true);
+    expect(statuses[10]).toBe(429);
+  });
+
+  it("is not configured without BETTER_AUTH_SECRET", async () => {
+    const { env: serverEnv } = authEnv({ BETTER_AUTH_SECRET: undefined });
+    const response = await requestLink(serverEnv, ADMIN);
+    expect(response.status).toBe(503);
+  });
+});
+
+describe("redeeming a magic link", () => {
+  it("never signs in or spends the token on a GET", async () => {
+    const { env: serverEnv, sent } = authEnv();
+    await requestLink(serverEnv, ADMIN);
+    const token = tokenFrom(sent);
+    const scanner = await handleAuthRequest(
+      new Request(`${ORIGIN}/api/auth/magic-link/verify?token=${token}`),
+      serverEnv,
+      { turnstile: false }
+    );
+    expect(scanner.status).toBe(405);
+    expect(scanner.headers.getSetCookie()).toEqual([]);
+    // The button still works afterwards.
+    const button = await redeem(serverEnv, token);
+    expect(button.headers.get("location")).toBe(`${ORIGIN}/admin`);
+  });
+
+  it("signs in on the POST, once", async () => {
+    const { env: serverEnv, sent } = authEnv();
+    await requestLink(serverEnv, ADMIN);
+    const token = tokenFrom(sent);
+
+    const first = await redeem(serverEnv, token);
+    expect(first.status).toBe(302);
+    expect(first.headers.get("location")).toBe(`${ORIGIN}/admin`);
+    const cookies = cookieHeader(first);
+    expect(cookies).toContain("better-auth.session_token=");
+    const access = await adminAccess(browserHeaders(cookies), serverEnv);
+    expect(access).toBe("admin");
+
+    const again = await redeem(serverEnv, token);
+    expect(again.status).toBe(302);
+    expect(again.headers.get("location")).toBe(
+      `${ORIGIN}/admin/entrar?error=INVALID_TOKEN`
+    );
+    expect(again.headers.getSetCookie()).toEqual([]);
+  });
+
+  it("refuses a link past its 15 minutes", async () => {
+    const { env: serverEnv, sent } = authEnv();
+    await requestLink(serverEnv, ADMIN);
+    const token = tokenFrom(sent);
+    // Age every pending link past its expiry.
+    await env.DB.prepare("UPDATE verification SET expires_at = ?")
+      .bind(Date.now() - 1000)
+      .run();
+    const response = await redeem(serverEnv, token);
+    expect(response.headers.get("location")).toBe(
+      `${ORIGIN}/admin/entrar?error=INVALID_TOKEN`
+    );
+    expect(response.headers.getSetCookie()).toEqual([]);
+  });
+
+  it("refuses an unknown token", async () => {
+    const { env: serverEnv } = authEnv();
+    const response = await redeem(serverEnv, "not-a-real-token");
+    expect(response.headers.get("location")).toBe(
+      `${ORIGIN}/admin/entrar?error=INVALID_TOKEN`
+    );
+  });
+
+  it("refuses a redeem posted from another site", async () => {
+    const { env: serverEnv } = authEnv();
+    const form = new FormData();
+    form.append("token", "whatever");
+    const response = await handleAuthRequest(
+      new Request(`${ORIGIN}/api/auth/magic-link/verify`, {
+        method: "POST",
+        headers: {
+          origin: "https://evil.example",
+          "cf-connecting-ip": freshIp(),
+        },
+        body: form,
+      }),
+      serverEnv,
+      { turnstile: false }
+    );
+    expect(response.status).toBe(403);
+  });
+});
+
+describe("AUTH_ALLOWED_HOSTS", () => {
+  // Better Auth's `*` crosses dots; mirror it to check what must NOT match.
+  const matches = (host: string) =>
+    AUTH_ALLOWED_HOSTS.some((pattern) =>
+      new RegExp(
+        `^${pattern
+          .split("*")
+          .map((part) => part.replace(/[.+?^${}()|[\]\\]/gu, "\\$&"))
+          .join(".*")}$`,
+        "u"
+      ).test(host)
+    );
+
+  it("serves production, every PR preview and local", () => {
+    for (const host of [
+      "leanmethodsmx.eddyhdzg.workers.dev",
+      "leanmethodsmx-pr-12.eddyhdzg.workers.dev",
+      "localhost:3000",
+      "localhost:4173",
+    ]) {
+      expect(matches(host), host).toBe(true);
+    }
+  });
+
+  it("refuses other workers and lookalikes", () => {
+    for (const host of [
+      "eddyhdzg.workers.dev",
+      "evil.workers.dev",
+      "leanmethodsmx.eddyhdzg.workers.dev.evil.test",
+      "leanmethodsmx-pr-1.evil.workers.dev",
+    ]) {
+      expect(matches(host), host).toBe(false);
+    }
+  });
+
+  it("lists bare hosts: Better Auth adds the scheme", () => {
+    for (const host of AUTH_ALLOWED_HOSTS) {
+      expect(host.includes("://"), host).toBe(false);
+    }
+  });
+});
+
+describe("the front door", () => {
+  it("lets no other path reach Better Auth, variants included", async () => {
+    const { env: serverEnv, sent } = authEnv();
+    const before = await verificationRows();
+    const paths = [
+      "/api/auth/sign-in/magic-link/",
+      "/api/auth//sign-in/magic-link",
+      "/api/auth/sign-in/email",
+      "/api/auth/sign-up/email",
+      "/api/auth/get-session",
+    ];
+    const statuses = await Promise.all(
+      paths.map(async (path) => {
+        const response = await handleAuthRequest(
+          new Request(`${ORIGIN}${path}`, {
+            method: "POST",
+            headers: {
+              "content-type": "application/json",
+              "cf-connecting-ip": freshIp(),
+            },
+            body: JSON.stringify({ email: ADMIN, password: "x".repeat(12) }),
+          }),
+          serverEnv,
+          { turnstile: true }
+        );
+        return response.status;
+      })
+    );
+    expect(statuses).toEqual(paths.map(() => 404));
+    expect(sent).toHaveLength(0);
+    expect(await verificationRows()).toBe(before);
+  });
+
+  it("signs out, and the session is gone from D1", async () => {
+    const { env: serverEnv, sent } = authEnv();
+    await requestLink(serverEnv, ADMIN);
+    const cookies = cookieHeader(await redeem(serverEnv, tokenFrom(sent)));
+    const sessions = async () => {
+      const { results } = await env.DB.prepare(
+        "SELECT count(*) AS n FROM session"
+      ).all<{ n: number }>();
+      return results[0]?.n ?? 0;
+    };
+    const before = await sessions();
+    const response = await handleAuthRequest(
+      new Request(`${ORIGIN}/api/auth/sign-out`, {
+        method: "POST",
+        headers: {
+          cookie: cookies,
+          origin: ORIGIN,
+          "content-type": "application/json",
+        },
+        body: "{}",
+      }),
+      serverEnv,
+      { turnstile: false }
+    );
+    expect(response.status).toBe(200);
+    expect(await sessions()).toBe(before - 1);
+    // The browser is told to drop the cookies.
+    expect(cookieHeader(response)).toContain("session_token=");
+    expect(
+      response.headers.getSetCookie().every((c) => c.includes("Max-Age=0"))
+    ).toBe(true);
+  });
+});

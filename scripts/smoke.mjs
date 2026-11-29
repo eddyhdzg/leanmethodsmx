@@ -122,6 +122,26 @@ function checkHealthExpectations(add, body) {
   }
 }
 
+// /admin must answer per request (its gate reads the session): a static
+// /admin.html would serve the page to anyone and skip the gate entirely.
+async function checkAdmin(add) {
+  const admin = await get("/admin");
+  const location = admin.headers.get("location") ?? "";
+  add(
+    "signed out, /admin redirects to /admin/entrar",
+    [302, 303, 307].includes(admin.status) &&
+      location.endsWith("/admin/entrar"),
+    `${admin.status} -> ${location || "no location"}`
+  );
+  const signIn = await get("/admin/entrar");
+  const html = signIn.status === 200 ? await signIn.text() : "";
+  add(
+    "/admin/entrar is noindex",
+    html.includes('name="robots" content="noindex, nofollow"'),
+    `${signIn.status} bytes=${html.length}`
+  );
+}
+
 async function checkRouting(add) {
   const missing = await get("/no-existe-esta-pagina");
   add("unknown path is a 404", missing.status === 404, `${missing.status}`);
@@ -145,6 +165,7 @@ async function pass() {
     const html = await checkHome(add);
     await checkAssets(add, html);
     await checkHealth(add);
+    await checkAdmin(add);
     await checkRouting(add);
   } catch (error) {
     failures.push(`threw: ${error}`);
