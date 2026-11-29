@@ -1,0 +1,107 @@
+@import "tailwindcss";
+@import "@fontsource-variable/montserrat/wght.css";
+@import "@fontsource-variable/nunito-sans/wght.css";
+@import "@fontsource-variable/newsreader/wght-italic.css";
+
+/* Dark mode is a class on <html>, set only by the theme toggle (brief 01).
+   The site never follows prefers-color-scheme. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Light first. Every text pair here passes WCAG AA (4.5:1); the ring and
+   borders pass the 3:1 non-text minimum against the background. */
+:root {
+  --radius: 0.5rem;
+
+  /* The four logo colors (2017 lockup). */
+  --brand-navy: #116498;
+  --brand-blue: #4183ad;
+  --brand-steel: #70a2c1;
+  --brand-pale: #a0c1d6;
+
+  --background: #ffffff;
+  --foreground: #1c2a35;
+  --card: #ffffff;
+  --card-foreground: #1c2a35;
+  --popover: #ffffff;
+  --popover-foreground: #1c2a35;
+  --primary: var(--brand-navy);
+  --primary-foreground: #ffffff;
+  --secondary: var(--brand-pale);
+  --secondary-foreground: #0d2d42;
+  --muted: #f3f7fa;
+  --muted-foreground: #4f5f6b;
+  --accent: #e3edf4;
+  --accent-foreground: #0d2d42;
+  --destructive: #b42318;
+  --border: #d5e1ea;
+  --input: #d5e1ea;
+  --ring: var(--brand-blue);
+  --wordmark: var(--brand-navy);
+}
+
+.dark {
+  --background: #0b1d2a;
+  --foreground: #e6eef4;
+  --card: #102637;
+  --card-foreground: #e6eef4;
+  --popover: #102637;
+  --popover-foreground: #e6eef4;
+  --primary: var(--brand-steel);
+  --primary-foreground: #0b1d2a;
+  --secondary: #1d4a6b;
+  --secondary-foreground: #e6eef4;
+  --muted: #13293a;
+  --muted-foreground: #a7b8c6;
+  --accent: #173a54;
+  --accent-foreground: #e6eef4;
+  --destructive: #f97066;
+  --border: #23445c;
+  --input: #23445c;
+  --ring: var(--brand-steel);
+  --wordmark: var(--brand-pale);
+}
+
+@theme inline {
+  --font-sans: "Nunito Sans Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-ui: "Montserrat Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Newsreader Variable", ui-serif, Georgia, serif;
+
+  --color-brand-navy: var(--brand-navy);
+  --color-brand-blue: var(--brand-blue);
+  --color-brand-steel: var(--brand-steel);
+  --color-brand-pale: var(--brand-pale);
+  --color-wordmark: var(--wordmark);
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background font-sans text-foreground antialiased;
+  }
+}
