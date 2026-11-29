@@ -1,25 +1,20 @@
 import {
   createRootRoute,
   HeadContent,
-  notFound,
   Outlet,
   Scripts,
 } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { NotFound } from "@/components/not-found";
 import { RouteError } from "@/components/route-error";
-import { HTML_LANG, isLocaleEnabled } from "@/lib/i18n";
+import { HTML_LANG } from "@/lib/i18n";
 import { m } from "@/paraglide/messages.js";
 import { getLocale } from "@/paraglide/runtime.js";
 import appCss from "@/styles/app.css?url";
 
+// `/en` and below are a Spanish 404 until English ships: without FEATURE_EN
+// Paraglide compiles no English URL (src/i18n/url-patterns.ts).
 export const Route = createRootRoute({
-  beforeLoad: () => {
-    // `/en` and below answer 404 until English ships (FEATURE_EN).
-    if (!isLocaleEnabled(getLocale())) {
-      throw notFound();
-    }
-  },
   head: () => ({
     meta: [
       { charSet: "utf-8" },
@@ -46,7 +41,8 @@ function RootDocument({ children }: Readonly<{ children: ReactNode }>) {
         <HeadContent />
       </head>
       <body>
-        {children}
+        {/* The one <main>: pages render their content inside it. */}
+        <main id="contenido">{children}</main>
         <Scripts />
       </body>
     </html>
