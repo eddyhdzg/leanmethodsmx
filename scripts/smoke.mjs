@@ -122,6 +122,31 @@ function checkHealthExpectations(add, body) {
   }
 }
 
+// The lead form is served, and its endpoint answers. An empty body is refused
+// before the rate limiter, Turnstile or D1: nothing is stored or sent.
+async function checkLeads(add) {
+  const contact = await get("/contacto");
+  const html = contact.status === 200 ? await contact.text() : "";
+  add(
+    "/contacto serves the lead form",
+    html.includes('action="/api/lead"'),
+    `${contact.status} bytes=${html.length}`
+  );
+  const res = await fetch(`${base}/api/lead`, {
+    method: "POST",
+    headers: { ...headers, "content-type": "application/json" },
+    body: "{}",
+    redirect: "manual",
+    signal: AbortSignal.timeout(30_000),
+  });
+  const body = (await res.json().catch(() => null)) ?? {};
+  add(
+    "/api/lead refuses an empty body",
+    res.status === 400 && body.error === "invalid",
+    `${res.status} ${JSON.stringify(body)}`
+  );
+}
+
 async function checkRouting(add) {
   const missing = await get("/no-existe-esta-pagina");
   add("unknown path is a 404", missing.status === 404, `${missing.status}`);
@@ -145,6 +170,7 @@ async function pass() {
     const html = await checkHome(add);
     await checkAssets(add, html);
     await checkHealth(add);
+    await checkLeads(add);
     await checkRouting(add);
   } catch (error) {
     failures.push(`threw: ${error}`);

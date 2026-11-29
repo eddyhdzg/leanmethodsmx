@@ -124,6 +124,9 @@ Git and PRs:
   turn that off.
 - Drizzle's `db.transaction()` fails on D1 ("Failed query: begin"); use
   `db.batch([...])`.
+- A rate limiter's `namespace` is unique across the Cloudflare account, and
+  eddyhdzg uses 1 and 2 on this one: this repo's start at 1001
+  (`cloudflare.config.ts`).
 - URLs have no trailing slash. Prerender writes `page.html`
   (`autoSubfolderIndex: false` in vite.config.ts) so the asset router serves
   `/page` and 307s `/page/` to it; the default `page/index.html` would do the

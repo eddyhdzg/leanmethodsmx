@@ -7,6 +7,7 @@
     "build": "pnpm with-env vite build",
     "check": "ultracite check",
     "db:generate": "drizzle-kit generate",
+    "db:migrate:local": "cf d1 migrations apply 588df4bb-5601-4580-9945-24190dc24e39 --local",
     "dev": "pnpm with-env vite dev",
     "e2e": "pnpm with-env playwright test",
     "fix": "ultracite fix",

@@ -102,6 +102,21 @@ the dashboard.
 
 ## Lead mail
 
+`POST /api/lead` (brief 04, `src/server/leads.ts`) takes the contact form
+and, in order: drops a filled honeypot with a 200, refuses another site's
+`Origin` (403), validates the body with the form's own schema (400), counts
+the sender's address with the `LEAD_RATE_LIMITER` binding, 5 a minute (429),
+checks Turnstile when the build has a site key and the Worker the secret
+(403), allows 5 stored leads per address in 10 minutes (a D1 count, 429), then
+writes the D1 row and sends the email at once. The email goes from
+`leads@eddyhdzg.com`, Reply-To the visitor.
+
+No lead is lost to a failed send: the row keeps `notified = false`, and the
+production cron (`*/15 * * * *`, `cloudflare.config.ts`) retries it until it
+goes out or has had six attempts. Previews carry no cron, the `scheduled`
+handler exits outside production, and the retry reads production rows only
+(`deploy_env`), so a preview's lead is never sent from production.
+
 Previews never email `LEAD_RECIPIENT` or `LEAD_BCC`, twice over:
 
 1. Preview builds are never given them. `leadMailVars` in
@@ -109,12 +124,20 @@ Previews never email `LEAD_RECIPIENT` or `LEAD_BCC`, twice over:
    `LEAD_TEST_RECIPIENT` on previews only, and `pr-preview.yml` does not even
    pass the real ones to the build.
 2. At runtime, `leadDelivery` in `src/server/lead-mail.ts` (the only way the
-   lead endpoint sends, brief 04) mails the real inbox only when
+   endpoint and the cron send) mails the real inbox only when
    `DEPLOY_ENV=production`. A preview mails `LEAD_TEST_RECIPIENT`, or logs
-   the lead when that is unset.
+   the lead whole when that is unset; QA reads it in the Worker logs.
 
 Tests cover both, and `/api/health` reports `leads: inbox | test-inbox | log`
 (never an address), which the preview smoke asserts is not `inbox`.
+
+A preview binds production's D1 but never migrates it, so a PR that adds a
+table (this one added `leads`) cannot write to it until the release applies
+the migration. Until then the preview logs each lead and still answers 200.
+
+The rate limiter's `namespace` is unique across the Cloudflare account, not
+the Worker: eddyhdzg uses 1 and 2 on the same account, this repo starts at
+1001.
 
 ## Migrations
 
@@ -122,7 +145,9 @@ Tests cover both, and `/api/health` reports `leads: inbox | test-inbox | log`
 The release applies it before any traffic moves, after the bookmark. Because
 previews and production share the database and every push to `main` migrates
 it, a rename or a removal ships in its own later PR, after the code that
-stops reading the old shape is live. Tests apply the same files to a local D1.
+stops reading the old shape is live. Tests apply the same files to a local D1;
+`pnpm db:migrate:local` applies them to the local D1 `pnpm dev` and
+`pnpm preview` use (`--local`, never the real one).
 
 ## Smoke
 
@@ -130,8 +155,9 @@ stops reading the old shape is live. Tests apply the same files to a local D1.
 home page is Spanish HTML with a title, its stylesheet holds compiled
 utilities and self-hosted fonts, `/api/health` reaches D1 and reports the
 expected `DEPLOY_ENV` and version (and, on a preview, that leads never route
-to the real inbox), unknown paths are 404, and `/en/` follows `FEATURE_EN`.
-It retries while isolates settle.
+to the real inbox), `/contacto` serves the form and `/api/lead` refuses an
+empty body with a 400 (nothing is stored or sent), unknown paths are 404, and
+`/en/` follows `FEATURE_EN`. It retries while isolates settle.
 
 ## Rollback
 
@@ -159,7 +185,10 @@ Optional features stay off until their flag is set at build time
   `TURNSTILE_SECRET_KEY`, and the release uploads it with the version. Keep
   the secret set whenever the variable is: a release that declares a secret
   refuses to upload without it. Previews never declare it; CI pushes it after
-  each preview deploy.
+  each preview deploy. The lead form shows the widget once it nears the
+  viewport, and `/api/lead` enforces it when the build has the site key and
+  the Worker the secret; a preview missing the secret only logs that it
+  skipped the check.
 - **Email Sending**: `CF_SEND_EMAIL=1` adds the `EMAIL` binding, allowed to
   send only from `leads@eddyhdzg.com` and `noreply@eddyhdzg.com` (sending is
   enabled on `eddyhdzg.com`).

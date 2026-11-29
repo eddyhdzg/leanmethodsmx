@@ -18,6 +18,8 @@ account, `109e7b284e1891b3a16c1a649f5f3143`, pinned in the config.
 | **D1**               | `leanmethodsmx` (`588df4bb-5601-4580-9945-24190dc24e39`), bound as `DB`, through Drizzle. Production and previews share it | [docs](https://developers.cloudflare.com/d1/)                                             |
 | **Observability**    | Logs for every request, traces for 10%                                                                                  | [docs](https://developers.cloudflare.com/workers/observability/)                          |
 | **Version Metadata** | The deployed version on `/api/health`, which the release smoke pins                                                     | [docs](https://developers.cloudflare.com/workers/runtime-apis/bindings/version-metadata/) |
+| **Rate Limiting**    | `LEAD_RATE_LIMITER` on `/api/lead`, 5 a minute per address. Namespace ids are account-wide: this repo starts at 1001   | [docs](https://developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit/)       |
+| **Cron Triggers**    | Production only: retries unsent leads every 15 minutes                                                                  | [docs](https://developers.cloudflare.com/workers/configuration/cron-triggers/)            |
 | **Optional**         | Turnstile (`VITE_TURNSTILE_SITE_KEY`) and Email Sending (`CF_SEND_EMAIL=1`), each off until its flag is set: [toggles](sop/deploy.md#toggles) |                                                                                           |
 | **Web Analytics**    | RUM beacon, separate from D1 (brief 05)                                                                                 | [docs](https://developers.cloudflare.com/web-analytics/)                                  |
 | **`cf` CLI**         | Deploys, versions, migrations, types                                                                                    | [docs](https://www.npmjs.com/package/cf)                                                  |
@@ -34,7 +36,9 @@ account, `109e7b284e1891b3a16c1a649f5f3143`, pinned in the config.
 | **Fontsource**     | Self-hosted Montserrat (UI), Nunito Sans (body), Newsreader italic (display)                     | [docs](https://fontsource.org)     |
 
 Briefs add only what they need: TanStack Query and Form (05, 04), the Command
-palette (03), Better Auth (05).
+palette (03), Better Auth (05). The lead form (04) needed neither: native
+controls, the shared schema on `zod/mini` (the browser's copy of Zod) and
+Turnstile loaded from Cloudflare only when the form nears the viewport.
 
 ## Backend
 

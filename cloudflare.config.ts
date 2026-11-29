@@ -1,4 +1,4 @@
-import { bindings, defineConfig } from "cf/config";
+import { bindings, defineConfig, triggers } from "cf/config";
 import { leadMailVars, parseBuildEnv } from "./src/lib/build-env.ts";
 import { OBSERVABILITY } from "./src/lib/observability.ts";
 // The module itself, not a path, so `cf workers types` knows its exports. The
@@ -23,6 +23,10 @@ import * as entrypoint from "./src/server" with { type: "cf-worker" };
  * Every binding names its resource (the D1 `id`): `cf workers versions
  * create` always auto-provisions what a binding leaves unnamed, and only
  * `cf deploy` can turn that off (`--no-provision`).
+ *
+ * Only production runs the cron (brief 04's lead retry). A preview shares
+ * production's D1, so a schedule there would be another writer running
+ * whatever its branch contains.
  */
 const ACCOUNT_ID = "109e7b284e1891b3a16c1a649f5f3143";
 
@@ -46,6 +50,20 @@ const EMAIL = flags.CF_SEND_EMAIL
       }),
     }
   : NONE;
+
+/**
+ * Rate limiters. A namespace id is unique across the ACCOUNT, not the Worker:
+ * eddyhdzg, on the same account, uses 1 and 2, so this repo starts at 1001.
+ * The binding counts per minute at most (period 10 or 60); the 10-minute
+ * window on leads is a D1 count (src/server/leads.ts).
+ */
+const LEAD_RATE_LIMITER = bindings.rateLimit({
+  namespace: "1001",
+  simple: { limit: 5, period: 60 },
+});
+
+/** Retries unsent leads every 15 minutes (src/server/leads.ts). */
+const LEAD_RETRY = triggers.scheduled({ schedule: "*/15 * * * *" });
 
 /** Each lead inbox that has a value, as a text binding. */
 function leadInboxes(preview: boolean) {
@@ -86,6 +104,7 @@ export default defineConfig((ctx) => {
       // deploy without the block turns observability off. Releases re-apply
       // it (src/lib/observability.ts).
       observability: OBSERVABILITY,
+      triggers: preview ? [] : [LEAD_RETRY],
       env: {
         DEPLOY_ENV: bindings.text(preview ? "preview" : "production"),
         DB: bindings.d1({
@@ -94,6 +113,7 @@ export default defineConfig((ctx) => {
         }),
         // The deployed version, reported by /api/health for the smoke.
         CF_VERSION_METADATA: bindings.versionMetadata(),
+        LEAD_RATE_LIMITER,
         ...EMAIL,
         // A preview never gets the real lead inboxes, only
         // LEAD_TEST_RECIPIENT (leadMailVars in src/lib/build-env.ts).

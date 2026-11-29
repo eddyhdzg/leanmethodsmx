@@ -24,6 +24,15 @@ function isSendEmail(value: unknown): value is SendEmail {
   );
 }
 
+function isRateLimit(value: unknown): value is RateLimit {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "limit" in value &&
+    typeof value.limit === "function"
+  );
+}
+
 const ServerEnvSchema = z.object({
   DEPLOY_ENV: z.enum(["production", "preview"]),
   DB: z.custom<D1Database>(isD1, "DB must be a D1 binding"),
@@ -31,6 +40,11 @@ const ServerEnvSchema = z.object({
     .object({ id: z.string(), tag: z.string() })
     .partial()
     .optional(),
+  // Bursts on /api/lead: 5 a minute per address (src/server/leads.ts).
+  LEAD_RATE_LIMITER: z.custom<RateLimit>(
+    isRateLimit,
+    "LEAD_RATE_LIMITER must be a rate limit binding"
+  ),
   TURNSTILE_SECRET_KEY: z.string().min(1).optional(),
   // Cloudflare Email Sending, only with CF_SEND_EMAIL=1.
   EMAIL: z
