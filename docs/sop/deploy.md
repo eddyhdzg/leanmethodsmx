@@ -186,9 +186,9 @@ to the real inbox), `/contacto` serves the form and `/api/lead` refuses an
 empty body with a 400 (or a 429 once the limiter has counted 5; no lead is
 stored or sent), a signed-out `/admin` redirects to `/admin/entrar` (so it is
 never a static file) and that page is `noindex`, on production a sign-in POST
-is not refused for a missing or failing `AUTH_RATE_LIMITER` (production fails
-closed then, so that version must not take traffic), unknown paths are 404,
-and `/en/` follows `FEATURE_EN`. It retries while isolates settle.
+is not refused with `rate-limiter-unavailable` (production fails closed without
+`AUTH_RATE_LIMITER`, so that version must not take traffic), unknown paths are
+404, and `/en/` follows `FEATURE_EN`. It retries while isolates settle.
 
 ## Rollback
 

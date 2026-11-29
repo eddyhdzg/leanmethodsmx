@@ -172,9 +172,9 @@ async function checkAdmin(add) {
   );
 }
 
-// Production refuses sign-in with a 503 when AUTH_RATE_LIMITER is missing or
-// its limit() throws (limitFirst, src/server/rate-limit.ts): such a version
-// locks the owners out, so it must not take traffic. A preview never
+// Production refuses sign-in with a 503 rate-limiter-unavailable when it has
+// no AUTH_RATE_LIMITER to ask (limitFirst, src/server/rate-limit.ts): such a
+// version locks the owners out, so it must not take traffic. A preview never
 // refuses. No Turnstile token and an example.com address: nothing is stored
 // or sent beyond the limiter's own short-lived count row.
 async function checkAuthLimiter(add) {
@@ -190,7 +190,7 @@ async function checkAuthLimiter(add) {
   });
   const body = await res.json().catch(() => null);
   add(
-    "sign-in is not refused for a missing or failing rate limiter",
+    "sign-in is not refused for lack of a rate limiter",
     body?.error !== "rate-limiter-unavailable",
     `${res.status} ${JSON.stringify(body)}`
   );
