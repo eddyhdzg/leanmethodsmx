@@ -79,7 +79,10 @@ starts no `pull_request` run without an approval):
    preview URL, one page per template the sitemap lists (`lighthouserc.mjs`).
    The JS budget is gated on the build instead: `scripts/check-seo.ts` fails
    any page over 170 KiB of gzipped JS and logs the 120 KiB target.
-4. Writes the URL into one sticky PR comment (`<!-- pr-preview -->`).
+4. Writes the URL into one sticky PR comment (`<!-- pr-preview -->`). A
+   dispatched run also reports a "PR preview" commit status on the branch's
+   head: a pull request leaves a dispatched run's checks out of its checks
+   section (CI reports a "CI" status the same way).
 
 A preview never gets indexed: its build (`PR_NUMBER` set) points every
 canonical, OG card, sitemap and llms.txt link at its own host, ships a
@@ -91,7 +94,9 @@ the build is a preview or it runs as `DEPLOY_ENV=preview` (`withIndexing`,
 
 Closing the PR deletes the Worker and sweeps any other `leanmethodsmx-pr-*`
 Worker whose PR is closed (`scripts/sweep-preview-workers.mjs`). A PR whose
-state cannot be read keeps its preview.
+state cannot be read keeps its preview. The content sync closes the pull
+requests it replaces with `GITHUB_TOKEN`, whose `closed` starts no teardown,
+so it runs the same sweep itself.
 
 A preview binds the production D1. It is a new URL, never a new database.
 So a preview cannot use a table its own PR adds: production's D1 gets it only

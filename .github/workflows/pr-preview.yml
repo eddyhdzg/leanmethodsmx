@@ -14,9 +14,10 @@ name: PR preview
 # get no secrets, so they skip the same way.
 #
 # The content sync (sync-content.yml) dispatches it with its pull request's
-# number: a pull request GITHUB_TOKEN opens gets no pull_request run of its
-# own. A dispatch deploys only an open pull request of this repository whose
-# head is the dispatched commit.
+# number: GitHub holds the pull_request runs of a pull request GITHUB_TOKEN
+# opens until a maintainer approves them. A dispatch deploys only an open
+# pull request of this repository whose head is the dispatched commit, and
+# reports its result on that commit (the report job).
 
 on:
   pull_request:
@@ -30,10 +31,12 @@ on:
 
 # Keyed by PR number, not github.ref: on `closed`, github.ref is the base
 # branch, and a shared group let one PR's merge cancel another's teardown
-# (eddyhdzg, 2026-08-25).
+# (eddyhdzg, 2026-08-25). A dispatch waits instead of cancelling: its pull
+# request is checked only once it runs, so a wrong number must not cancel
+# that PR's deploy or teardown.
 concurrency:
   group: pr-preview-${{ github.event.number || inputs.pr }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' }}
 
 permissions:
   contents: read
@@ -262,6 +265,30 @@ jobs:
           # .lighthouseci starts with a dot: skipped unless this is set.
           include-hidden-files: true
           if-no-files-found: ignore
+
+  # A pull request leaves a workflow_dispatch run's checks out of its checks
+  # section, so the content sync's dispatched run reports here: a commit
+  # status shows in the pull request's merge box whatever started the run.
+  # Its own job, so the one that installs and builds gets no write scope.
+  report:
+    needs: [preview, quality]
+    if: always() && github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      statuses: write
+    steps:
+      # The quality job skips when no preview deployed (no credentials).
+      - name: Report the result on the commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          STATE: ${{ needs.preview.result == 'success' && contains(fromJSON('["success","skipped"]'), needs.quality.result) && 'success' || 'failure' }}
+          RESULT: "preview: ${{ needs.preview.result }}, quality: ${{ needs.quality.result }}"
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          gh api "repos/${GITHUB_REPOSITORY}/statuses/${GITHUB_SHA}" \
+            -f state="$STATE" -f context="PR preview" -f description="$RESULT" \
+            -f target_url="$RUN_URL" --jq .state
 
   teardown:
     if: github.event.action == 'closed'

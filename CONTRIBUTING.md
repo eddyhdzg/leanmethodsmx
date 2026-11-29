@@ -26,9 +26,9 @@ an email address or phone number in any page or testimonial.
    pulls them, validates the result and opens a pull request
    "📝 sincronizar textos" with a preview link. Eddy checks the preview and
    merges; the release ships it. A newer sync closes the older pull request.
-   Its checks are the CI and preview runs the sync starts on its branch;
-   GitHub also lists the pull request's own runs as awaiting approval, and
-   those can be ignored.
+   Its checks are the "CI" and "PR preview" statuses in its merge box: the
+   runs the sync starts on its branch report there. GitHub also lists the
+   pull request's own runs as awaiting approval; those can be ignored.
    GitHub pauses scheduled workflows after 60 days without activity in the
    repository: re-enable Sync content in Actions if the nightly run stops.
 2. **Email to the bot.** Alberto emails the change ("en Green Belt cambia
