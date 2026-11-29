@@ -11,21 +11,32 @@ import { SearchButton } from "./search-button";
 import { ThemeToggle } from "./theme-toggle";
 
 // Its own chunk: the Sheet (Base UI Dialog) is fetched on the first tap of
-// the hamburger, never on page load.
+// the hamburger, never on page load. A tab opened before a deploy asks for a
+// chunk that no longer exists; the shell sits outside every route's error
+// boundary, so reload into the current build instead of throwing.
 const MobileNav = lazy(async () => {
-  const module = await import("./mobile-nav");
-  return { default: module.MobileNav };
+  try {
+    const module = await import("./mobile-nav");
+    return { default: module.MobileNav };
+  } catch {
+    return await reloadIntoCurrentBuild();
+  }
 });
 
-const EXACT = { exact: true };
-const PREFIX = { exact: false };
+/** Only ever called after a tap, in the browser. Never settles. */
+function reloadIntoCurrentBuild(): Promise<never> {
+  window.location.reload();
+  return new Promise<never>(() => {
+    // The page is reloading.
+  });
+}
 
 export function Header() {
   return (
     <header className="border-b">
       <Container className="flex h-16 items-center gap-1">
         <Link
-          className="focus-visible:ring-ring/50 mr-auto flex min-h-11 shrink-0 items-center rounded-md outline-none focus-visible:ring-3"
+          className="focus-visible:ring-ring mr-auto flex min-h-11 shrink-0 items-center rounded-md outline-none focus-visible:ring-3"
           to="/"
         >
           <Logo className="h-9 w-auto" />
@@ -35,8 +46,7 @@ export function Header() {
             {NAV_LINKS.map((link) => (
               <li key={link.to}>
                 <Link
-                  activeOptions={link.to === "/" ? EXACT : PREFIX}
-                  className="font-ui text-foreground hover:bg-muted focus-visible:ring-ring/50 aria-[current=page]:text-primary inline-flex h-11 items-center rounded-md px-2 text-sm font-medium whitespace-nowrap outline-none focus-visible:ring-3 aria-[current=page]:underline aria-[current=page]:decoration-2 aria-[current=page]:underline-offset-8 lg:px-3"
+                  className="font-ui text-foreground hover:bg-muted focus-visible:ring-ring aria-[current=page]:text-primary inline-flex h-11 items-center rounded-md px-2 text-sm font-medium whitespace-nowrap outline-none focus-visible:ring-3 aria-[current=page]:underline aria-[current=page]:decoration-2 aria-[current=page]:underline-offset-8 lg:px-3"
                   to={link.to}
                 >
                   {link.label()}

@@ -1,5 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import type { RefObject } from "react";
+import { useCallback } from "react";
 import { Separator } from "@/components/ui/separator";
 import {
   Sheet,
@@ -13,13 +14,10 @@ import { NAV_LINKS } from "./nav-links";
 import { SearchButton } from "./search-button";
 import { ThemeToggle } from "./theme-toggle";
 
-const EXACT = { exact: true };
-const PREFIX = { exact: false };
-
 /**
  * The menu below 768 px, loaded on the first tap of the hamburger
  * (header.tsx). Base UI's Dialog traps focus, closes on Esc and hands focus
- * back to the hamburger (`finalFocus`); the header closes it on navigation.
+ * back to the hamburger (`finalFocus`); a link tap or any navigation closes it.
  */
 export function MobileNav({
   finalFocus,
@@ -30,6 +28,9 @@ export function MobileNav({
   onOpenChange: (open: boolean) => void;
   open: boolean;
 }>) {
+  // A tap on the page already shown navigates nowhere, so close on the tap
+  // itself; the header still closes the menu on any other navigation.
+  const close = useCallback(() => onOpenChange(false), [onOpenChange]);
   return (
     <Sheet onOpenChange={onOpenChange} open={open}>
       <SheetContent finalFocus={finalFocus} side="right">
@@ -41,8 +42,8 @@ export function MobileNav({
             {NAV_LINKS.map((link) => (
               <li key={link.to}>
                 <Link
-                  activeOptions={link.to === "/" ? EXACT : PREFIX}
-                  className="font-ui hover:bg-muted focus-visible:ring-ring/50 aria-[current=page]:text-primary flex min-h-12 items-center rounded-md px-3 text-lg font-medium outline-none focus-visible:ring-3 aria-[current=page]:underline aria-[current=page]:decoration-2 aria-[current=page]:underline-offset-8"
+                  className="font-ui hover:bg-muted focus-visible:ring-ring aria-[current=page]:text-primary flex min-h-12 items-center rounded-md px-3 text-lg font-medium outline-none focus-visible:ring-3 aria-[current=page]:underline aria-[current=page]:decoration-2 aria-[current=page]:underline-offset-8"
+                  onClick={close}
                   to={link.to}
                 >
                   {link.label()}

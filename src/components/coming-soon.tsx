@@ -1,13 +1,18 @@
+import type { ReactNode } from "react";
 import { Hero } from "@/components/layout/hero";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { m } from "@/paraglide/messages.js";
 
 /**
- * Stands in for a page brief 02 writes, so every link in the header and the
- * footer lands on a real page. Delete it with the last placeholder route.
+ * Stands in for a page brief 02 writes (home included), so every link in the
+ * header and the footer lands on a real page. Delete it with the last
+ * placeholder route.
  */
-export function ComingSoon({ title }: Readonly<{ title: string }>) {
+export function ComingSoon({
+  children,
+  title,
+}: Readonly<{ children?: ReactNode; title: string }>) {
   return (
     <Hero
       actions={
@@ -25,7 +30,7 @@ export function ComingSoon({ title }: Readonly<{ title: string }>) {
       }
       title={title}
     >
-      <p>{m.home_status()}</p>
+      {children ?? <p>{m.home_status()}</p>}
     </Hero>
   );
 }

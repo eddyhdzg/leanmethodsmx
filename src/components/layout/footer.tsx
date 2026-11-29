@@ -9,7 +9,7 @@ import { Container } from "./container";
 import { NAV_LINKS } from "./nav-links";
 
 const LINK =
-  "text-muted-foreground hover:text-foreground focus-visible:ring-ring/50 inline-flex min-h-11 items-center gap-2 rounded-md px-3 text-sm outline-none focus-visible:ring-3 [&_svg]:size-4 [&_svg]:shrink-0";
+  "text-muted-foreground hover:text-foreground focus-visible:ring-ring inline-flex min-h-11 items-center gap-2 rounded-md px-3 text-sm outline-none focus-visible:ring-3 [&_svg]:size-4 [&_svg]:shrink-0";
 
 /** `null` contact: no block, until brief 02 provides it. */
 export function Footer({

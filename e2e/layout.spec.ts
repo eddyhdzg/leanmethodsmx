@@ -188,6 +188,30 @@ test("the mobile menu closes when a link navigates", async ({ page }) => {
   );
 });
 
+test("a menu chunk that fails to load reloads the page instead of breaking it", async ({
+  page,
+}) => {
+  // A tab older than the last deploy asks for a chunk that no longer exists.
+  await page.route(MOBILE_NAV_CHUNK, (route) => route.abort());
+  await page.setViewportSize(PHONE);
+  await page.goto("/");
+  const reloaded = page.waitForEvent("load");
+  await page.getByRole("button", { name: MENU }).click();
+  await reloaded;
+  await expect(page.getByRole("banner")).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+    "Cada problema tiene una solución."
+  );
+});
+
+test("tapping the page already shown closes the mobile menu", async ({
+  page,
+}) => {
+  const menu = await openMenu(page);
+  await menu.getByRole("link", { name: "Inicio" }).click();
+  await expect(menu).toBeHidden();
+});
+
 test("every control is at least 44 x 44 px on a phone, menu open or closed", async ({
   page,
 }) => {

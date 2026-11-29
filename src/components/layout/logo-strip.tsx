@@ -29,6 +29,7 @@ export function LogoStrip({
           <ResponsiveImage
             alt={logo.name}
             className="h-10 w-auto object-contain"
+            sizes="10rem"
             source={logo.source}
           />
         </li>

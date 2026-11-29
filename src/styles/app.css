@@ -28,7 +28,7 @@
   }
 }
 @custom-variant data-selected {
-  &:where([data-selected="true"]) {
+  &:where([data-selected]:not([data-selected="false"])) {
     @slot;
   }
 }
@@ -142,7 +142,9 @@
    Roman Italic, next/font's formula: size-adjust is the ratio of the average
    advance over a sample of the site's Spanish copy, and each override is the
    hhea value / (unitsPerEm * size-adjust). Liberation is metric-compatible
-   with both, for Linux. */
+   with both, for Linux. Android has neither, so a second face per family is
+   measured against Roboto and Noto Serif Italic; a face whose local() fonts
+   are all missing is skipped, and the stack moves on to the next. */
 @font-face {
   font-family: "Nunito Sans Fallback";
   src: local("Arial"), local("ArialMT"), local("Liberation Sans");
@@ -160,6 +162,31 @@
   line-gap-override: 0%;
 }
 @font-face {
+  font-family: "Nunito Sans Fallback Android";
+  src: local("Roboto");
+  size-adjust: 100.31%;
+  ascent-override: 100.79%;
+  descent-override: 35.19%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Montserrat Fallback Android";
+  src: local("Roboto");
+  size-adjust: 114.23%;
+  ascent-override: 84.74%;
+  descent-override: 21.97%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Newsreader Fallback Android";
+  font-style: italic;
+  src: local("Noto Serif Italic"), local("NotoSerif-Italic");
+  size-adjust: 85.48%;
+  ascent-override: 85.99%;
+  descent-override: 31%;
+  line-gap-override: 0%;
+}
+@font-face {
   font-family: "Newsreader Fallback";
   font-style: italic;
   src:
@@ -172,8 +199,8 @@
 }
 
 /* Light first. Every text pair passes WCAG AA (4.5:1), hover states
-   included; the ring and input borders pass the 3:1 non-text minimum against
-   the background. #4183ad (brand blue) is only a ring and accent: white on it
+   included; the ring at full strength (focus outlines, link focus rings) and
+   input borders pass the 3:1 non-text minimum against the background. #4183ad (brand blue) is only a ring and accent: white on it
    is 4.1:1, so it never carries text. */
 :root {
   --radius: 0.5rem;
@@ -236,13 +263,14 @@
 
 @theme inline {
   --font-sans:
-    "Nunito Sans Variable", "Nunito Sans Fallback", ui-sans-serif, system-ui,
-    sans-serif;
+    "Nunito Sans Variable", "Nunito Sans Fallback",
+    "Nunito Sans Fallback Android", ui-sans-serif, system-ui, sans-serif;
   --font-ui:
-    "Montserrat Variable", "Montserrat Fallback", ui-sans-serif, system-ui,
-    sans-serif;
+    "Montserrat Variable", "Montserrat Fallback", "Montserrat Fallback Android",
+    ui-sans-serif, system-ui, sans-serif;
   --font-display:
-    "Newsreader Variable", "Newsreader Fallback", ui-serif, Georgia, serif;
+    "Newsreader Variable", "Newsreader Fallback", "Newsreader Fallback Android",
+    ui-serif, Georgia, serif;
 
   --color-brand-navy: var(--brand-navy);
   --color-brand-blue: var(--brand-blue);
@@ -279,7 +307,8 @@
 
 @layer base {
   * {
-    @apply border-border outline-ring/50;
+    /* Full-strength ring: at 50% it is under 3:1 on white. */
+    @apply border-border outline-ring;
   }
   body {
     @apply bg-background font-sans text-foreground antialiased;

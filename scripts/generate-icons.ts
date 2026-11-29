@@ -56,6 +56,8 @@ interface Step {
 
 interface Edge {
   bottom: number;
+  // +1 going down, -1 going up: the winding count it adds when crossed.
+  direction: number;
   slope: number;
   top: number;
   xAtTop: number;
@@ -402,8 +404,8 @@ function renderPng(
   return encodePng(size, scanlines);
 }
 
-// The share of each pixel the polygons cover, from 0 to 1, by the even-odd
-// rule.
+// The share of each pixel the polygons cover, from 0 to 1, by SVG's default
+// nonzero rule, so overlapping subpaths fill as a browser draws them.
 function coverage(polygons: Point[][], size: number): Float64Array {
   const edges: Edge[] = [];
   for (const polygon of polygons) {
@@ -411,9 +413,16 @@ function coverage(polygons: Point[][], size: number): Float64Array {
     for (const to of polygon) {
       // A horizontal edge crosses no scanline.
       if (from !== undefined && from.y !== to.y) {
-        const [top, bottom] = from.y < to.y ? [from, to] : [to, from];
+        const down = from.y < to.y;
+        const [top, bottom] = down ? [from, to] : [to, from];
         const slope = (bottom.x - top.x) / (bottom.y - top.y);
-        edges.push({ bottom: bottom.y, slope, top: top.y, xAtTop: top.x });
+        edges.push({
+          bottom: bottom.y,
+          direction: down ? 1 : -1,
+          slope,
+          top: top.y,
+          xAtTop: top.x,
+        });
       }
       from = to;
     }
@@ -422,19 +431,33 @@ function coverage(polygons: Point[][], size: number): Float64Array {
   for (let row = 0; row < size; row += 1) {
     const line = cover.subarray(row * size, (row + 1) * size);
     for (let sample = 0; sample < SUBSAMPLES; sample += 1) {
-      const y = row + (sample + 0.5) / SUBSAMPLES;
-      // Half-open, so a vertex two edges share is crossed once.
-      const crossings = edges
-        .filter((edge) => edge.top <= y && y < edge.bottom)
-        .map((edge) => edge.xAtTop + (y - edge.top) * edge.slope)
-        .sort((a, b) => a - b);
-      // Inside from the 1st crossing to the 2nd, the 3rd to the 4th, and so on.
-      for (let index = 1; index < crossings.length; index += 2) {
-        addSpan(line, at(crossings, index - 1), at(crossings, index));
-      }
+      fillScanline(line, edges, row + (sample + 0.5) / SUBSAMPLES);
     }
   }
   return cover;
+}
+
+// One sub-scanline: inside wherever the winding count is not zero.
+function fillScanline(line: Float64Array, edges: Edge[], y: number): void {
+  // Half-open, so a vertex two edges share is crossed once.
+  const crossings = edges
+    .filter((edge) => edge.top <= y && y < edge.bottom)
+    .map((edge) => ({
+      direction: edge.direction,
+      x: edge.xAtTop + (y - edge.top) * edge.slope,
+    }))
+    .sort((a, b) => a.x - b.x);
+  let winding = 0;
+  let enter = 0;
+  for (const { direction, x } of crossings) {
+    if (winding === 0) {
+      enter = x;
+    }
+    winding += direction;
+    if (winding === 0) {
+      addSpan(line, enter, x);
+    }
+  }
 }
 
 // Adds what one sub-scanline covers of each pixel between from and to.
