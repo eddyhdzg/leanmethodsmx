@@ -9,9 +9,8 @@ set -uo pipefail
 cd "$(dirname "$0")/.."
 
 WANT_WORKER=8   # vitest project "worker": workerd + local D1
-WANT_UNIT=27    # vitest project "unit", in EACH of the three time zones
-WANT_PAGES=1    # prerendered HTML pages today
-TARGET_PAGES=13 # the 13 public Spanish pages, once brief 02 lands
+WANT_UNIT=78    # vitest project "unit", in EACH of the three time zones
+WANT_PAGES=15   # the public Spanish pages (content/sources.json)
 
 PASS=0
 FAIL=0
@@ -64,7 +63,7 @@ if pnpm build >/dev/null 2>&1; then
   ok "build"
   PAGES=$(find .cloudflare/output/v1/workers/default/assets -name '*.html' | wc -l | tr -d ' ')
   if [[ "$PAGES" -ge "$WANT_PAGES" ]]; then
-    ok "prerendered: $PAGES page(s), target $TARGET_PAGES after brief 02"
+    ok "prerendered: $PAGES page(s)"
   else
     bad "prerendered: $PAGES page(s), expected >= $WANT_PAGES"
   fi

@@ -21,6 +21,9 @@ permissions:
 env:
   DO_NOT_TRACK: "1"
   CLOUDFLARE_CF_FETCH_ENABLED: "false"
+  # A made-up contact block, so the build and the e2e exercise it. Previews
+  # and production get the real one from the PUBLIC_CONTACT variable.
+  PUBLIC_CONTACT: '{"email":"contacto@example.com","telephone":"+52-81-0000-0000","address":{"streetAddress":"Calle Ejemplo 100","addressLocality":"Monterrey","addressRegion":"Nuevo León","postalCode":"64000","addressCountry":"MX"}}'
 
 jobs:
   verify:
@@ -53,12 +56,12 @@ jobs:
       - run: pnpm test
       - run: pnpm build
 
-      # The 13 public pages land with brief 02; M0 prerenders the home page.
+      # The public Spanish pages, one per content/sources.json entry.
       - name: Prerendered pages
         run: |
           count=$(find .cloudflare/output/v1/workers/default/assets -name '*.html' | wc -l | tr -d ' ')
-          echo "Prerendered: $count page(s), target 13 after brief 02" >> "$GITHUB_STEP_SUMMARY"
-          test "$count" -ge 1
+          echo "Prerendered: $count page(s)" >> "$GITHUB_STEP_SUMMARY"
+          test "$count" -ge 15
 
       - name: Cache Playwright browsers
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0

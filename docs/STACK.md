@@ -30,7 +30,7 @@ account, `109e7b284e1891b3a16c1a649f5f3143`, pinned in the config.
 | **TanStack Start** | SSR framework, file routes, prerender                                                            | [docs](https://tanstack.com/start) |
 | **shadcn/ui**      | Components on Base UI (`src/components/ui`, `components.json`)                                   | [docs](https://ui.shadcn.com)      |
 | **Tailwind 4**     | Styling, semantic tokens in `src/styles/app.css`                                                 | [docs](https://tailwindcss.com)    |
-| **Paraglide JS**   | i18n: `es` at `/`, `en` at `/en` behind `FEATURE_EN`                                             | [docs](https://inlang.com/m/gerre34r/library-inlang-paraglideJs) |
+| **Paraglide JS**   | i18n: `es` at `/`, `en` at `/en` behind `FEATURE_EN`, translated slugs (`src/i18n`)               | [docs](https://inlang.com/m/gerre34r/library-inlang-paraglideJs) |
 | **Fontsource**     | Self-hosted Montserrat (UI), Nunito Sans (body), Newsreader italic (display)                     | [docs](https://fontsource.org)     |
 
 Briefs add only what they need: TanStack Query and Form (05, 04), the Command
@@ -56,7 +56,8 @@ palette (03), Better Auth (05).
 | **vitest + @cloudflare/vitest-plugin** | Worker code runs its tests inside workerd against a local D1; pure code runs in Node under three time zones | [docs](https://developers.cloudflare.com/workers/testing/vitest-integration/) |
 | **@playwright/test + @axe-core/playwright** | End-to-end and accessibility checks. **Approved by Eddy on 2026-11-28 for e2e and axe only, never scraping** | [docs](https://playwright.dev) |
 | **Lighthouse CI**                 | Mobile scores, at least 95 in every category, on each PR preview. Approved by Eddy on 2026-11-28 | [docs](https://github.com/GoogleChrome/lighthouse-ci) |
-| **GitHub Actions**                | CI, one preview Worker per PR, the production canary on every push to `main`                     | [docs](https://docs.github.com/actions)           |
+| **GitHub Actions**                | CI, one preview Worker per PR, the production canary on every push to `main`, the nightly content sync | [docs](https://docs.github.com/actions)           |
+| **Google Docs and Sheets APIs**   | The content sync (`scripts/sync-content.ts`): native `fetch` and a service account, no SDK       | [docs](https://developers.google.com/workspace)   |
 
 ## Not used
 

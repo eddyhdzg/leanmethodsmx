@@ -95,6 +95,7 @@ jobs:
       FEATURE_EN: ${{ vars.FEATURE_EN }}
       LEAD_RECIPIENT: ${{ vars.LEAD_RECIPIENT }}
       LEAD_BCC: ${{ vars.LEAD_BCC }}
+      PUBLIC_CONTACT: ${{ vars.PUBLIC_CONTACT }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

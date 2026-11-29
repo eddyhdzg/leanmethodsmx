@@ -15,8 +15,8 @@ laptop runs a remote D1 command.
 
 Repository settings, Secrets and variables, Actions. Without the first two
 secrets, `pr-preview.yml` and `release.yml` end green with a notice and deploy
-nothing. All are set except `GOOGLE_SERVICE_ACCOUNT_JSON` and
-`LEAD_TEST_RECIPIENT`.
+nothing. All are set except `GOOGLE_SERVICE_ACCOUNT_JSON`, `SYNC_PR_TOKEN`,
+`PUBLIC_CONTACT` and `LEAD_TEST_RECIPIENT`.
 
 | Name                          | Kind     | What                                                                 | Read by |
 | ----------------------------- | -------- | -------------------------------------------------------------------- | ------- |
@@ -25,13 +25,15 @@ nothing. All are set except `GOOGLE_SERVICE_ACCOUNT_JSON` and
 | `TURNSTILE_SECRET_KEY`        | secret   | The widget's secret, never in the repo                               | Worker secret |
 | `BETTER_AUTH_SECRET`          | secret   | Magic-link sessions (brief 05)                                       | Worker secret |
 | `CF_ANALYTICS_API_TOKEN`      | secret   | RUM numbers on /admin (brief 05)                                     | Worker secret |
-| `GOOGLE_SERVICE_ACCOUNT_JSON` | secret   | Docs and Sheet sync (brief 02). Not set yet; the sync skips without it | brief 02's workflow |
+| `GOOGLE_SERVICE_ACCOUNT_JSON` | secret   | Docs and Sheet sync ([`CONTRIBUTING.md`](../../CONTRIBUTING.md#setup)). Unset, the sync skips | `sync-content.yml` |
+| `SYNC_PR_TOKEN`               | secret   | Fine-grained token (contents, pull requests: read and write) so the sync pull request runs CI and the preview | `sync-content.yml` |
 | `TURNSTILE_SITE_KEY`          | variable | `0x4AAAAAAGX6EDQCuHjMIuyA`, becomes `VITE_TURNSTILE_SITE_KEY`        | builds |
 | `CF_SEND_EMAIL`               | variable | `1` adds the `EMAIL` binding                                         | builds |
 | `LEAD_RECIPIENT`, `LEAD_BCC`  | variable | Production's lead inbox and its backup copy                          | production builds only |
 | `LEAD_TEST_RECIPIENT`         | variable | The only inbox a preview may mail. Unset: previews only log leads    | preview builds only |
 | `CF_WEB_ANALYTICS_TOKEN`      | variable | Web Analytics beacon token (brief 05)                                | brief 05 |
 | `FEATURE_EN`                  | variable | `true` once English ships (M3)                                       | builds |
+| `PUBLIC_CONTACT`              | variable | The public contact block as JSON (`email`, `telephone` as `+52-81-...`, `address` as a schema.org PostalAddress). Never in the repo; unset, pages leave it out | builds, e2e |
 
 The D1 database id is pinned in `cloudflare.config.ts` and `release.yml`, not
 read from a variable, so nothing can point a migration at another database.
@@ -130,8 +132,9 @@ stops reading the old shape is live. Tests apply the same files to a local D1.
 home page is Spanish HTML with a title, its stylesheet holds compiled
 utilities and self-hosted fonts, `/api/health` reaches D1 and reports the
 expected `DEPLOY_ENV` and version (and, on a preview, that leads never route
-to the real inbox), unknown paths are 404, and `/en/` follows `FEATURE_EN`.
-It retries while isolates settle.
+to the real inbox), unknown paths are 404, `/en` follows `FEATURE_EN`, and an
+old WordPress URL and `/?sitemap.xml` answer 301. It retries while isolates
+settle.
 
 ## Rollback
 
