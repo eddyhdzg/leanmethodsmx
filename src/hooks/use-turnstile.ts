@@ -36,21 +36,26 @@ const NEAR = "600px 0px";
 
 let loading: Promise<TurnstileApi> | null = null;
 
-/** Adds Cloudflare's script once per page; a failed load can be retried. */
+/**
+ * Adds Cloudflare's script once per page (or reuses one already there). A
+ * failed load is forgotten, so the next mount tries again.
+ */
 function loadTurnstile(): Promise<TurnstileApi> {
+  if (window.turnstile) {
+    return Promise.resolve(window.turnstile);
+  }
   loading ??= new Promise<TurnstileApi>((resolve, reject) => {
     const script = document.createElement("script");
-    script.src = SCRIPT;
-    script.async = true;
-    script.onload = () =>
-      window.turnstile
-        ? resolve(window.turnstile)
-        : reject(new Error("Turnstile did not load"));
-    script.onerror = () => {
+    const fail = () => {
       loading = null;
       script.remove();
       reject(new Error("Turnstile did not load"));
     };
+    script.src = SCRIPT;
+    script.async = true;
+    script.onload = () =>
+      window.turnstile ? resolve(window.turnstile) : fail();
+    script.onerror = fail;
     // appendChild, not append: the Workers types redeclare Element.append.
     document.head.appendChild(script);
   });
