@@ -25,8 +25,16 @@ async function verificationRows(): Promise<number> {
   return results[0]?.n ?? 0;
 }
 
-/** IPs freshIp() never hands out, so no other request shares their count. */
-const BURST_IP = { signIn: "198.51.100.1", redeem: "198.51.100.2" };
+/** IPs freshIp() never hands out, so no other request shares their count
+ * (the local limiter and D1 last for the whole file). */
+const BURST_IP = {
+  signIn: "198.51.100.1",
+  redeem: "198.51.100.2",
+  strict: "198.51.100.3",
+};
+
+/** A binding that never refuses: only the strict D1 count can. */
+const LETS_ALL_THROUGH = { limit: () => Promise.resolve({ success: true }) };
 
 /**
  * `count` requests one after another, as a script hammering the form would,
@@ -165,28 +173,44 @@ describe("asking for a magic link", () => {
     expect(sent).toHaveLength(0);
   });
 
-  it("answers the 11th request in a minute with 429, before Turnstile runs", async () => {
-    const { env: serverEnv, sent } = authEnv({
-      TURNSTILE_SECRET_KEY: "turnstile-secret",
-    });
-    const siteverify = vi
-      .spyOn(globalThis, "fetch")
-      .mockImplementation(() =>
-        Promise.resolve(Response.json({ success: false }))
-      );
-    const statuses = await burst(11, () =>
-      requestLink(
-        serverEnv,
-        ADMIN,
-        { "cf-connecting-ip": BURST_IP.signIn, "x-turnstile-token": "invalid" },
-        true
-      )
-    );
-    expect(statuses).toEqual([...Array.from({ length: 10 }, () => 403), 429]);
-    // The 11th never reached Siteverify.
-    expect(siteverify).toHaveBeenCalledTimes(10);
-    expect(sent).toHaveLength(0);
-  });
+  // The local binding counts exactly and refuses the 11th itself. With one
+  // that lets everything through, as production's did, the D1 count must.
+  it.each([
+    { gate: "the binding", ip: BURST_IP.signIn, limiter: {} },
+    {
+      gate: "the D1 count",
+      ip: BURST_IP.strict,
+      limiter: { AUTH_RATE_LIMITER: LETS_ALL_THROUGH },
+    },
+  ])(
+    "answers an over-limit sign-in 429 from $gate despite an invalid Turnstile token, never asking Turnstile",
+    async ({ ip, limiter }) => {
+      const { env: serverEnv, sent } = authEnv({
+        TURNSTILE_SECRET_KEY: "turnstile-secret",
+        ...limiter,
+      });
+      const siteverify = vi
+        .spyOn(globalThis, "fetch")
+        .mockImplementation(() =>
+          Promise.resolve(Response.json({ success: false }))
+        );
+      const attempt = () =>
+        requestLink(
+          serverEnv,
+          ADMIN,
+          { "cf-connecting-ip": ip, "x-turnstile-token": "invalid" },
+          true
+        );
+      // 10 a minute get through the limit; Turnstile refuses each.
+      const statuses = await burst(10, attempt);
+      expect(statuses).toEqual(Array.from({ length: 10 }, () => 403));
+      expect(siteverify).toHaveBeenCalledTimes(10);
+      siteverify.mockClear();
+      expect((await attempt()).status).toBe(429);
+      expect(siteverify).not.toHaveBeenCalled();
+      expect(sent).toHaveLength(0);
+    }
+  );
 
   it("is not configured without BETTER_AUTH_SECRET", async () => {
     const { env: serverEnv } = authEnv({ BETTER_AUTH_SECRET: undefined });

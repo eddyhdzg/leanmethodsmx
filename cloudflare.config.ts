@@ -128,11 +128,11 @@ export default defineConfig((ctx) => {
         // The deployed version, reported by /api/health for the smoke.
         CF_VERSION_METADATA: bindings.versionMetadata(),
         LEAD_RATE_LIMITER,
-        // Magic-link sign-in and redeem: 10 a minute per address and route,
-        // checked before anything else (limitFirst, src/server/rate-limit.ts).
-        // Counted per Cloudflare location and approximately (counts sync in
-        // the background), so a live burst can pass 10 before its first 429.
-        // Namespaces are account-wide, and eddyhdzg already holds 1 and 2.
+        // Magic-link sign-in and redeem: the cheap first gate, checked before
+        // anything else (src/server/rate-limit.ts). Counted per Cloudflare
+        // location and approximately, so a burst can pass it; the strict 10
+        // a minute per address is a D1 count behind it. Namespaces are
+        // account-wide, and eddyhdzg already holds 1 and 2.
         AUTH_RATE_LIMITER: bindings.rateLimit({
           // 74011, not 5001: QA asked for ids no other Worker could share.
           namespace: "74011",

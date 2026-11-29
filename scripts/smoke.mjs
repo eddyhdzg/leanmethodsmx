@@ -175,8 +175,8 @@ async function checkAdmin(add) {
 // Production refuses sign-in with a 503 when AUTH_RATE_LIMITER is missing or
 // its limit() throws (limitFirst, src/server/rate-limit.ts): such a version
 // locks the owners out, so it must not take traffic. A preview never
-// refuses. No Turnstile token and an example.com address, so nothing is
-// written or sent.
+// refuses. No Turnstile token and an example.com address: nothing is stored
+// or sent beyond the limiter's own short-lived count row.
 async function checkAuthLimiter(add) {
   if (DEPLOY_ENV !== "production") {
     return;

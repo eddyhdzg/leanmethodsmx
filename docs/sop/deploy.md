@@ -119,8 +119,8 @@ then writes the D1 row and sends the email at once. The email goes from
 `leads@eddyhdzg.com`, Reply-To the visitor.
 
 Both key on the route and a SHA-256 of the address (IPv6: its /64), so no
-log line or row holds an address. `limitFirst` has the shape of TC-25's
-shared helper, which `/api/lead` switches to once that lands. Two gates:
+log line or row holds an address. Magic-link sign-in and redeem share both
+helpers, 10 a minute each (`src/server/auth.ts`). Two gates:
 
 1. `LEAD_RATE_LIMITER` (namespace 74012), 5 a minute: cheap, but approximate
    and counted per Cloudflare location, so on its own a burst can pass it.

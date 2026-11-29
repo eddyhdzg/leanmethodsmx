@@ -7,7 +7,8 @@ import { m } from "@/paraglide/messages.js";
 import { baseLocale } from "@/paraglide/runtime.js";
 import { getDb } from "./db";
 import type { ServerEnv } from "./env";
-import { limitFirst } from "./rate-limit";
+import type { StrictLimit } from "./rate-limit";
+import { limitFirst, limitStrictly } from "./rate-limit";
 import { account, session, user, verification } from "./schema";
 
 /**
@@ -121,8 +122,8 @@ export function createAuth(env: AuthEnv) {
       updateAge: DAY_S,
       cookieCache: { enabled: true, maxAge: 5 * 60 },
     },
-    // AUTH_RATE_LIMITER guards sign-in and redeem, first (handleAuthRequest),
-    // across isolates; Better Auth's own limiter would count per isolate.
+    // rateLimit guards sign-in and redeem first (the binding, then a D1
+    // count), across isolates; Better Auth's own limiter counts per isolate.
     rateLimit: { enabled: false },
     telemetry: { enabled: false },
     advanced: {
@@ -311,14 +312,33 @@ const ROUTES: ReadonlyMap<string, Route> = new Map<string, Route>([
   ["POST /api/auth/sign-out", "sign-out"],
 ]);
 
+/** Sign-in and redeem, each per address: 10 a minute. */
+const AUTH_LIMIT: StrictLimit = { limit: 10, windowMs: 60 * 1000 };
+
 /**
- * The front door for /api/auth/*. Sign-in and redeem meet AUTH_RATE_LIMITER
- * first (`limitFirst`, 10 a minute per address and route), before the secret,
- * Turnstile or any body is read. Sign-out is never limited: it only removes
- * access, and a refused one would look to the page like one that worked.
- * `turnstile` is on when the build has a site key (the widget renders);
- * then a request without a valid token is refused, even if the secret is
- * missing.
+ * The rate limit sign-in and redeem meet before anything else: the binding
+ * as the cheap first gate (approximate, per Cloudflare location), then the
+ * strict D1 count, which decides (src/server/rate-limit.ts). Both key on the
+ * path and a hash of the address.
+ */
+async function rateLimit(
+  request: Request,
+  env: ServerEnv,
+  path: string
+): Promise<Response | null> {
+  return (
+    (await limitFirst(env.AUTH_RATE_LIMITER, request, path, env.DEPLOY_ENV)) ??
+    (await limitStrictly(env.DB, request, path, AUTH_LIMIT))
+  );
+}
+
+/**
+ * The front door for /api/auth/*. Sign-in and redeem meet their rate limit
+ * first (`rateLimit`), before the secret, Turnstile or any body is read.
+ * Sign-out is never limited: it only removes access, and a refused one would
+ * look to the page like one that worked. `turnstile` is on when the build
+ * has a site key (the widget renders); then a request without a valid token
+ * is refused, even if the secret is missing.
  */
 export async function handleAuthRequest(
   request: Request,
@@ -335,9 +355,7 @@ export async function handleAuthRequest(
     return Response.json({ error: "not-found" }, { status: 404 });
   }
   const refused =
-    route === "sign-out"
-      ? null
-      : await limitFirst(env.AUTH_RATE_LIMITER, request, route, env.DEPLOY_ENV);
+    route === "sign-out" ? null : await rateLimit(request, env, pathname);
   if (refused) {
     return refused;
   }

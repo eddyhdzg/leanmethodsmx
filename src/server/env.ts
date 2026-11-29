@@ -63,9 +63,9 @@ const ServerEnvSchema = z.object({
   // Comma-separated addresses. Only src/lib/roles.ts reads it.
   ADMIN_EMAILS: z.string().optional(),
   CF_ANALYTICS_API_TOKEN: z.string().min(1).optional(),
-  // Magic-link sign-in and redeem, 10 a minute per address and route.
-  // Optional so the env still parses; production refuses both without it
-  // (limitFirst, src/server/rate-limit.ts).
+  // Sign-in and redeem's cheap first gate; the strict 10 a minute is a D1
+  // count behind it. Optional so the env still parses; production refuses
+  // both without it (src/server/rate-limit.ts).
   AUTH_RATE_LIMITER: z
     .custom<RateLimit>(isRateLimit, "AUTH_RATE_LIMITER must be a rate limit")
     .optional(),
