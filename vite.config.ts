@@ -7,7 +7,7 @@ import viteReact from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 import { readContent } from "./src/content/read-content.ts";
 import { englishPath } from "./src/i18n/url-patterns.ts";
-import { parseBuildEnv } from "./src/lib/build-env.ts";
+import { parseBuildEnv, webAnalyticsToken } from "./src/lib/build-env.ts";
 
 const buildEnv = parseBuildEnv(process.env);
 
@@ -15,7 +15,8 @@ const buildEnv = parseBuildEnv(process.env);
 // file and field of each problem (src/content/load.ts).
 const content = readContent();
 // Exactly the public pages: Spanish always, English with FEATURE_EN. Never
-// /admin, /api or a crawled variant of a page.
+// /admin (it answers per request: its gate reads the session), /api or a
+// crawled variant of a page.
 const spanishPages = content.sources.pages.map((page) => page.path);
 const englishPages = buildEnv.FEATURE_EN
   ? spanishPages.flatMap((path) => englishPath(path) ?? [])
@@ -34,6 +35,7 @@ export default defineConfig({
     __FEATURE_EN__: JSON.stringify(buildEnv.FEATURE_EN),
     // The public contact block (src/content/contact.ts), never in the repo.
     __CONTACT__: JSON.stringify(buildEnv.PUBLIC_CONTACT),
+    __CF_WEB_ANALYTICS_TOKEN__: JSON.stringify(webAnalyticsToken(buildEnv)),
   },
   plugins: [
     paraglideVitePlugin({

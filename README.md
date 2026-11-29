@@ -35,7 +35,8 @@ Node 24 or newer; pnpm comes from `packageManager`. Local dev uses a local D1, n
 
 ## ⚠️ Warnings
 
-- 🗄️ Production and every preview share one D1 (`leanmethodsmx`). Never write to it by hand; migrations ship through the release.
+- 🗄️ Production and every preview share one D1 (`leanmethodsmx`). Never write to it by hand; migrations ship through the release, so a PR's preview sees its new tables only after the merge.
+- 🔐 `/admin` opens only for the addresses in the `ADMIN_EMAILS` secret. Never commit an address.
 - 📨 Previews never email the real lead inboxes: they mail `LEAD_TEST_RECIPIENT` or only log ([lead mail](docs/sop/deploy.md#lead-mail)).
 - 💻 No deploys and no remote D1 commands from a laptop.
 - 🌐 No DNS, MX or domain changes until M4. Hostinger keeps the domain and its mailboxes until then.

@@ -1,0 +1,248 @@
+import {
+  keepPreviousData,
+  QueryClient,
+  QueryClientProvider,
+  useQuery,
+} from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
+import { lazy, Suspense, useState } from "react";
+import { Button } from "@/components/ui/button";
+import { countryLabel, deviceLabel } from "@/lib/admin-format";
+import type { Range } from "@/lib/admin-range";
+import { RANGES } from "@/lib/admin-range";
+import { cn } from "@/lib/utils";
+import { m } from "@/paraglide/messages.js";
+import type { CloudflareAnalytics } from "@/server/admin/cloudflare-analytics";
+import { getAdminOverview, getAdminStats } from "@/server/admin/functions";
+import { ContentCard, Kpi, LeadsCard, TopTable } from "./cards";
+
+// The chart is the heaviest piece and the least urgent: its own chunk.
+const VisitsChart = lazy(() =>
+  import("./visits-chart").then((module) => ({ default: module.VisitsChart }))
+);
+
+const RANGE_LABEL: Record<Range, () => string> = {
+  "24h": m.admin_range_24h,
+  "7d": m.admin_range_7d,
+  "30d": m.admin_range_30d,
+};
+
+const MAIN = "mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 py-8 sm:px-6";
+
+/** /admin for an allowlisted session. Data loads in the browser through the
+ * admin server functions, so the HTML itself carries none. */
+export function AdminDashboard({ range }: Readonly<{ range: Range }>) {
+  const [client] = useState(
+    () =>
+      new QueryClient({
+        defaultOptions: {
+          queries: { staleTime: 60_000, retry: 1, refetchOnWindowFocus: false },
+        },
+      })
+  );
+  return (
+    <QueryClientProvider client={client}>
+      <main className={MAIN}>
+        <header className="flex flex-wrap items-center justify-between gap-4">
+          <h1 className="font-display text-primary text-3xl italic">
+            {m.admin_heading()}
+          </h1>
+          <SignOut />
+        </header>
+        <RangePicker range={range} />
+        <Stats range={range} />
+        <Overview />
+      </main>
+    </QueryClientProvider>
+  );
+}
+
+/** Signed in, but not on the allowlist. The gate already answered 403. */
+export function AdminDenied() {
+  return (
+    <main className={MAIN}>
+      <h1 className="font-display text-primary text-3xl italic">
+        {m.admin_denied_title()}
+      </h1>
+      <p className="text-muted-foreground">{m.admin_denied_body()}</p>
+      <div>
+        <SignOut />
+      </div>
+    </main>
+  );
+}
+
+/** A full load afterwards, so nothing cached from the session survives. */
+async function signOut() {
+  await fetch("/api/auth/sign-out", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: "{}",
+  });
+  window.location.assign("/admin/entrar");
+}
+
+function SignOut() {
+  return (
+    <Button className="min-h-11" onClick={signOut} variant="outline">
+      {m.admin_sign_out()}
+    </Button>
+  );
+}
+
+function RangePicker({ range }: Readonly<{ range: Range }>) {
+  return (
+    <nav aria-label={m.admin_range_label()}>
+      <ul className="border-border bg-muted inline-flex gap-1 rounded-lg border p-1">
+        {RANGES.map((option) => (
+          <li key={option}>
+            <Link
+              aria-current={option === range ? "page" : undefined}
+              className={cn(
+                "font-ui inline-flex min-h-11 items-center rounded-md px-4 text-sm",
+                option === range && "bg-background text-foreground shadow-sm",
+                option !== range && "text-muted-foreground"
+              )}
+              search={{ rango: option }}
+              to="/admin"
+            >
+              {RANGE_LABEL[option]()}
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  );
+}
+
+const Notice = ({ text }: Readonly<{ text: string }>) => (
+  <p className="text-muted-foreground" role="status">
+    {text}
+  </p>
+);
+
+/** Null for the visits and page views cards, with why. */
+function cloudflareMissing(cloudflare: CloudflareAnalytics): string {
+  return cloudflare.status === "not-configured"
+    ? m.admin_not_configured()
+    : m.admin_unavailable();
+}
+
+function Stats({ range }: Readonly<{ range: Range }>) {
+  const stats = useQuery({
+    queryKey: ["admin", "stats", range],
+    queryFn: () => getAdminStats({ data: { range } }),
+    placeholderData: keepPreviousData,
+  });
+  if (stats.isPending) {
+    return <Notice text={m.admin_loading()} />;
+  }
+  if (stats.isError) {
+    return <Notice text={m.admin_error()} />;
+  }
+  const { cloudflare, visitors, leads } = stats.data;
+  const ok = cloudflare.status === "ok" ? cloudflare : null;
+  return (
+    <div
+      aria-busy={stats.isPlaceholderData}
+      className={cn(
+        "flex flex-col gap-6",
+        stats.isPlaceholderData && "opacity-60"
+      )}
+    >
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <Kpi
+          label={m.admin_kpi_visits()}
+          missing={cloudflareMissing(cloudflare)}
+          source={m.admin_source_cloudflare()}
+          value={ok ? ok.visits : null}
+        />
+        <Kpi
+          label={m.admin_kpi_pageviews()}
+          missing={cloudflareMissing(cloudflare)}
+          source={m.admin_source_cloudflare()}
+          value={ok ? ok.pageViews : null}
+        />
+        <Kpi
+          label={m.admin_kpi_visitors()}
+          missing={m.admin_unavailable()}
+          source={m.admin_source_first_party()}
+          value={visitors}
+        />
+        <Kpi
+          label={m.admin_kpi_leads()}
+          missing={m.admin_unavailable()}
+          source={m.admin_source_leads()}
+          value={leads}
+        />
+      </div>
+      {cloudflare.status === "not-configured" ? (
+        <Notice text={m.admin_not_configured_note()} />
+      ) : null}
+      {cloudflare.status === "error" ? <Notice text={m.admin_error()} /> : null}
+      {ok ? <Traffic analytics={ok} /> : null}
+    </div>
+  );
+}
+
+function Traffic({
+  analytics,
+}: Readonly<{ analytics: Extract<CloudflareAnalytics, { status: "ok" }> }>) {
+  return (
+    <>
+      <Suspense
+        fallback={<div className="border-border h-56 rounded-lg border" />}
+      >
+        <VisitsChart series={analytics.series} unit={analytics.unit} />
+      </Suspense>
+      <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+        <TopTable
+          column={m.admin_col_page()}
+          metric={m.admin_col_views()}
+          rows={analytics.pages}
+          title={m.admin_top_pages()}
+        />
+        <TopTable
+          column={m.admin_col_site()}
+          metric={m.admin_col_visits()}
+          rows={analytics.referrers}
+          title={m.admin_top_referrers()}
+        />
+        <TopTable
+          column={m.admin_col_country()}
+          label={countryLabel}
+          metric={m.admin_col_views()}
+          rows={analytics.countries}
+          title={m.admin_top_countries()}
+        />
+        <TopTable
+          column={m.admin_col_device()}
+          label={deviceLabel}
+          metric={m.admin_col_views()}
+          rows={analytics.devices}
+          title={m.admin_top_devices()}
+        />
+      </div>
+    </>
+  );
+}
+
+function Overview() {
+  const overview = useQuery({
+    queryKey: ["admin", "overview"],
+    queryFn: () => getAdminOverview(),
+  });
+  if (overview.isPending) {
+    return <Notice text={m.admin_loading()} />;
+  }
+  if (overview.isError) {
+    return <Notice text={m.admin_error()} />;
+  }
+  const { leads, content } = overview.data;
+  return (
+    <>
+      <LeadsCard leads={leads} />
+      {content ? <ContentCard content={content} /> : null}
+    </>
+  );
+}

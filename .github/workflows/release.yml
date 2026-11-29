@@ -96,6 +96,8 @@ jobs:
       LEAD_RECIPIENT: ${{ vars.LEAD_RECIPIENT }}
       LEAD_BCC: ${{ vars.LEAD_BCC }}
       PUBLIC_CONTACT: ${{ vars.PUBLIC_CONTACT }}
+      # The Web Analytics beacon, production pages only (webAnalyticsToken).
+      CF_WEB_ANALYTICS_TOKEN: ${{ vars.CF_WEB_ANALYTICS_TOKEN }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -151,6 +153,7 @@ jobs:
           TURNSTILE_SECRET_KEY: ${{ secrets.TURNSTILE_SECRET_KEY }}
           BETTER_AUTH_SECRET: ${{ secrets.BETTER_AUTH_SECRET }}
           CF_ANALYTICS_API_TOKEN: ${{ secrets.CF_ANALYTICS_API_TOKEN }}
+          ADMIN_EMAILS: ${{ secrets.ADMIN_EMAILS }}
         run: node scripts/push-secrets.mjs --file "$RUNNER_TEMP/secrets.json"
 
       # Uploaded before D1 is touched: a refused upload (a missing secret, a

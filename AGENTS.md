@@ -25,7 +25,8 @@ their installed sources or docs before framework work, never guess an API.
 | `src/content/`            | The content schemas, the loader that validates `content/` at build, the Markdown subset, the cohort date rules, the Docs and Sheet mapping |
 | `src/i18n/`               | English slugs per page, typed by the route tree, compiled into Paraglide's URL patterns |
 | `src/server/`             | Worker-only code: env, D1 + Drizzle, handlers. Tested inside workerd                    |
-| `src/lib/`                | Shared helpers: `cn`, public env, locale helpers                                        |
+| `src/lib/`                | Shared helpers: `cn`, public env, locale helpers, the admin roles and pageview rules    |
+| `src/hooks/`              | React hooks: the pageview beacon                                                        |
 | `src/styles/app.css`      | Tailwind 4 theme: the brand and shadcn tokens, light first                              |
 | `messages/`, `project.inlang/` | Paraglide catalog, one JSON per locale. `src/paraglide/` is generated, not committed |
 | `migrations/`             | D1 migrations from `pnpm db:generate`. The release applies them                         |
@@ -131,6 +132,14 @@ Git and PRs:
   turn that off.
 - Drizzle's `db.transaction()` fails on D1 ("Failed query: begin"); use
   `db.batch([...])`.
+- A preview shares production's D1, so it cannot use a table its own PR adds
+  until the release migrates it after the merge.
+- The /admin allowlist is the `ADMIN_EMAILS` secret, read only by
+  `roleForEmail` (`src/lib/roles.ts`). Never commit an address.
+- Better Auth reads `NODE_ENV` at runtime, which workerd leaves empty, so
+  `src/server/auth.ts` sets secure cookies itself. Its session cookie is
+  `__Secure-better-auth.session_token` on deployed Workers and
+  `better-auth.session_token` on `pnpm dev`.
 - URLs have no trailing slash, the English home included (`/en`). Prerender
   writes `page.html` (`autoSubfolderIndex: false` in vite.config.ts) so the
   asset router serves `/page` and 307s `/page/` to it; the default
