@@ -78,6 +78,8 @@ describe("limitStrictly", () => {
     );
     expect(refused?.status).toBe(429);
     expect(refused?.headers.get("retry-after")).toBe("360");
+    // scripts/smoke.mjs takes this body as an answer from /api/lead.
+    expect(await refused?.json()).toEqual({ error: "rate-limited" });
   });
 
   it("counts an IPv6 address by its /64", async () => {
