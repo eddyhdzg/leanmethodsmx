@@ -71,17 +71,10 @@ export default {
         "categories:best-practices": category,
         "categories:seo": category,
         "llms-txt": ["error", { minScore: 1 }],
-        // Brief 06's budget, 120 KiB of transferred JS, as a warning: main's
-        // shell already ships 133 to 148 KiB a page (scripts/check-seo.ts).
-        // Preview only: local `vite preview` serves raw bytes.
-        ...(preview
-          ? {
-              "resource-summary:script:size": [
-                "warn",
-                { maxNumericValue: 122_880 },
-              ],
-            }
-          : {}),
+        // The JS budget is not asserted here: Lighthouse measures what Chrome
+        // downloads (zstd or brotli, headers included), while the budget is
+        // gzip. scripts/check-seo.ts gates it on every build: it fails over
+        // 150 KiB gzip a page and logs the 120 KiB target.
       },
     },
     upload: {

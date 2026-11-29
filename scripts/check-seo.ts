@@ -1,8 +1,8 @@
 /**
  * Checks the prerendered build output for the SEO and agent-readiness
  * contract (brief 06): per-page head tags, OG cards, robots.txt, sitemap.xml,
- * llms.txt and _headers, and it reports each page's JS against the 120 KiB
- * gzip budget.
+ * llms.txt and _headers, gzipped JS per page (fails over 150 KiB, logs the 120
+ * KiB target), and that the build-only fontkit and sharp ship nowhere.
  *
  * Usage: node scripts/check-seo.ts [assetsDir]
  */
@@ -13,12 +13,25 @@ import type { Site } from "../src/lib/build-env.ts";
 import { parseBuildEnv, siteFor } from "../src/lib/build-env.ts";
 
 /**
- * Brief 06's budget: 120 KiB of gzipped JS per content page. Reported, not
- * enforced: main's shell already ships 133 to 143 KiB gzip a page (React 19
- * and TanStack Start alone are about 110), so enforcing it would fail every
- * PR until the bundle is cut or the budget moves.
+ * Gzipped JS per content page. The gate fails the build; the target is brief
+ * 06's goal, logged beside each page's size (production served 133 to 143 KiB
+ * when the gate was set, Nov 29 2026).
  */
-const JS_BUDGET = 122_880;
+const JS_GATE = 153_600;
+const JS_TARGET = 122_880;
+
+/**
+ * Packages that run only at build time (scripts/og-images.ts) and must never
+ * reach the Worker or a browser. Each marker is a string literal that
+ * survives minification: sharp's loader names its `@img/sharp-*` binaries,
+ * and fontkit's cmap reader carries this TODO.
+ */
+const BUILD_ONLY = [
+  { name: "sharp", marker: "@img/sharp-" },
+  { name: "fontkit", marker: "TODO: cmap format 14" },
+];
+const BUILD_ONLY_SOURCE_RE =
+  /(?:^|\/)node_modules\/(?:\.pnpm\/)?(?<name>sharp|fontkit)[@/]/u;
 const PNG_SIGNATURE = "89504e470d0a1a0a";
 
 type Attrs = Partial<Record<string, string>>;
@@ -406,6 +419,8 @@ function scriptPaths(html: string, site: Site): string[] {
   return [...paths];
 }
 
+const kib = (bytes: number) => `${(bytes / 1024).toFixed(1)} KiB`;
+
 function checkBudget(dir: string, site: Site, pages: Page[]): void {
   const sizes = new Map<string, number>();
   const gzipped = (path: string) => {
@@ -419,15 +434,86 @@ function checkBudget(dir: string, site: Site, pages: Page[]): void {
     sizes.set(path, size);
     return size;
   };
-  console.log("page\tJS gzip KiB");
+  console.log(
+    `JS per page, gzip (target ${kib(JS_TARGET)}, gate ${kib(JS_GATE)}):`
+  );
   for (const page of pages) {
     const total = scriptPaths(page.html, site).reduce(
       (sum, path) => sum + gzipped(path),
       0
     );
-    const over = total > JS_BUDGET ? "\tover the 120 KiB budget" : "";
-    console.log(`${page.path}\t${(total / 1024).toFixed(1)}${over}`);
+    const note = total > JS_TARGET ? " over target" : "";
+    console.log(`  ${page.path}\t${kib(total)}${note}`);
+    if (total > JS_GATE) {
+      fail(
+        page.file,
+        `JS is ${kib(total)} gzip, over the ${kib(JS_GATE)} gate`
+      );
+    }
   }
+}
+
+/** Every file under `dir` with one of `extensions`; none when it is missing. */
+function filesIn(dir: string, extensions: string[]): string[] {
+  if (!existsSync(dir)) {
+    return [];
+  }
+  return walk(dir).filter((file) =>
+    extensions.some((extension) => file.endsWith(extension))
+  );
+}
+
+/** The sources a sourcemap names, or none when it does not parse. */
+function mapSources(file: string): string[] {
+  try {
+    const parsed: unknown = JSON.parse(readFileSync(file, "utf8"));
+    if (typeof parsed === "object" && parsed !== null && "sources" in parsed) {
+      const { sources } = parsed;
+      return Array.isArray(sources)
+        ? sources.filter(
+            (source): source is string => typeof source === "string"
+          )
+        : [];
+    }
+  } catch {
+    // A map that does not parse names nothing; the JS scan still runs.
+  }
+  return [];
+}
+
+/**
+ * fontkit and sharp are approved for build-time OG cards only: fail when
+ * either appears in the Worker bundle (its code or its sourcemaps' sources)
+ * or in a client bundle.
+ */
+function checkBuildOnly(dir: string): void {
+  const bundle = join(dir, "..", "bundle");
+  const worker = filesIn(bundle, [".js", ".mjs"]);
+  const client = filesIn(join(dir, "assets"), [".js", ".mjs"]);
+  // Nothing scanned would pass silently: a moved build layout is a failure.
+  if (worker.length === 0 || client.length === 0) {
+    fail(dir, "no Worker or client bundle to scan for build-only packages");
+  }
+  const scripts = [...worker, ...client];
+  for (const file of scripts) {
+    const code = readFileSync(file, "utf8");
+    for (const { name, marker } of BUILD_ONLY) {
+      if (code.includes(marker)) {
+        fail(relative(dir, file), `ships ${name}, a build-time-only package`);
+      }
+    }
+  }
+  for (const file of filesIn(bundle, [".map"])) {
+    for (const source of mapSources(file)) {
+      const name = BUILD_ONLY_SOURCE_RE.exec(source)?.groups?.name;
+      if (name) {
+        fail(relative(dir, file), `bundles ${name} (${source})`);
+      }
+    }
+  }
+  console.log(
+    `Build-only packages (sharp, fontkit): scanned ${scripts.length} bundle files`
+  );
 }
 
 function main(): void {
@@ -462,6 +548,7 @@ function main(): void {
   checkLlms(dir, site, pages);
   checkHeaders(dir, site);
   checkBudget(dir, site, pages);
+  checkBuildOnly(dir);
   for (const failure of failures) {
     console.error(failure);
   }

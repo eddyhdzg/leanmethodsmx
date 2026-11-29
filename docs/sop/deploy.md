@@ -70,9 +70,10 @@ Empty values are skipped. Nothing pushes secrets from a laptop.
 2. `cf deploy --prebuilt --no-provision` (never creates a resource), then
    pushes the Worker secrets onto it ([Secrets](#secrets)).
 3. Smokes it (`scripts/smoke.mjs`), runs Playwright + axe and Lighthouse
-   (mobile, at least 95 in every category, `llms.txt` valid; JS over the
-   120 KiB budget is a warning for now) against the preview URL, one page per
-   template the sitemap lists (`lighthouserc.mjs`).
+   (mobile, at least 95 in every category, `llms.txt` valid) against the
+   preview URL, one page per template the sitemap lists (`lighthouserc.mjs`).
+   The JS budget is gated on the build instead: `scripts/check-seo.ts` fails
+   any page over 150 KiB of gzipped JS and logs the 120 KiB target.
 4. Writes the URL into one sticky PR comment (`<!-- pr-preview -->`).
 
 A preview never gets indexed: its build (`PR_NUMBER` set) points every
