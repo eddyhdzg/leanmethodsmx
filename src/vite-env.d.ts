@@ -3,6 +3,9 @@
 /** English routes on (M3). vite.config.ts `define`, from src/lib/build-env.ts. */
 declare const __FEATURE_EN__: boolean;
 
+/** Web Analytics beacon token, production builds only (webAnalyticsToken). */
+declare const __CF_WEB_ANALYTICS_TOKEN__: string | null;
+
 interface ImportMetaEnv {
   readonly VITE_TURNSTILE_SITE_KEY?: string;
 }

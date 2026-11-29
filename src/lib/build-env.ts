@@ -37,6 +37,10 @@ const BuildEnvSchema = z.object({
   LEAD_BCC: optional(z.email()),
   /** The only inbox a preview may send leads to. Unset, previews only log. */
   LEAD_TEST_RECIPIENT: optional(z.email()),
+  /** Cloudflare Web Analytics beacon token, public (brief 05). */
+  CF_WEB_ANALYTICS_TOKEN: optional(
+    z.string().regex(/^[0-9a-f]{32}$/u, "CF_WEB_ANALYTICS_TOKEN is 32 hex")
+  ),
 });
 
 export type BuildEnv = z.infer<typeof BuildEnvSchema>;
@@ -59,6 +63,14 @@ export interface LeadMailVars {
  * real inboxes, whatever it does at runtime (`src/server/lead-mail.ts` is the
  * second guard).
  */
+/**
+ * The Web Analytics token a build puts in its pages. Production only: a
+ * preview's visits would land in production's numbers.
+ */
+export function webAnalyticsToken(env: BuildEnv): string | null {
+  return env.PR_NUMBER ? null : env.CF_WEB_ANALYTICS_TOKEN;
+}
+
 export function leadMailVars(env: BuildEnv, preview: boolean): LeadMailVars {
   if (preview) {
     return {

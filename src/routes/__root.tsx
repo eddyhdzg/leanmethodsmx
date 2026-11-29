@@ -7,12 +7,14 @@ import {
   Outlet,
   ScriptOnce,
   Scripts,
+  useLocation,
 } from "@tanstack/react-router";
 import type { ComponentProps, ReactNode } from "react";
 import { Footer } from "@/components/layout/footer";
 import { Header } from "@/components/layout/header";
 import { NotFound } from "@/components/not-found";
 import { RouteError } from "@/components/route-error";
+import { usePageviewBeacon } from "@/hooks/use-pageview-beacon";
 import { HTML_LANG, isLocaleEnabled } from "@/lib/i18n";
 import { THEME_SCRIPT } from "@/lib/theme";
 import { m } from "@/paraglide/messages.js";
@@ -29,6 +31,13 @@ function preloadFont(href: string): ComponentProps<"link"> {
     crossOrigin: "anonymous",
   };
 }
+
+/** Cloudflare Web Analytics, in production builds only (webAnalyticsToken). */
+const BEACON = __CF_WEB_ANALYTICS_TOKEN__
+  ? JSON.stringify({ token: __CF_WEB_ANALYTICS_TOKEN__ })
+  : null;
+
+const ADMIN_PATH = /^\/admin(?:\/|$)/u;
 
 export const Route = createRootRoute({
   beforeLoad: () => {
@@ -61,41 +70,67 @@ export const Route = createRootRoute({
       { rel: "manifest", href: "/site.webmanifest" },
     ],
   }),
-  component: Outlet,
+  component: RootComponent,
   notFoundComponent: NotFound,
   errorComponent: RouteError,
   shellComponent: RootDocument,
 });
 
+function RootComponent() {
+  usePageviewBeacon();
+  return <Outlet />;
+}
+
 /**
- * Every page, the 404 and the error page included: skip link, header, main,
- * footer. `suppressHydrationWarning` on <html>: THEME_SCRIPT may add `.dark`
- * before React hydrates.
+ * Every page, the 404 and the error page included, in the site's shell (skip
+ * link, header, main, footer); /admin draws its own page (brief 05).
+ * `suppressHydrationWarning` on <html>: THEME_SCRIPT may add `.dark` before
+ * React hydrates.
  */
 function RootDocument({ children }: Readonly<{ children: ReactNode }>) {
+  // /admin never loads the beacon: its pages are not traffic, and a magic
+  // link's token sits in the address bar of /admin/entrar.
+  const admin = useLocation({
+    select: (location) => ADMIN_PATH.test(location.pathname),
+  });
   return (
     <html lang={HTML_LANG[getLocale()]} suppressHydrationWarning>
       <head>
         <HeadContent />
         <ScriptOnce>{THEME_SCRIPT}</ScriptOnce>
+        {BEACON && !admin ? (
+          <script
+            data-cf-beacon={BEACON}
+            defer
+            src="https://static.cloudflareinsights.com/beacon.min.js"
+          />
+        ) : null}
       </head>
       <body>
-        <a
-          className="font-ui bg-background text-foreground focus-visible:ring-ring/50 sr-only z-50 rounded-md px-4 text-sm font-semibold outline-none focus-visible:not-sr-only focus-visible:fixed focus-visible:top-2 focus-visible:left-2 focus-visible:inline-flex focus-visible:min-h-11 focus-visible:items-center focus-visible:ring-3"
-          href="#contenido"
-        >
-          {m.skip_to_content()}
-        </a>
-        <div className="flex min-h-dvh flex-col">
-          <Header />
-          <main className="flex-1 outline-none" id="contenido" tabIndex={-1}>
-            {children}
-          </main>
-          {/* The contact block arrives with brief 02 (content/contact.json). */}
-          <Footer contact={null} />
-        </div>
+        {admin ? children : <SiteShell>{children}</SiteShell>}
         <Scripts />
       </body>
     </html>
+  );
+}
+
+function SiteShell({ children }: Readonly<{ children: ReactNode }>) {
+  return (
+    <>
+      <a
+        className="font-ui bg-background text-foreground focus-visible:ring-ring/50 sr-only z-50 rounded-md px-4 text-sm font-semibold outline-none focus-visible:not-sr-only focus-visible:fixed focus-visible:top-2 focus-visible:left-2 focus-visible:inline-flex focus-visible:min-h-11 focus-visible:items-center focus-visible:ring-3"
+        href="#contenido"
+      >
+        {m.skip_to_content()}
+      </a>
+      <div className="flex min-h-dvh flex-col">
+        <Header />
+        <main className="flex-1 outline-none" id="contenido" tabIndex={-1}>
+          {children}
+        </main>
+        {/* The contact block arrives with brief 02 (content/contact.json). */}
+        <Footer contact={null} />
+      </div>
+    </>
   );
 }

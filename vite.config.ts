@@ -6,10 +6,14 @@ import { tanstackStart } from "@tanstack/react-start/plugin/vite";
 import viteReact from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 import { imagetools } from "vite-imagetools";
-import { parseBuildEnv } from "./src/lib/build-env.ts";
+import { parseBuildEnv, webAnalyticsToken } from "./src/lib/build-env.ts";
 
 const buildEnv = parseBuildEnv(process.env);
 const HOME_PATH = /^\/(?:[a-z]{2}\/)?$/u;
+
+// /admin answers per request (its gate reads the session), so it is never a
+// static file. Start discovers every static route on its own, crawled or not.
+const ADMIN_PATH = /^\/admin(?:\/|$)/u;
 
 // TanStack Start on Cloudflare Workers. Plugin order matters: Paraglide
 // compiles the catalog, then Tailwind, cloudflare() wraps the SSR environment,
@@ -20,7 +24,10 @@ export default defineConfig({
   },
   // A bare global, not import.meta.env: vitest turns import.meta.env defines
   // into strings ("false" is truthy), while a global keeps the boolean.
-  define: { __FEATURE_EN__: JSON.stringify(buildEnv.FEATURE_EN) },
+  define: {
+    __FEATURE_EN__: JSON.stringify(buildEnv.FEATURE_EN),
+    __CF_WEB_ANALYTICS_TOKEN__: JSON.stringify(webAnalyticsToken(buildEnv)),
+  },
   plugins: [
     paraglideVitePlugin({
       project: "./project.inlang",
@@ -51,11 +58,14 @@ export default defineConfig({
         enabled: true,
         crawlLinks: true,
         autoSubfolderIndex: false,
-        // An index route (`consultoria/index.tsx`) is discovered as
-        // `/consultoria/` and would also write consultoria/index.html, a twin
-        // the asset router serves at the slashed URL. Its links have no
-        // slash and are crawled, so keep only the homes (`/`, `/en/`).
-        filter: ({ path }) => HOME_PATH.test(path) || !path.endsWith("/"),
+        // /admin is never static. An index route (`consultoria/index.tsx`) is
+        // discovered as `/consultoria/` and would also write
+        // consultoria/index.html, a twin the asset router serves at the
+        // slashed URL. Its links have no slash and are crawled, so keep
+        // only the homes (`/`, `/en/`) among slashed paths.
+        filter: ({ path }) =>
+          !ADMIN_PATH.test(path) &&
+          (HOME_PATH.test(path) || !path.endsWith("/")),
       },
     }),
     viteReact(),
