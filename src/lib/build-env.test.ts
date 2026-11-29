@@ -1,8 +1,29 @@
 import { describe, expect, it } from "vitest";
-import { leadMailVars, parseBuildEnv, webAnalyticsToken } from "./build-env";
+import {
+  leadMailVars,
+  PRODUCTION_URL,
+  parseBuildEnv,
+  siteFor,
+  TURNSTILE_TEST_SITE_KEY,
+  turnstileSiteKey,
+  webAnalyticsToken,
+} from "./build-env";
 
 // Web Analytics' public beacon token (docs/sop/deploy.md).
 const BEACON_TOKEN = "d689373c557c4fa1958f3eaddde29620";
+
+// Example values only: the real contact lives in a repository variable.
+const CONTACT = {
+  email: "hola@example.com",
+  telephone: "+1-555-0100",
+  address: {
+    streetAddress: "1 Example St",
+    addressLocality: "Springfield",
+    addressRegion: "IL",
+    postalCode: "62701",
+    addressCountry: "US",
+  },
+};
 
 const INBOXES = {
   LEAD_RECIPIENT: "leads@example.com",
@@ -20,6 +41,7 @@ describe("parseBuildEnv", () => {
       LEAD_RECIPIENT: null,
       LEAD_BCC: null,
       LEAD_TEST_RECIPIENT: null,
+      PUBLIC_CONTACT: null,
       CF_WEB_ANALYTICS_TOKEN: null,
     });
   });
@@ -32,6 +54,7 @@ describe("parseBuildEnv", () => {
         VITE_TURNSTILE_SITE_KEY: " 0x4AAAAAAGX6EDQCuHjMIuyA ",
         PR_NUMBER: "12",
         ...INBOXES,
+        PUBLIC_CONTACT: JSON.stringify(CONTACT),
         CF_WEB_ANALYTICS_TOKEN: BEACON_TOKEN,
       })
     ).toEqual({
@@ -40,6 +63,7 @@ describe("parseBuildEnv", () => {
       VITE_TURNSTILE_SITE_KEY: "0x4AAAAAAGX6EDQCuHjMIuyA",
       PR_NUMBER: "12",
       ...INBOXES,
+      PUBLIC_CONTACT: CONTACT,
       CF_WEB_ANALYTICS_TOKEN: BEACON_TOKEN,
     });
   });
@@ -61,9 +85,54 @@ describe("parseBuildEnv", () => {
     expect(() => parseBuildEnv({ FEATURE_EN: "yes" })).toThrow();
     expect(() => parseBuildEnv({ PR_NUMBER: "abc" })).toThrow();
     expect(() => parseBuildEnv({ LEAD_BCC: "not-an-address" })).toThrow();
+    expect(() => parseBuildEnv({ PUBLIC_CONTACT: "{not json" })).toThrow();
+    expect(() =>
+      parseBuildEnv({
+        PUBLIC_CONTACT: JSON.stringify({ ...CONTACT, telephone: "5550100" }),
+      })
+    ).toThrow();
     expect(() =>
       parseBuildEnv({ CF_WEB_ANALYTICS_TOKEN: "not-a-token" })
     ).toThrow();
+  });
+});
+
+describe("siteFor", () => {
+  it("serves production indexable at its workers.dev origin", () => {
+    expect(siteFor(parseBuildEnv({}))).toEqual({
+      url: PRODUCTION_URL,
+      indexable: true,
+    });
+  });
+
+  it("points a preview at its own host and keeps it out of search", () => {
+    const env = parseBuildEnv({ PR_NUMBER: "12" });
+    expect(siteFor(env)).toEqual({
+      url: "https://leanmethodsmx-pr-12.eddyhdzg.workers.dev",
+      indexable: false,
+    });
+  });
+});
+
+describe("turnstileSiteKey", () => {
+  const REAL_KEY = "0x4AAAAAAGX6EDQCuHjMIuyA";
+
+  it("ships production's real key, or none", () => {
+    expect(
+      turnstileSiteKey(parseBuildEnv({ VITE_TURNSTILE_SITE_KEY: REAL_KEY }))
+    ).toBe(REAL_KEY);
+    expect(turnstileSiteKey(parseBuildEnv({}))).toBeNull();
+  });
+
+  it("ships the always-pass test key on every preview, real key or not", () => {
+    const env = parseBuildEnv({
+      PR_NUMBER: "12",
+      VITE_TURNSTILE_SITE_KEY: REAL_KEY,
+    });
+    expect(turnstileSiteKey(env)).toBe(TURNSTILE_TEST_SITE_KEY);
+    expect(turnstileSiteKey(parseBuildEnv({ PR_NUMBER: "12" }))).toBe(
+      "1x00000000000000000000AA"
+    );
   });
 });
 

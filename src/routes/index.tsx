@@ -1,14 +1,17 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { ComingSoon } from "@/components/coming-soon";
+import { pageHead } from "@/lib/seo/head";
 import { m } from "@/paraglide/messages.js";
+import { getLocale } from "@/paraglide/runtime.js";
 
 export const Route = createFileRoute("/")({
-  head: () => ({
-    meta: [
-      { title: m.home_title() },
-      { name: "description", content: m.home_description() },
-    ],
-  }),
+  head: () =>
+    pageHead({
+      path: "/",
+      locale: getLocale(),
+      title: m.home_title(),
+      description: m.home_description(),
+    }),
   component: Home,
 });
 

@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { verifyTurnstile } from "./turnstile";
+import {
+  TURNSTILE_TEST_SECRET,
+  turnstileSecret,
+  verifyTurnstile,
+} from "./turnstile";
 
 const CHECK = {
   token: "a-real-token",
@@ -85,5 +89,51 @@ describe("verifyTurnstile", () => {
     expect(
       (await verifyTurnstile({ ...CHECK, fetcher: unreachable })).success
     ).toBe(false);
+  });
+});
+
+describe("Turnstile's test keys", () => {
+  it("are what every preview verifies with, never production", () => {
+    expect(
+      turnstileSecret({ DEPLOY_ENV: "preview", TURNSTILE_SECRET_KEY: "real" })
+    ).toBe(TURNSTILE_TEST_SECRET);
+    expect(
+      turnstileSecret({
+        DEPLOY_ENV: "production",
+        TURNSTILE_SECRET_KEY: "real",
+      })
+    ).toBe("real");
+    expect(turnstileSecret({ DEPLOY_ENV: "production" })).toBeNull();
+  });
+
+  it("pass with the test secret, whose answer names no action or host", async () => {
+    const answer = {
+      success: true,
+      hostname: "example.com",
+      "error-codes": [],
+    };
+    const { fetcher } = siteverify(answer);
+    expect(
+      await verifyTurnstile({
+        ...CHECK,
+        secret: TURNSTILE_TEST_SECRET,
+        fetcher,
+      })
+    ).toEqual({ success: true });
+    // The same answer for a real secret is a token from somewhere else.
+    expect(await verifyTurnstile({ ...CHECK, fetcher })).toEqual({
+      success: false,
+      reason: "action-mismatch",
+    });
+  });
+
+  it("still fail when siteverify says no, even with the test secret", async () => {
+    const { fetcher } = siteverify({ success: false, "error-codes": ["x"] });
+    const result = await verifyTurnstile({
+      ...CHECK,
+      secret: TURNSTILE_TEST_SECRET,
+      fetcher,
+    });
+    expect(result.success).toBe(false);
   });
 });

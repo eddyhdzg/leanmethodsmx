@@ -70,8 +70,30 @@ export const CohortSchema = z
     path: ["end"],
   });
 
+/**
+ * The public contact details: the footer and /contacto (brief 02) and the
+ * Organization JSON-LD (brief 06). The values never live in this public repo:
+ * they come from the PUBLIC_CONTACT repository variable at build time
+ * (src/lib/build-env.ts).
+ */
+export const ContactSchema = z.object({
+  email: z.email(),
+  /** International, dash separated, as JSON-LD shows it: `+52-55-5555-5555`. */
+  telephone: z.string().regex(/^\+\d+(?:-\d+)+$/u, "use +<country>-<digits>"),
+  /** A schema.org PostalAddress. */
+  address: z.object({
+    streetAddress: z.string().min(1),
+    addressLocality: z.string().min(1),
+    addressRegion: z.string().min(1),
+    postalCode: z.string().min(1),
+    /** ISO 3166-1 alpha-2, `US` or `MX`. */
+    addressCountry: z.string().regex(/^[A-Z]{2}$/u),
+  }),
+});
+
 export type Locale = z.infer<typeof LocaleSchema>;
 export type Modality = z.infer<typeof ModalitySchema>;
 export type Page = z.infer<typeof PageSchema>;
 export type Program = z.infer<typeof ProgramSchema>;
 export type Cohort = z.infer<typeof CohortSchema>;
+export type Contact = z.infer<typeof ContactSchema>;
