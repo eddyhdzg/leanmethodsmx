@@ -1,5 +1,18 @@
-@import "tailwindcss";
+/* Classes come from src/ only: docs, scripts and tests ship no markup, and
+   their prose would otherwise turn words such as "hidden" into CSS. */
+@import "tailwindcss" source("../");
 @import "tw-animate-css";
+
+/* shadcn components no page imports yet: their classes would ship unused.
+   Delete a line in the PR that first imports that component; app-css.test.ts
+   fails until then. */
+@source not "../components/ui/checkbox.tsx";
+@source not "../components/ui/field.tsx";
+@source not "../components/ui/input.tsx";
+@source not "../components/ui/label.tsx";
+@source not "../components/ui/select.tsx";
+@source not "../components/ui/skeleton.tsx";
+@source not "../components/ui/textarea.tsx";
 
 /* Dark mode is a class on <html>, set only by the theme toggle and the inline
    script in __root.tsx. The site never follows prefers-color-scheme. */
