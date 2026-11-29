@@ -78,7 +78,7 @@ starts no `pull_request` run without an approval):
    (mobile, at least 95 in every category, `llms.txt` valid) against the
    preview URL, one page per template the sitemap lists (`lighthouserc.mjs`).
    The JS budget is gated on the build instead: `scripts/check-seo.ts` fails
-   any page over 150 KiB of gzipped JS and logs the 120 KiB target.
+   any page over 170 KiB of gzipped JS and logs the 120 KiB target.
 4. Writes the URL into one sticky PR comment (`<!-- pr-preview -->`). A
    dispatched run also reports a "PR preview" commit status on the branch's
    head: a pull request leaves a dispatched run's checks out of its checks
