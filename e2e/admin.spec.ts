@@ -72,8 +72,9 @@ test("public pages load no admin code", async ({ page }) => {
       scripts.push(response.text());
     }
   });
-  // Every module script the page imports has loaded by `load`.
-  await page.goto("/", { waitUntil: "load" });
+  // Every script the page fetches, lazy chunks included, has finished, so
+  // no body is still being read when the test ends.
+  await page.goto("/", { waitUntil: "networkidle" });
   const bodies = await Promise.all(scripts);
   expect(bodies.length).toBeGreaterThan(0);
   for (const marker of ADMIN_ONLY) {
