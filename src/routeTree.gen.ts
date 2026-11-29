@@ -10,15 +10,35 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as AvisoDePrivacidadRouteImport } from './routes/aviso-de-privacidad'
+import { Route as ContactoRouteImport } from './routes/contacto'
+import { Route as QuienesSomosRouteImport } from './routes/quienes-somos'
 import { Route as AdminIndexRouteImport } from './routes/admin/index'
 import { Route as AdminEntrarRouteImport } from './routes/admin/entrar'
 import { Route as ApiHealthRouteImport } from './routes/api/health'
 import { Route as ApiPvRouteImport } from './routes/api/pv'
+import { Route as ConsultoriaIndexRouteImport } from './routes/consultoria/index'
+import { Route as EntrenamientoIndexRouteImport } from './routes/entrenamiento/index'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AvisoDePrivacidadRoute = AvisoDePrivacidadRouteImport.update({
+  id: '/aviso-de-privacidad',
+  path: '/aviso-de-privacidad',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ContactoRoute = ContactoRouteImport.update({
+  id: '/contacto',
+  path: '/contacto',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const QuienesSomosRoute = QuienesSomosRouteImport.update({
+  id: '/quienes-somos',
+  path: '/quienes-somos',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AdminIndexRoute = AdminIndexRouteImport.update({
@@ -41,6 +61,16 @@ const ApiPvRoute = ApiPvRouteImport.update({
   path: '/api/pv',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ConsultoriaIndexRoute = ConsultoriaIndexRouteImport.update({
+  id: '/consultoria/',
+  path: '/consultoria/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const EntrenamientoIndexRoute = EntrenamientoIndexRouteImport.update({
+  id: '/entrenamiento/',
+  path: '/entrenamiento/',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
   id: '/api/auth/$',
   path: '/api/auth/$',
@@ -49,57 +79,97 @@ const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/aviso-de-privacidad': typeof AvisoDePrivacidadRoute
+  '/contacto': typeof ContactoRoute
+  '/quienes-somos': typeof QuienesSomosRoute
   '/admin/entrar': typeof AdminEntrarRoute
   '/api/health': typeof ApiHealthRoute
   '/api/pv': typeof ApiPvRoute
   '/admin/': typeof AdminIndexRoute
+  '/consultoria/': typeof ConsultoriaIndexRoute
+  '/entrenamiento/': typeof EntrenamientoIndexRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/aviso-de-privacidad': typeof AvisoDePrivacidadRoute
+  '/contacto': typeof ContactoRoute
+  '/quienes-somos': typeof QuienesSomosRoute
   '/admin/entrar': typeof AdminEntrarRoute
   '/api/health': typeof ApiHealthRoute
   '/api/pv': typeof ApiPvRoute
   '/admin': typeof AdminIndexRoute
+  '/consultoria': typeof ConsultoriaIndexRoute
+  '/entrenamiento': typeof EntrenamientoIndexRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/aviso-de-privacidad': typeof AvisoDePrivacidadRoute
+  '/contacto': typeof ContactoRoute
+  '/quienes-somos': typeof QuienesSomosRoute
   '/admin/entrar': typeof AdminEntrarRoute
   '/api/health': typeof ApiHealthRoute
   '/api/pv': typeof ApiPvRoute
   '/admin/': typeof AdminIndexRoute
+  '/consultoria/': typeof ConsultoriaIndexRoute
+  '/entrenamiento/': typeof EntrenamientoIndexRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/aviso-de-privacidad'
+    | '/contacto'
+    | '/quienes-somos'
     | '/admin/entrar'
     | '/api/health'
     | '/api/pv'
     | '/admin/'
+    | '/consultoria/'
+    | '/entrenamiento/'
     | '/api/auth/$'
   fileRoutesByTo: FileRoutesByTo
   to:
-    '/' | '/admin/entrar' | '/api/health' | '/api/pv' | '/admin' | '/api/auth/$'
+    | '/'
+    | '/aviso-de-privacidad'
+    | '/contacto'
+    | '/quienes-somos'
+    | '/admin/entrar'
+    | '/api/health'
+    | '/api/pv'
+    | '/admin'
+    | '/consultoria'
+    | '/entrenamiento'
+    | '/api/auth/$'
   id:
     | '__root__'
     | '/'
+    | '/aviso-de-privacidad'
+    | '/contacto'
+    | '/quienes-somos'
     | '/admin/entrar'
     | '/api/health'
     | '/api/pv'
     | '/admin/'
+    | '/consultoria/'
+    | '/entrenamiento/'
     | '/api/auth/$'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  AvisoDePrivacidadRoute: typeof AvisoDePrivacidadRoute
+  ContactoRoute: typeof ContactoRoute
+  QuienesSomosRoute: typeof QuienesSomosRoute
   AdminEntrarRoute: typeof AdminEntrarRoute
   ApiHealthRoute: typeof ApiHealthRoute
   ApiPvRoute: typeof ApiPvRoute
   AdminIndexRoute: typeof AdminIndexRoute
+  ConsultoriaIndexRoute: typeof ConsultoriaIndexRoute
+  EntrenamientoIndexRoute: typeof EntrenamientoIndexRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
 }
 
@@ -110,6 +180,27 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/aviso-de-privacidad': {
+      id: '/aviso-de-privacidad'
+      path: '/aviso-de-privacidad'
+      fullPath: '/aviso-de-privacidad'
+      preLoaderRoute: typeof AvisoDePrivacidadRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/contacto': {
+      id: '/contacto'
+      path: '/contacto'
+      fullPath: '/contacto'
+      preLoaderRoute: typeof ContactoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/quienes-somos': {
+      id: '/quienes-somos'
+      path: '/quienes-somos'
+      fullPath: '/quienes-somos'
+      preLoaderRoute: typeof QuienesSomosRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/admin/': {
@@ -140,6 +231,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPvRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/consultoria/': {
+      id: '/consultoria/'
+      path: '/consultoria'
+      fullPath: '/consultoria/'
+      preLoaderRoute: typeof ConsultoriaIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/entrenamiento/': {
+      id: '/entrenamiento/'
+      path: '/entrenamiento'
+      fullPath: '/entrenamiento/'
+      preLoaderRoute: typeof EntrenamientoIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/auth/$': {
       id: '/api/auth/$'
       path: '/api/auth/$'
@@ -152,10 +257,15 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  AvisoDePrivacidadRoute: AvisoDePrivacidadRoute,
+  ContactoRoute: ContactoRoute,
+  QuienesSomosRoute: QuienesSomosRoute,
   AdminEntrarRoute: AdminEntrarRoute,
   ApiHealthRoute: ApiHealthRoute,
   ApiPvRoute: ApiPvRoute,
   AdminIndexRoute: AdminIndexRoute,
+  ConsultoriaIndexRoute: ConsultoriaIndexRoute,
+  EntrenamientoIndexRoute: EntrenamientoIndexRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
 }
 export const routeTree = rootRouteImport
