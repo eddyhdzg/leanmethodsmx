@@ -113,12 +113,13 @@ jobs:
       # PR_NUMBER makes cloudflare.config.ts build leanmethodsmx-pr-<n>:
       # DEPLOY_ENV=preview, no declared secrets. LEAD_RECIPIENT and LEAD_BCC
       # are never passed here: a preview may only mail LEAD_TEST_RECIPIENT,
-      # and without it only logs leads.
+      # and without it only logs leads. No Turnstile key either: a preview
+      # build always ships Cloudflare's test key (turnstileSiteKey) and its
+      # Worker verifies with the test secret, so QA can send a lead.
       - name: Build
         if: steps.creds.outputs.ready == 'true'
         env:
           PR_NUMBER: ${{ github.event.number || inputs.pr }}
-          VITE_TURNSTILE_SITE_KEY: ${{ vars.TURNSTILE_SITE_KEY }}
           CF_SEND_EMAIL: ${{ vars.CF_SEND_EMAIL }}
           FEATURE_EN: ${{ vars.FEATURE_EN }}
           LEAD_TEST_RECIPIENT: ${{ vars.LEAD_TEST_RECIPIENT }}
@@ -144,13 +145,13 @@ jobs:
 
       # A deploy keeps only the secrets the config declares, and a preview
       # declares none, so they go back on after every deploy. Empty values are
-      # skipped: a no-op until the repository secrets exist.
+      # skipped: a no-op until the repository secrets exist. Never the real
+      # TURNSTILE_SECRET_KEY: previews verify with Cloudflare's test secret.
       - name: Push preview secrets
         if: steps.creds.outputs.ready == 'true'
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          TURNSTILE_SECRET_KEY: ${{ secrets.TURNSTILE_SECRET_KEY }}
           BETTER_AUTH_SECRET: ${{ secrets.BETTER_AUTH_SECRET }}
           CF_ANALYTICS_API_TOKEN: ${{ secrets.CF_ANALYTICS_API_TOKEN }}
           ADMIN_EMAILS: ${{ secrets.ADMIN_EMAILS }}
@@ -215,6 +216,8 @@ jobs:
       BASE_URL: ${{ needs.preview.outputs.url }}
       FEATURE_EN: ${{ vars.FEATURE_EN }}
       PUBLIC_CONTACT: ${{ vars.PUBLIC_CONTACT }}
+      # The e2e derives the expected site from it: a preview is noindex.
+      PR_NUMBER: ${{ github.event.number || inputs.pr }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -240,11 +243,14 @@ jobs:
       - name: Playwright + axe
         run: pnpm e2e
 
+      # The templates the preview's sitemap lists. LHCI_PREVIEW skips the
+      # crawlability audit (previews are noindex) and adds the JS budget,
+      # which only a compressed deploy can measure.
       - name: Lighthouse (mobile)
-        run: >-
-          pnpm exec lhci autorun
-          --collect.url="$BASE_URL/"
-          --collect.url="$BASE_URL/contacto"
+        run: |
+          curl -fsS "$BASE_URL/sitemap.xml" -o "$RUNNER_TEMP/sitemap.xml"
+          LHCI_BASE_URL="$BASE_URL" LHCI_SITEMAP="$RUNNER_TEMP/sitemap.xml" LHCI_PREVIEW=1 \
+            pnpm exec lhci autorun
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()

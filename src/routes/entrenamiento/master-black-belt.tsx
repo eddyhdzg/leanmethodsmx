@@ -4,7 +4,8 @@ import { loadPage, pageHead } from "@/content/page-data";
 
 export const Route = createFileRoute("/entrenamiento/master-black-belt")({
   loader: () => loadPage("master-black-belt"),
-  head: ({ loaderData }) => pageHead(loaderData),
+  head: ({ loaderData }) =>
+    pageHead(loaderData, { course: "master-black-belt" }),
   component: MasterBlackBelt,
 });
 

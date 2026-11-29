@@ -78,12 +78,6 @@ export interface LeadMailVars {
 }
 
 /**
- * The lead inboxes a Worker build is given. Production gets the real ones; a
- * preview gets only LEAD_TEST_RECIPIENT, so no preview code can ever mail the
- * real inboxes, whatever it does at runtime (`src/server/lead-mail.ts` is the
- * second guard).
- */
-/**
  * The Web Analytics token a build puts in its pages. Production only: a
  * preview's visits would land in production's numbers.
  */
@@ -91,6 +85,24 @@ export function webAnalyticsToken(env: BuildEnv): string | null {
   return env.PR_NUMBER ? null : env.CF_WEB_ANALYTICS_TOKEN;
 }
 
+/** Cloudflare's always-pass Turnstile test site key, a public value. */
+export const TURNSTILE_TEST_SITE_KEY = "1x00000000000000000000AA";
+
+/**
+ * The Turnstile widget key a build ships. Every preview gets the test key
+ * (its Worker verifies with the test secret, src/server/turnstile.ts), so QA
+ * can send a lead there; production gets its real key, or none.
+ */
+export function turnstileSiteKey(env: BuildEnv): string | null {
+  return env.PR_NUMBER ? TURNSTILE_TEST_SITE_KEY : env.VITE_TURNSTILE_SITE_KEY;
+}
+
+/**
+ * The lead inboxes a Worker build is given. Production gets the real ones; a
+ * preview gets only LEAD_TEST_RECIPIENT, so no preview code can ever mail the
+ * real inboxes, whatever it does at runtime (`src/server/lead-mail.ts` is the
+ * second guard).
+ */
 export function leadMailVars(env: BuildEnv, preview: boolean): LeadMailVars {
   if (preview) {
     return {
@@ -104,4 +116,29 @@ export function leadMailVars(env: BuildEnv, preview: boolean): LeadMailVars {
     LEAD_BCC: env.LEAD_BCC,
     LEAD_TEST_RECIPIENT: null,
   };
+}
+
+/** Production's origin until the domain moves (M4: https://leanmethods.com.mx). */
+export const PRODUCTION_URL = "https://leanmethodsmx.eddyhdzg.workers.dev";
+
+/** What a build knows about the site it serves (vite.config.ts `__SITE__`). */
+export interface Site {
+  /** Off on PR previews: noindex header and meta, disallow-all robots.txt. */
+  indexable: boolean;
+  /** Origin of every canonical, og:url, sitemap and llms.txt link. No slash. */
+  url: string;
+}
+
+/**
+ * A preview build points at its own host, so its links, OG images and `.md`
+ * twins resolve on the preview, and it asks not to be indexed.
+ */
+export function siteFor(env: BuildEnv): Site {
+  if (env.PR_NUMBER) {
+    return {
+      url: `https://leanmethodsmx-pr-${env.PR_NUMBER}.eddyhdzg.workers.dev`,
+      indexable: false,
+    };
+  }
+  return { url: PRODUCTION_URL, indexable: true };
 }

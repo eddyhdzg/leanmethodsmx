@@ -6,7 +6,7 @@ import { m } from "@/paraglide/messages.js";
 
 export const Route = createFileRoute("/entrenamiento/calendario")({
   loader: () => loadPage("calendario"),
-  head: ({ loaderData }) => pageHead(loaderData),
+  head: ({ loaderData }) => pageHead(loaderData, { events: true }),
   component: Calendario,
 });
 

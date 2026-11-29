@@ -66,6 +66,9 @@ jobs:
           echo "Prerendered: $count page(s)" >> "$GITHUB_STEP_SUMMARY"
           test "$count" -ge 15
 
+      # The built robots.txt, sitemap, llms.txt and page heads.
+      - run: node scripts/check-seo.ts
+
       - name: Cache Playwright browsers
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -79,14 +82,9 @@ jobs:
 
       # Mobile Lighthouse on the built Worker, so every PR has scores even
       # before previews deploy. pr-preview.yml runs it again on the preview.
+      # lighthouserc.mjs picks the URLs from the sitemap and starts the server.
       - name: Lighthouse (mobile, local build)
-        run: >-
-          pnpm exec lhci autorun
-          --collect.url=http://localhost:4173/
-          --collect.url=http://localhost:4173/contacto
-          --collect.startServerCommand="pnpm preview --port 4173 --strictPort"
-          --collect.startServerReadyPattern=Local
-          --collect.startServerReadyTimeout=60000
+        run: pnpm exec lhci autorun
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()

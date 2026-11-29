@@ -1,4 +1,5 @@
 import { Link } from "@tanstack/react-router";
+import { SearchButton } from "@/components/layout/search-button";
 import { m } from "@/paraglide/messages.js";
 
 export function NotFound() {
@@ -8,12 +9,15 @@ export function NotFound() {
         {m.not_found_title()}
       </h1>
       <p className="text-muted-foreground text-lg">{m.not_found_body()}</p>
-      <Link
-        className="font-ui text-primary inline-flex min-h-11 items-center self-start underline underline-offset-4"
-        to="/"
-      >
-        {m.not_found_home()}
-      </Link>
+      <div className="flex flex-wrap items-center gap-4">
+        <Link
+          className="font-ui text-primary inline-flex min-h-11 items-center underline underline-offset-4"
+          to="/"
+        >
+          {m.not_found_home()}
+        </Link>
+        <SearchButton withLabel />
+      </div>
     </div>
   );
 }

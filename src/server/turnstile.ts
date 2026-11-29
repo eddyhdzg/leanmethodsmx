@@ -2,6 +2,24 @@ import { z } from "zod";
 
 const SITEVERIFY = "https://challenges.cloudflare.com/turnstile/v0/siteverify";
 
+/**
+ * Cloudflare's always-pass test secret, a public value. Every PR preview
+ * verifies with it (and shows the matching test site key, build-env.ts), so
+ * QA can send a lead there; production keeps its real secret.
+ */
+export const TURNSTILE_TEST_SECRET = "1x0000000000000000000000000000000AA";
+
+/** The secret this Worker verifies with: the test one on any preview. */
+export function turnstileSecret(env: {
+  DEPLOY_ENV: string;
+  TURNSTILE_SECRET_KEY?: string | undefined;
+}): string | null {
+  if (env.DEPLOY_ENV === "preview") {
+    return TURNSTILE_TEST_SECRET;
+  }
+  return env.TURNSTILE_SECRET_KEY ?? null;
+}
+
 const SiteverifySchema = z.object({
   success: z.boolean(),
   "error-codes": z.array(z.string()).default([]),
@@ -34,8 +52,8 @@ function fail(reason: string): TurnstileResult {
  * a network error, a timeout or an odd answer is a failure. Beyond `success`,
  * the token's action and hostname must match, so a token minted for another
  * form or another site is refused. Cloudflare's always-pass test secret
- * answers `example.com` with no action, so it fails here on purpose: test
- * this path with the real keys.
+ * answers `example.com` with no action, so only its own success counts: a
+ * preview's lead passes, and a real secret never gets that allowance.
  */
 export async function verifyTurnstile(
   check: TurnstileCheck
@@ -66,6 +84,9 @@ export async function verifyTurnstile(
     const verdict = result.data;
     if (!verdict.success) {
       return fail(verdict["error-codes"].join(",") || "rejected");
+    }
+    if (check.secret === TURNSTILE_TEST_SECRET) {
+      return { success: true };
     }
     if (verdict.action !== check.action) {
       return fail("action-mismatch");

@@ -6,11 +6,18 @@ import { tanstackStart } from "@tanstack/react-start/plugin/vite";
 import viteReact from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 import { imagetools } from "vite-imagetools";
+import { ogImages } from "./scripts/og-images.ts";
 import { readContent } from "./src/content/read-content.ts";
 import { englishPath } from "./src/i18n/url-patterns.ts";
-import { parseBuildEnv, webAnalyticsToken } from "./src/lib/build-env.ts";
+import {
+  parseBuildEnv,
+  siteFor,
+  turnstileSiteKey,
+  webAnalyticsToken,
+} from "./src/lib/build-env.ts";
 
 const buildEnv = parseBuildEnv(process.env);
+const site = siteFor(buildEnv);
 
 // Invalid content stops every build, dev server and preview here, with the
 // file and field of each problem (src/content/load.ts).
@@ -37,6 +44,12 @@ export default defineConfig({
     // The public contact block (src/content/contact.ts), never in the repo.
     __CONTACT__: JSON.stringify(buildEnv.PUBLIC_CONTACT),
     __CF_WEB_ANALYTICS_TOKEN__: JSON.stringify(webAnalyticsToken(buildEnv)),
+    // This build's origin, and whether it may be indexed (siteFor).
+    __SITE__: JSON.stringify(site),
+    // Previews always show Turnstile's test key (turnstileSiteKey).
+    "import.meta.env.VITE_TURNSTILE_SITE_KEY": JSON.stringify(
+      turnstileSiteKey(buildEnv) ?? ""
+    ),
   },
   plugins: [
     paraglideVitePlugin({
@@ -61,7 +74,17 @@ export default defineConfig({
     }),
     cloudflare({ viteEnvironment: { name: "ssr" } }),
     tanstackStart({
-      pages: [...spanishPages, ...englishPages].map((path) => ({ path })),
+      // The pages, then the agent files, written as static files
+      // (src/lib/seo/agent-files.ts answers them). `.md` twins stay in the
+      // Worker.
+      pages: [
+        ...spanishPages,
+        ...englishPages,
+        "/robots.txt",
+        "/sitemap.xml",
+        "/llms.txt",
+        "/llms-full.txt",
+      ].map((path) => ({ path })),
       // `/entrenamiento.html`, not `/entrenamiento/index.html`: the asset
       // router then serves `/entrenamiento` directly and 307s the slashed
       // form to it, matching the router's canonical (no trailing slash).
@@ -72,7 +95,11 @@ export default defineConfig({
         crawlLinks: false,
         autoSubfolderIndex: false,
       },
+      // Ours lists hreflang alternates and lastmod from the content.
+      sitemap: { enabled: false },
     }),
     viteReact(),
+    // After the prerender: a 1200x630 card per page, `_headers` on previews.
+    ogImages(site),
   ],
 });
