@@ -237,5 +237,6 @@ Optional features stay off until their flag is set at build time
   (step 6 above). Add the domain to `AUTH_ALLOWED_HOSTS`
   (`src/server/auth.ts`) and `OWN_HOSTS`
   (`src/server/admin/cloudflare-analytics.ts`), and give it a Web Analytics
-  site. The Cache API that holds /admin's numbers for 5 minutes only stores
-  on a custom domain, so it starts working then.
+  site. The Cache API that holds /admin's Cloudflare section for 5 minutes
+  only stores on a custom domain, so it starts working then (the cards above
+  it read D1 and never wait for Cloudflare).
