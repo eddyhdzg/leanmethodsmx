@@ -5,6 +5,7 @@ import tailwindcss from "@tailwindcss/vite";
 import { tanstackStart } from "@tanstack/react-start/plugin/vite";
 import viteReact from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
+import { imagetools } from "vite-imagetools";
 import { readContent } from "./src/content/read-content.ts";
 import { englishPath } from "./src/i18n/url-patterns.ts";
 import { parseBuildEnv, webAnalyticsToken } from "./src/lib/build-env.ts";
@@ -50,6 +51,14 @@ export default defineConfig({
       emitTsDeclarations: true,
     }),
     tailwindcss(),
+    // `import photo from "./photo.jpg?w=640;1280&picture"`: AVIF and WebP at
+    // build time, for <ResponsiveImage> (src/components/layout).
+    imagetools({
+      defaultDirectives: (url) =>
+        url.searchParams.has("picture")
+          ? new URLSearchParams({ format: "avif;webp", as: "picture" })
+          : new URLSearchParams(),
+    }),
     cloudflare({ viteEnvironment: { name: "ssr" } }),
     tanstackStart({
       pages: [...spanishPages, ...englishPages].map((path) => ({ path })),

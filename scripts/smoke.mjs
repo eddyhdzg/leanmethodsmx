@@ -122,6 +122,37 @@ function checkHealthExpectations(add, body) {
   }
 }
 
+// The lead form is served, and its endpoint answers. An empty body is refused
+// before Turnstile: no lead is stored or sent (the limiter counts the request
+// first, in its own short-lived row). A smoke that retries past the limit
+// gets 429, which proves the endpoint answers just as well.
+async function checkLeads(add) {
+  const contact = await get("/contacto");
+  const html = contact.status === 200 ? await contact.text() : "";
+  add(
+    "/contacto serves the lead form",
+    html.includes('action="/api/lead"'),
+    `${contact.status} bytes=${html.length}`
+  );
+  const res = await fetch(`${base}/api/lead`, {
+    method: "POST",
+    headers: { ...headers, "content-type": "application/json" },
+    body: "{}",
+    redirect: "manual",
+    signal: AbortSignal.timeout(30_000),
+  });
+  const body = (await res.json().catch(() => null)) ?? {};
+  const refused =
+    (res.status === 400 && body.error === "invalid") ||
+    // The limiter's own 429 body (src/server/rate-limit.ts).
+    (res.status === 429 && body.error === "rate-limited");
+  add(
+    "/api/lead refuses an empty body",
+    refused,
+    `${res.status} ${JSON.stringify(body)}`
+  );
+}
+
 // /admin must answer per request (its gate reads the session): a static
 // /admin.html would serve the page to anyone and skip the gate entirely.
 async function checkAdmin(add) {
@@ -139,6 +170,30 @@ async function checkAdmin(add) {
     "/admin/entrar is noindex",
     html.includes('name="robots" content="noindex, nofollow"'),
     `${signIn.status} bytes=${html.length}`
+  );
+}
+
+// Production refuses sign-in with a 503 rate-limiter-unavailable when it has
+// no AUTH_RATE_LIMITER to ask (limitFirst, src/server/rate-limit.ts): such a
+// version locks the owners out, so it must not take traffic. A preview never
+// refuses. No Turnstile token and an example.com address: nothing is stored
+// or sent beyond the limiter's own short-lived count row.
+async function checkAuthLimiter(add) {
+  if (DEPLOY_ENV !== "production") {
+    return;
+  }
+  const res = await fetch(`${base}/api/auth/sign-in/magic-link`, {
+    method: "POST",
+    headers: { ...headers, "content-type": "application/json" },
+    body: JSON.stringify({ email: "smoke@example.com" }),
+    redirect: "manual",
+    signal: AbortSignal.timeout(30_000),
+  });
+  const body = await res.json().catch(() => null);
+  add(
+    "sign-in is not refused for lack of a rate limiter",
+    body?.error !== "rate-limiter-unavailable",
+    `${res.status} ${JSON.stringify(body)}`
   );
 }
 
@@ -183,7 +238,9 @@ async function pass() {
     const html = await checkHome(add);
     await checkAssets(add, html);
     await checkHealth(add);
+    await checkLeads(add);
     await checkAdmin(add);
+    await checkAuthLimiter(add);
     await checkRouting(add);
     await checkRedirects(add);
   } catch (error) {

@@ -1,5 +1,6 @@
-import { contact, whatsappHref } from "@/content/contact";
+import { contact } from "@/content/contact";
 import type { Cohort, Program } from "@/content/schema";
+import { whatsappHref } from "@/lib/contact";
 import { dayText, modalityText } from "@/lib/format";
 import { m } from "@/paraglide/messages.js";
 import { localizeHref } from "@/paraglide/runtime.js";
@@ -28,7 +29,7 @@ export function UpcomingCohorts({
             {program ? (
               <p className="font-ui text-lg font-semibold">
                 <a
-                  className="text-primary underline-offset-4 hover:underline"
+                  className="text-primary inline-flex min-h-11 items-center underline-offset-4 hover:underline"
                   href={localizeHref(`/entrenamiento/${program.slug}`)}
                 >
                   {program.name}

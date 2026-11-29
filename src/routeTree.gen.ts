@@ -16,6 +16,7 @@ import { Route as QuienesSomosRouteImport } from './routes/quienes-somos'
 import { Route as AdminIndexRouteImport } from './routes/admin/index'
 import { Route as AdminEntrarRouteImport } from './routes/admin/entrar'
 import { Route as ApiHealthRouteImport } from './routes/api/health'
+import { Route as ApiLeadRouteImport } from './routes/api/lead'
 import { Route as ApiPvRouteImport } from './routes/api/pv'
 import { Route as ConsultoriaIndexRouteImport } from './routes/consultoria/index'
 import { Route as ConsultoriaPlaneacionEstrategicaRouteImport } from './routes/consultoria/planeacion-estrategica'
@@ -63,6 +64,11 @@ const AdminEntrarRoute = AdminEntrarRouteImport.update({
 const ApiHealthRoute = ApiHealthRouteImport.update({
   id: '/api/health',
   path: '/api/health',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiLeadRoute = ApiLeadRouteImport.update({
+  id: '/api/lead',
+  path: '/api/lead',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiPvRoute = ApiPvRouteImport.update({
@@ -142,6 +148,7 @@ export interface FileRoutesByFullPath {
   '/quienes-somos': typeof QuienesSomosRoute
   '/admin/entrar': typeof AdminEntrarRoute
   '/api/health': typeof ApiHealthRoute
+  '/api/lead': typeof ApiLeadRoute
   '/api/pv': typeof ApiPvRoute
   '/consultoria/planeacion-estrategica': typeof ConsultoriaPlaneacionEstrategicaRoute
   '/entrenamiento/black-belt': typeof EntrenamientoBlackBeltRoute
@@ -164,6 +171,7 @@ export interface FileRoutesByTo {
   '/quienes-somos': typeof QuienesSomosRoute
   '/admin/entrar': typeof AdminEntrarRoute
   '/api/health': typeof ApiHealthRoute
+  '/api/lead': typeof ApiLeadRoute
   '/api/pv': typeof ApiPvRoute
   '/consultoria/planeacion-estrategica': typeof ConsultoriaPlaneacionEstrategicaRoute
   '/entrenamiento/black-belt': typeof EntrenamientoBlackBeltRoute
@@ -187,6 +195,7 @@ export interface FileRoutesById {
   '/quienes-somos': typeof QuienesSomosRoute
   '/admin/entrar': typeof AdminEntrarRoute
   '/api/health': typeof ApiHealthRoute
+  '/api/lead': typeof ApiLeadRoute
   '/api/pv': typeof ApiPvRoute
   '/consultoria/planeacion-estrategica': typeof ConsultoriaPlaneacionEstrategicaRoute
   '/entrenamiento/black-belt': typeof EntrenamientoBlackBeltRoute
@@ -211,6 +220,7 @@ export interface FileRouteTypes {
     | '/quienes-somos'
     | '/admin/entrar'
     | '/api/health'
+    | '/api/lead'
     | '/api/pv'
     | '/consultoria/planeacion-estrategica'
     | '/entrenamiento/black-belt'
@@ -233,6 +243,7 @@ export interface FileRouteTypes {
     | '/quienes-somos'
     | '/admin/entrar'
     | '/api/health'
+    | '/api/lead'
     | '/api/pv'
     | '/consultoria/planeacion-estrategica'
     | '/entrenamiento/black-belt'
@@ -255,6 +266,7 @@ export interface FileRouteTypes {
     | '/quienes-somos'
     | '/admin/entrar'
     | '/api/health'
+    | '/api/lead'
     | '/api/pv'
     | '/consultoria/planeacion-estrategica'
     | '/entrenamiento/black-belt'
@@ -278,6 +290,7 @@ export interface RootRouteChildren {
   QuienesSomosRoute: typeof QuienesSomosRoute
   AdminEntrarRoute: typeof AdminEntrarRoute
   ApiHealthRoute: typeof ApiHealthRoute
+  ApiLeadRoute: typeof ApiLeadRoute
   ApiPvRoute: typeof ApiPvRoute
   ConsultoriaPlaneacionEstrategicaRoute: typeof ConsultoriaPlaneacionEstrategicaRoute
   EntrenamientoBlackBeltRoute: typeof EntrenamientoBlackBeltRoute
@@ -343,6 +356,13 @@ declare module '@tanstack/react-router' {
       path: '/api/health'
       fullPath: '/api/health'
       preLoaderRoute: typeof ApiHealthRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/lead': {
+      id: '/api/lead'
+      path: '/api/lead'
+      fullPath: '/api/lead'
+      preLoaderRoute: typeof ApiLeadRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/pv': {
@@ -446,6 +466,7 @@ const rootRouteChildren: RootRouteChildren = {
   QuienesSomosRoute: QuienesSomosRoute,
   AdminEntrarRoute: AdminEntrarRoute,
   ApiHealthRoute: ApiHealthRoute,
+  ApiLeadRoute: ApiLeadRoute,
   ApiPvRoute: ApiPvRoute,
   ConsultoriaPlaneacionEstrategicaRoute: ConsultoriaPlaneacionEstrategicaRoute,
   EntrenamientoBlackBeltRoute: EntrenamientoBlackBeltRoute,

@@ -22,6 +22,7 @@ Node 24 or newer; pnpm comes from `packageManager`. Local dev uses a local D1, n
 | Command | Does |
 | --- | --- |
 | `pnpm build && pnpm preview` | The built Worker in local workerd |
+| `pnpm db:migrate:local` | Applies `migrations/` to the local D1, so the contact form can store leads locally |
 | `pnpm typecheck`, `pnpm lint`, `pnpm lint:ox` | Types, Biome + Ultracite, oxlint + @shadcn/lint |
 | `pnpm test` | Worker tests in workerd, then unit tests under UTC, Chicago and Sydney |
 | `pnpm e2e` | Playwright + axe against `pnpm preview` |

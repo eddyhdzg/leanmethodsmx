@@ -25,6 +25,36 @@ async function verificationRows(): Promise<number> {
   return results[0]?.n ?? 0;
 }
 
+/** IPs freshIp() never hands out, so no other request shares their count
+ * (the local limiter and D1 last for the whole file). */
+const BURST_IP = {
+  signIn: "198.51.100.1",
+  redeem: "198.51.100.2",
+  strict: "198.51.100.3",
+};
+
+/** A binding that never refuses: only the strict D1 count can. */
+const LETS_ALL_THROUGH = { limit: () => Promise.resolve({ success: true }) };
+
+/**
+ * `count` requests one after another, as a script hammering the form would,
+ * and their statuses. The local limiter's minutes start on the clock's
+ * minute, so a burst that could straddle one waits for the next.
+ */
+async function burst(
+  count: number,
+  send: () => Promise<Response>
+): Promise<number[]> {
+  const left = 60_000 - (Date.now() % 60_000);
+  if (left < 2000) {
+    await new Promise((resolve) => setTimeout(resolve, left));
+  }
+  return await Array.from({ length: count }).reduce<Promise<number[]>>(
+    async (earlier) => [...(await earlier), (await send()).status],
+    Promise.resolve([])
+  );
+}
+
 afterEach(() => {
   vi.restoreAllMocks();
 });
@@ -143,23 +173,44 @@ describe("asking for a magic link", () => {
     expect(sent).toHaveLength(0);
   });
 
-  it("answers the 11th request in a minute from one IP with 429", async () => {
-    const { env: serverEnv } = authEnv();
-    const ip = freshIp();
-    // One after another, as a script hammering the form would.
-    const statuses = await Array.from({ length: 11 }).reduce<Promise<number[]>>(
-      async (earlier) => {
-        const done = await earlier;
-        const response = await requestLink(serverEnv, OTHER, {
-          "cf-connecting-ip": ip,
-        });
-        return [...done, response.status];
-      },
-      Promise.resolve([])
-    );
-    expect(statuses.slice(0, 10).every((status) => status === 200)).toBe(true);
-    expect(statuses[10]).toBe(429);
-  });
+  // The local binding counts exactly and refuses the 11th itself. With one
+  // that lets everything through, as production's did, the D1 count must.
+  it.each([
+    { gate: "the binding", ip: BURST_IP.signIn, limiter: {} },
+    {
+      gate: "the D1 count",
+      ip: BURST_IP.strict,
+      limiter: { AUTH_RATE_LIMITER: LETS_ALL_THROUGH },
+    },
+  ])(
+    "answers an over-limit sign-in 429 from $gate despite an invalid Turnstile token, never asking Turnstile",
+    async ({ ip, limiter }) => {
+      const { env: serverEnv, sent } = authEnv({
+        TURNSTILE_SECRET_KEY: "turnstile-secret",
+        ...limiter,
+      });
+      const siteverify = vi
+        .spyOn(globalThis, "fetch")
+        .mockImplementation(() =>
+          Promise.resolve(Response.json({ success: false }))
+        );
+      const attempt = () =>
+        requestLink(
+          serverEnv,
+          ADMIN,
+          { "cf-connecting-ip": ip, "x-turnstile-token": "invalid" },
+          true
+        );
+      // 10 a minute get through the limit; Turnstile refuses each.
+      const statuses = await burst(10, attempt);
+      expect(statuses).toEqual(Array.from({ length: 10 }, () => 403));
+      expect(siteverify).toHaveBeenCalledTimes(10);
+      siteverify.mockClear();
+      expect((await attempt()).status).toBe(429);
+      expect(siteverify).not.toHaveBeenCalled();
+      expect(sent).toHaveLength(0);
+    }
+  );
 
   it("is not configured without BETTER_AUTH_SECRET", async () => {
     const { env: serverEnv } = authEnv({ BETTER_AUTH_SECRET: undefined });
@@ -218,6 +269,19 @@ describe("redeeming a magic link", () => {
       `${ORIGIN}/admin/entrar?error=INVALID_TOKEN`
     );
     expect(response.headers.getSetCookie()).toEqual([]);
+  });
+
+  it("answers the 11th redeem in a minute with 429, on a budget of its own", async () => {
+    const { env: serverEnv } = authEnv();
+    const statuses = await burst(11, () =>
+      redeem(serverEnv, "not-a-real-token", ORIGIN, BURST_IP.redeem)
+    );
+    expect(statuses).toEqual([...Array.from({ length: 10 }, () => 302), 429]);
+    // The key is IP and route: the same IP may still ask for a link.
+    const link = await requestLink(serverEnv, OTHER, {
+      "cf-connecting-ip": BURST_IP.redeem,
+    });
+    expect(link.status).toBe(200);
   });
 
   it("refuses an unknown token", async () => {
@@ -314,6 +378,18 @@ describe("the front door", () => {
     expect(await verificationRows()).toBe(before);
   });
 
+  it("fails closed on production without a limiter; a preview goes on", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const production = authEnv({ AUTH_RATE_LIMITER: undefined });
+    const preview = authEnv({
+      DEPLOY_ENV: "preview",
+      AUTH_RATE_LIMITER: undefined,
+    });
+    expect((await requestLink(production.env, OTHER)).status).toBe(503);
+    expect((await redeem(production.env, "any")).status).toBe(503);
+    expect((await requestLink(preview.env, OTHER)).status).toBe(200);
+  });
+
   it("signs out, and the session is gone from D1", async () => {
     const { env: serverEnv, sent } = authEnv();
     await requestLink(serverEnv, ADMIN);
@@ -325,8 +401,12 @@ describe("the front door", () => {
       return results[0]?.n ?? 0;
     };
     const before = await sessions();
+    // Never limited: even a limiter that refuses everything lets it out.
+    const refusing = authEnv({
+      AUTH_RATE_LIMITER: { limit: () => Promise.resolve({ success: false }) },
+    }).env;
     const response = await authRequest(
-      serverEnv,
+      refusing,
       new Request(`${ORIGIN}/api/auth/sign-out`, {
         method: "POST",
         headers: {

@@ -1,6 +1,7 @@
 import handler from "@tanstack/react-start/server-entry";
 import { redirectTarget } from "./lib/redirects";
 import { paraglideMiddleware } from "./paraglide/server.js";
+import { runScheduledRetry } from "./server/leads";
 
 /**
  * The Worker entry (cloudflare.config.ts `entrypoint`). Static files answer
@@ -12,6 +13,9 @@ import { paraglideMiddleware } from "./paraglide/server.js";
  * The handler gets the request Paraglide was given, never its de-localized
  * copy: the router de-localizes the URL itself (`rewrite` in router.tsx), and
  * doing it twice redirect-loops `/en`.
+ *
+ * `scheduled` is the lead retry cron, declared for production only
+ * (cloudflare.config.ts); it also exits unless DEPLOY_ENV is production.
  */
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
@@ -31,5 +35,8 @@ export default {
       }
     }
     return paraglideMiddleware(request, () => handler.fetch(request));
+  },
+  scheduled(_controller: ScheduledController, env: Env, ctx: ExecutionContext) {
+    ctx.waitUntil(runScheduledRetry(env));
   },
 };

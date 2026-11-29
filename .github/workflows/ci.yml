@@ -80,6 +80,7 @@ jobs:
         run: >-
           pnpm exec lhci autorun
           --collect.url=http://localhost:4173/
+          --collect.url=http://localhost:4173/contacto
           --collect.startServerCommand="pnpm preview --port 4173 --strictPort"
           --collect.startServerReadyPattern=Local
           --collect.startServerReadyTimeout=60000

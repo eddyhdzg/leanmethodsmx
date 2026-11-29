@@ -87,7 +87,8 @@ export function requestLink(
 export function redeem(
   serverEnv: ServerEnv,
   token: string,
-  origin: string = ORIGIN
+  origin: string = ORIGIN,
+  clientIp: string = freshIp()
 ) {
   const form = new FormData();
   form.append("token", token);
@@ -95,7 +96,7 @@ export function redeem(
     serverEnv,
     new Request(`${ORIGIN}/api/auth/magic-link/verify`, {
       method: "POST",
-      headers: { origin, "cf-connecting-ip": freshIp() },
+      headers: { origin, "cf-connecting-ip": clientIp },
       body: form,
     })
   );

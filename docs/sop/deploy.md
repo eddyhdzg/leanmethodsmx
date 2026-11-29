@@ -16,10 +16,9 @@ laptop runs a remote D1 command.
 Repository settings, Secrets and variables, Actions. Without the first two
 secrets, `pr-preview.yml` and `release.yml` end green with a notice and deploy
 nothing. All are set except `GOOGLE_SERVICE_ACCOUNT_JSON`, `SYNC_PR_TOKEN`,
-`PUBLIC_CONTACT`, `LEAD_TEST_RECIPIENT` and `ADMIN_EMAILS` (new with brief
-05). Production declares `BETTER_AUTH_SECRET`, `ADMIN_EMAILS` and
-`CF_ANALYTICS_API_TOKEN`, so a release refuses to upload until all three are
-set.
+`PUBLIC_CONTACT` and `ADMIN_EMAILS` (new with brief 05). Production declares
+`BETTER_AUTH_SECRET`, `ADMIN_EMAILS` and `CF_ANALYTICS_API_TOKEN`, so a
+release refuses to upload until all three are set.
 
 | Name                          | Kind     | What                                                                 | Read by |
 | ----------------------------- | -------- | -------------------------------------------------------------------- | ------- |
@@ -112,6 +111,43 @@ the dashboard.
 
 ## Lead mail
 
+`POST /api/lead` (brief 04, `src/server/leads.ts`) takes the contact form
+and, in order: limits the sender before anything else (`limitFirst`, then
+`limitStrictly`, `src/server/rate-limit.ts`), so a flood gets 429 and never
+reaches the body or Turnstile; drops a filled honeypot with a 200; refuses another site's
+`Origin` (403); validates the body with the form's own schema (400); checks
+Turnstile when the build has a site key and the Worker the secret (403);
+then writes the D1 row and sends the email at once. The email goes from
+`leads@eddyhdzg.com`, Reply-To the visitor.
+
+Both key on the route and a SHA-256 of the address (IPv6: its /64), so no
+log line or row holds an address. Magic-link sign-in and redeem share both
+helpers, 10 a minute each (`src/server/auth.ts`). Two gates:
+
+1. `LEAD_RATE_LIMITER` (namespace 74012), 5 a minute: cheap, but approximate
+   and counted per Cloudflare location, so on its own a burst can pass it.
+   Production without it answers 503 rather than run unlimited; a binding
+   that throws is logged and lets the request on to the D1 count, which still
+   limits it, so a broken binding never blocks every request or rolls back a
+   release canary.
+2. A strict D1 count behind it: one `rate_limits` row per route, address and
+   10-minute window, counted up atomically; the 6th request is a 429. The
+   production cron deletes ended windows. If D1 cannot count, the request
+   goes on under the binding's limit. A D1 row, not a Durable Object: the
+   canary uploads versions (`cf workers versions create`), and a version
+   cannot carry a Durable Object class change.
+
+Logs never hold a lead's content: a lead that is only logged, or lost, logs
+its id, the length of each field and a SHA-256 prefix of the email. A test
+captures every console method and fails if a name, email, phone or message
+shows up.
+
+No lead is lost to a failed send: the row keeps `notified = false`, and the
+production cron (`*/15 * * * *`, `cloudflare.config.ts`) retries it until it
+goes out or has had six attempts. Previews carry no cron, the `scheduled`
+handler exits outside production, and the retry reads production rows only
+(`deploy_env`), so a preview's lead is never sent from production.
+
 Previews never email `LEAD_RECIPIENT` or `LEAD_BCC`, twice over:
 
 1. Preview builds are never given them. `leadMailVars` in
@@ -119,12 +155,21 @@ Previews never email `LEAD_RECIPIENT` or `LEAD_BCC`, twice over:
    `LEAD_TEST_RECIPIENT` on previews only, and `pr-preview.yml` does not even
    pass the real ones to the build.
 2. At runtime, `leadDelivery` in `src/server/lead-mail.ts` (the only way the
-   lead endpoint sends, brief 04) mails the real inbox only when
-   `DEPLOY_ENV=production`. A preview mails `LEAD_TEST_RECIPIENT`, or logs
-   the lead when that is unset.
+   endpoint and the cron send) mails the real inbox only when
+   `DEPLOY_ENV=production`. A preview mails `LEAD_TEST_RECIPIENT` (set: QA's
+   inbox, without the BCC), or logs the lead's summary when that is unset.
 
 Tests cover both, and `/api/health` reports `leads: inbox | test-inbox | log`
 (never an address), which the preview smoke asserts is not `inbox`.
+
+Until the release creates `leads` and `rate_limits` (see
+[Previews](#previews)), a preview cannot store its leads or count strictly:
+it mails `LEAD_TEST_RECIPIENT` (or logs) and answers 200, a send that also
+fails answers 500, and only the binding limits it.
+
+Rate limiter namespaces are unique across the Cloudflare account, not the
+Worker: eddyhdzg uses 1 and 2 on the same account, and 1001 is the docs'
+example. This repo holds 74012 (leads), 74011 (auth) and 5002 (pageviews).
 
 ## Migrations
 
@@ -132,7 +177,9 @@ Tests cover both, and `/api/health` reports `leads: inbox | test-inbox | log`
 The release applies it before any traffic moves, after the bookmark. Because
 previews and production share the database and every push to `main` migrates
 it, a rename or a removal ships in its own later PR, after the code that
-stops reading the old shape is live. Tests apply the same files to a local D1.
+stops reading the old shape is live. Tests apply the same files to a local D1;
+`pnpm db:migrate:local` applies them to the local D1 `pnpm dev` and
+`pnpm preview` use (`--local`, never the real one).
 
 ## Smoke
 
@@ -140,8 +187,12 @@ stops reading the old shape is live. Tests apply the same files to a local D1.
 home page is Spanish HTML with a title, its stylesheet holds compiled
 utilities and self-hosted fonts, `/api/health` reaches D1 and reports the
 expected `DEPLOY_ENV` and version (and, on a preview, that leads never route
-to the real inbox), a signed-out `/admin` redirects to `/admin/entrar` (so
-it is never a static file) and that page is `noindex`, unknown paths are
+to the real inbox), `/contacto` serves the form and `/api/lead` refuses an
+empty body with a 400 (or a 429 once the limiter has counted 5; no lead is
+stored or sent), a signed-out `/admin` redirects to `/admin/entrar` (so it is
+never a static file) and that page is `noindex`, on production a sign-in POST
+is not refused with `rate-limiter-unavailable` (production fails closed without
+`AUTH_RATE_LIMITER`, so that version must not take traffic), unknown paths are
 404, `/en` follows `FEATURE_EN`, and an old WordPress URL and `/?sitemap.xml`
 answer 301. It retries while isolates settle.
 
@@ -171,7 +222,10 @@ Optional features stay off until their flag is set at build time
   `TURNSTILE_SECRET_KEY`, and the release uploads it with the version. Keep
   the secret set whenever the variable is: a release that declares a secret
   refuses to upload without it. Previews never declare it; CI pushes it after
-  each preview deploy.
+  each preview deploy. The lead form shows the widget once it nears the
+  viewport, and `/api/lead` enforces it when the build has the site key and
+  the Worker the secret; a preview missing the secret only logs that it
+  skipped the check.
 - **Email Sending**: `CF_SEND_EMAIL=1` adds the `EMAIL` binding, allowed to
   send only from `leads@eddyhdzg.com` and `noreply@eddyhdzg.com` (sending is
   enabled on `eddyhdzg.com`).

@@ -40,9 +40,10 @@ function englishOnly(): RegExp[] {
     .filter((text) => !text.includes("{") && text.length >= 6)
     .map(
       (text) =>
-        // Whole words: "Program" must not match inside "Programa".
+        // Whole words: "Program" must not match inside "Programa", nor
+        // "Company" inside the Spanish copy's "In-Company".
         new RegExp(
-          `(?<![\\p{L}\\p{N}])${text.replace(SPECIAL, "\\$&")}(?![\\p{L}\\p{N}])`,
+          `(?<![\\p{L}\\p{N}-])${text.replace(SPECIAL, "\\$&")}(?![\\p{L}\\p{N}-])`,
           "u"
         )
     );
@@ -134,12 +135,12 @@ for (const path of CONTACT_PAGES) {
   }) => {
     await page.goto(path);
     await expect(
-      page.locator("address a").filter({ hasText: "@" })
+      page.locator("main address a").filter({ hasText: "@" })
     ).toHaveAttribute("href", MAILTO);
-    await expect(page.locator('address a[href^="tel:+"]')).toHaveCount(1);
-    await expect(page.locator('address a[href^="https://wa.me/"]')).toHaveCount(
-      1
-    );
+    await expect(page.locator('main address a[href^="tel:+"]')).toHaveCount(1);
+    await expect(
+      page.locator('main address a[href^="https://wa.me/"]')
+    ).toHaveCount(1);
   });
 }
 

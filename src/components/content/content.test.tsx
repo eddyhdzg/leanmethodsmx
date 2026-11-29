@@ -110,14 +110,12 @@ describe("ContactDetails", () => {
       <ContactDetails
         contact={{
           email: "contacto@example.com",
-          telephone: "+52-81-0000-0000",
-          address: {
-            streetAddress: "Calle Ejemplo 100",
-            addressLocality: "Monterrey",
-            addressRegion: "Nuevo León",
-            postalCode: "64000",
-            addressCountry: "MX",
-          },
+          phone: "+52 81 0000 0000",
+          address: [
+            "Calle Ejemplo 100",
+            "Monterrey, Nuevo León 64000",
+            "México",
+          ],
         }}
       />
     );

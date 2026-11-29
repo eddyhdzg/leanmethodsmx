@@ -99,8 +99,9 @@ function InlineNode({ node }: Readonly<{ node: Inline }>) {
   }
   const href = node.href.startsWith("/") ? localizeHref(node.href) : node.href;
   return (
+    // 44 px tall, like every control on a phone (brief 01).
     <a
-      className="text-primary font-medium underline underline-offset-4"
+      className="text-primary inline-flex min-h-11 items-center font-medium underline underline-offset-4"
       href={href}
     >
       <Inlines nodes={node.children} />

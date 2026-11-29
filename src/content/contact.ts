@@ -1,3 +1,4 @@
+import type { PublicContact } from "@/lib/contact";
 import type { Contact } from "./schema";
 
 /**
@@ -9,18 +10,7 @@ import type { Contact } from "./schema";
  */
 export const contact: Contact | null = __CONTACT__;
 
-const NOT_A_DIGIT = /\D/gu;
 const DASH = /-/gu;
-
-/** `tel:` takes the number in international form, digits only. */
-export function telHref(telephone: string): string {
-  return `tel:+${telephone.replace(NOT_A_DIGIT, "")}`;
-}
-
-/** wa.me takes the country code and number, digits only, no "+". */
-export function whatsappHref(telephone: string): string {
-  return `https://wa.me/${telephone.replace(NOT_A_DIGIT, "")}`;
-}
 
 /** As people read it: `+52-81-1234-5678` → `+52 81 1234 5678`. */
 export function phoneText(telephone: string): string {
@@ -41,4 +31,19 @@ export function addressLines(
     `${address.addressLocality}, ${address.addressRegion} ${address.postalCode}`,
     country,
   ];
+}
+
+/** The block the footer and /contacto print, in `lang`; `null` when unset. */
+export function publicContact(
+  lang: string,
+  source: Contact | null = contact
+): PublicContact | null {
+  if (!source) {
+    return null;
+  }
+  return {
+    email: source.email,
+    phone: phoneText(source.telephone),
+    address: addressLines(source.address, lang),
+  };
 }

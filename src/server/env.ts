@@ -41,6 +41,12 @@ const ServerEnvSchema = z.object({
     .object({ id: z.string(), tag: z.string() })
     .partial()
     .optional(),
+  // /api/lead's first check, 5 a minute per address (src/server/leads.ts).
+  // cloudflare.config.ts always binds it. Optional like the others so a
+  // hand-built env parses; without it production answers 503, not unlimited.
+  LEAD_RATE_LIMITER: z
+    .custom<RateLimit>(isRateLimit, "LEAD_RATE_LIMITER must be a rate limit")
+    .optional(),
   TURNSTILE_SECRET_KEY: z.string().min(1).optional(),
   // Cloudflare Email Sending, only with CF_SEND_EMAIL=1.
   EMAIL: z
@@ -57,7 +63,9 @@ const ServerEnvSchema = z.object({
   // Comma-separated addresses. Only src/lib/roles.ts reads it.
   ADMIN_EMAILS: z.string().optional(),
   CF_ANALYTICS_API_TOKEN: z.string().min(1).optional(),
-  // Magic links, 10 a minute per IP (src/server/auth.ts).
+  // Sign-in and redeem's cheap first gate; the strict 10 a minute is a D1
+  // count behind it. Optional so the env still parses; production refuses
+  // both without it (src/server/rate-limit.ts).
   AUTH_RATE_LIMITER: z
     .custom<RateLimit>(isRateLimit, "AUTH_RATE_LIMITER must be a rate limit")
     .optional(),

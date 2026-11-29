@@ -1,8 +1,11 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { ContactDetails } from "@/components/content/contact-details";
 import { ContentPage } from "@/components/content/content-page";
-import { contact } from "@/content/contact";
+import { LeadForm } from "@/components/lead-form";
+import { publicContact } from "@/content/contact";
 import { loadPage, pageHead } from "@/content/page-data";
+import { HTML_LANG } from "@/lib/i18n";
+import { getLocale } from "@/paraglide/runtime.js";
 
 export const Route = createFileRoute("/contacto")({
   loader: () => loadPage("contacto"),
@@ -10,11 +13,17 @@ export const Route = createFileRoute("/contacto")({
   component: Contacto,
 });
 
-// The lead form joins this page with brief 04.
+/** The page's text, the lead form (brief 04) and the PUBLIC_CONTACT block. */
 function Contacto() {
+  const details = publicContact(HTML_LANG[getLocale()]);
   return (
     <ContentPage data={Route.useLoaderData()}>
-      {contact ? <ContactDetails contact={contact} /> : null}
+      <div className="mt-10 grid gap-12 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+        <div className="max-w-2xl">
+          <LeadForm />
+        </div>
+        {details ? <ContactDetails contact={details} /> : null}
+      </div>
     </ContentPage>
   );
 }
