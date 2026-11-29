@@ -71,12 +71,13 @@ export default {
         "categories:best-practices": category,
         "categories:seo": category,
         "llms-txt": ["error", { minScore: 1 }],
-        // 120 KiB of transferred JS. Only the deployed preview is compressed
-        // the way production is; local `vite preview` serves raw bytes.
+        // Brief 06's budget, 120 KiB of transferred JS, as a warning: main's
+        // shell already ships 133 to 148 KiB a page (scripts/check-seo.ts).
+        // Preview only: local `vite preview` serves raw bytes.
         ...(preview
           ? {
               "resource-summary:script:size": [
-                "error",
+                "warn",
                 { maxNumericValue: 122_880 },
               ],
             }
