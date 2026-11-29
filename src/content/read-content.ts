@@ -1,17 +1,24 @@
-import { greenBelt, greenBeltNov2024, homePage } from "./fixtures.ts";
+import { globSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import type { ContentFiles } from "./load.ts";
+import { loadContent } from "./load.ts";
 
 /**
- * The content build steps read: the search index (brief 03,
- * scripts/build-search-index.ts).
- *
- * ponytail: the M0 fixtures until brief 02 lands. Brief 02 replaces this
- * file with its reader of `content/**` (same export, more fields), and the
- * index picks those pages up with no change on the search side.
+ * `content/**` from disk, for Node: vite.config.ts (fail the build early,
+ * list the pages to prerender), the Docs/Sheet sync, and the build scripts
+ * of briefs 03 and 06. The Worker gets the same files inlined (`bundled.ts`).
  */
-export function readContent() {
-  return {
-    pages: [homePage],
-    programs: [greenBelt],
-    cohorts: [greenBeltNov2024],
-  };
+export function readContentFiles(root: string = process.cwd()): ContentFiles {
+  const paths = globSync("content/**/*.{md,json}", { cwd: root });
+  return Object.fromEntries(
+    paths
+      .map((path) => path.split("\\").join("/"))
+      .sort()
+      .map((path) => [path, readFileSync(join(root, path), "utf8")])
+  );
+}
+
+/** The validated content on disk. Throws a ContentError if any is invalid. */
+export function readContent(root?: string) {
+  return loadContent(readContentFiles(root));
 }

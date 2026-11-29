@@ -31,16 +31,27 @@ export function isUpcoming(cohort: Pick<Cohort, "end">, now: Date): boolean {
   return cohort.end >= calendarDate(now);
 }
 
+// `estado` values that take a cohort off the site, accents and case aside.
+const HIDDEN_STATUS = /^(?:pasad|cancelad)[ao]s?$/u;
+
+function isHidden(status: string | null): boolean {
+  const word = (status ?? "")
+    .normalize("NFD")
+    .replace(/\p{Diacritic}/gu, "")
+    .trim()
+    .toLowerCase();
+  return HIDDEN_STATUS.test(word);
+}
+
 /**
- * The cohorts a page or the search index lists on `now`: not ended in
- * Monterrey, soonest first. Brief 02 adds the Sheet's `estado` (a cohort
- * marked past or cancelled is hidden) behind this same signature.
+ * The cohorts a page lists on `now`: not marked past or cancelled in the
+ * Sheet, not ended in Monterrey, soonest first. Pages render with the build
+ * date, so a rebuild drops a cohort that has since ended.
  */
-export function upcomingCohorts<T extends Pick<Cohort, "end" | "start">>(
-  cohorts: readonly T[],
-  now: Date
-): T[] {
+export function upcomingCohorts<
+  T extends Pick<Cohort, "end" | "start" | "status">,
+>(cohorts: readonly T[], now: Date): T[] {
   return cohorts
-    .filter((cohort) => isUpcoming(cohort, now))
+    .filter((cohort) => !isHidden(cohort.status) && isUpcoming(cohort, now))
     .sort((a, b) => a.start.localeCompare(b.start));
 }

@@ -1,25 +1,19 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { ComingSoon } from "@/components/coming-soon";
-import { pageHead } from "@/lib/seo/head";
-import { m } from "@/paraglide/messages.js";
-import { getLocale } from "@/paraglide/runtime.js";
+import { ContentPage } from "@/components/content/content-page";
+import { Testimonials } from "@/components/content/testimonials";
+import { loadPage, pageHead } from "@/content/page-data";
 
 export const Route = createFileRoute("/")({
-  head: () =>
-    pageHead({
-      path: "/",
-      locale: getLocale(),
-      title: m.home_title(),
-      description: m.home_description(),
-    }),
+  loader: () => loadPage("inicio"),
+  head: ({ loaderData }) => pageHead(loaderData),
   component: Home,
 });
 
 function Home() {
+  const data = Route.useLoaderData();
   return (
-    <ComingSoon title={m.home_tagline()}>
-      <p>{m.home_description()}</p>
-      <p>{m.home_status()}</p>
-    </ComingSoon>
+    <ContentPage data={data}>
+      <Testimonials items={data.testimonials} limit={3} more />
+    </ContentPage>
   );
 }

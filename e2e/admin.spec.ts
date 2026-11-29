@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import type { Page } from "@playwright/test";
+import type { Page, Response } from "@playwright/test";
 import { expect, test } from "@playwright/test";
 
 const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
@@ -66,15 +66,16 @@ test("the pageview beacon always answers 204", async ({ request }) => {
 });
 
 test("public pages load no admin code", async ({ page }) => {
-  const scripts: Promise<string>[] = [];
+  const scripts: Response[] = [];
   page.on("response", (response) => {
     if (response.request().resourceType() === "script") {
-      scripts.push(response.text());
+      scripts.push(response);
     }
   });
-  // Every module script the page imports has loaded by `load`.
+  // Every module script the page imports has loaded by `load`. Bodies are
+  // read only then, so none is still being read when the test ends.
   await page.goto("/", { waitUntil: "load" });
-  const bodies = await Promise.all(scripts);
+  const bodies = await Promise.all(scripts.map((script) => script.text()));
   expect(bodies.length).toBeGreaterThan(0);
   for (const marker of ADMIN_ONLY) {
     expect(

@@ -12,17 +12,31 @@ name: PR preview
 # Until the CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID repository secrets
 # exist, every job here ends green with a notice and deploys nothing. Fork PRs
 # get no secrets, so they skip the same way.
+#
+# The content sync (sync-content.yml) dispatches it with its pull request's
+# number: GitHub holds the pull_request runs of a pull request GITHUB_TOKEN
+# opens until a maintainer approves them. A dispatch deploys only an open
+# pull request of this repository whose head is the dispatched commit, and
+# reports its result on that commit (the report job).
 
 on:
   pull_request:
     types: [opened, synchronize, reopened, closed]
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: Pull request number, run on its branch
+        required: true
+        type: number
 
 # Keyed by PR number, not github.ref: on `closed`, github.ref is the base
 # branch, and a shared group let one PR's merge cancel another's teardown
-# (eddyhdzg, 2026-08-25).
+# (eddyhdzg, 2026-08-25). A dispatch waits instead of cancelling: its pull
+# request is checked only once it runs, so a wrong number must not cancel
+# that PR's deploy or teardown.
 concurrency:
-  group: pr-preview-${{ github.event.number }}
-  cancel-in-progress: true
+  group: pr-preview-${{ github.event.number || inputs.pr }}
+  cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' }}
 
 permissions:
   contents: read
@@ -31,8 +45,8 @@ env:
   # No telemetry from the CLIs, and no runtime fetch of cf.json by Miniflare.
   DO_NOT_TRACK: "1"
   CLOUDFLARE_CF_FETCH_ENABLED: "false"
-  WORKER: leanmethodsmx-pr-${{ github.event.number }}
-  PREVIEW_URL: https://leanmethodsmx-pr-${{ github.event.number }}.eddyhdzg.workers.dev
+  WORKER: leanmethodsmx-pr-${{ github.event.number || inputs.pr }}
+  PREVIEW_URL: https://leanmethodsmx-pr-${{ github.event.number || inputs.pr }}.eddyhdzg.workers.dev
 
 jobs:
   preview:
@@ -49,6 +63,26 @@ jobs:
     # Secrets reach only the steps that call Cloudflare, never install or
     # build, which run third-party code.
     steps:
+      # A wrong number would deploy this branch over another PR's preview
+      # and comment there.
+      - name: Check the dispatched pull request
+        id: dispatched
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ inputs.pr }}
+          EXPECTED: ${{ github.ref_name }} ${{ github.sha }}
+        run: |
+          head=$(gh pr view "$PR_NUMBER" --repo "$REPO" \
+            --json state,isCrossRepository,headRefName,headRefOid \
+            --jq 'select(.state == "OPEN" and (.isCrossRepository | not))
+              | "\(.headRefName) \(.headRefOid)"')
+          if [ "$head" != "$EXPECTED" ]; then
+            echo "::error::#${PR_NUMBER} is not an open pull request of this repository at ${EXPECTED}"
+            exit 1
+          fi
+
       - name: Check Cloudflare credentials
         id: creds
         env:
@@ -88,7 +122,7 @@ jobs:
       - name: Build
         if: steps.creds.outputs.ready == 'true'
         env:
-          PR_NUMBER: ${{ github.event.number }}
+          PR_NUMBER: ${{ github.event.number || inputs.pr }}
           CF_SEND_EMAIL: ${{ vars.CF_SEND_EMAIL }}
           FEATURE_EN: ${{ vars.FEATURE_EN }}
           LEAD_TEST_RECIPIENT: ${{ vars.LEAD_TEST_RECIPIENT }}
@@ -101,8 +135,8 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          PR_NUMBER: ${{ github.event.number }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_NUMBER: ${{ github.event.number || inputs.pr }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
           # --worker refuses a build not named leanmethodsmx-pr-<n>, so a
           # naming slip can never deploy a PR over production.
@@ -138,12 +172,12 @@ jobs:
       # `gh pr comment --edit-last`: that edits whatever this token posted
       # last.
       - name: Comment the preview
-        if: ${{ !cancelled() && github.event.pull_request.head.repo.full_name == github.repository }}
+        if: ${{ !cancelled() && steps.dispatched.outcome != 'failure' && (github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository) }}
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
-          PR_NUMBER: ${{ github.event.number }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_NUMBER: ${{ github.event.number || inputs.pr }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
           READY: ${{ steps.creds.outputs.ready }}
           DEPLOYED: ${{ steps.deploy.outcome }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
@@ -184,8 +218,9 @@ jobs:
     env:
       BASE_URL: ${{ needs.preview.outputs.url }}
       FEATURE_EN: ${{ vars.FEATURE_EN }}
+      PUBLIC_CONTACT: ${{ vars.PUBLIC_CONTACT }}
       # The e2e derives the expected site from it: a preview is noindex.
-      PR_NUMBER: ${{ github.event.number }}
+      PR_NUMBER: ${{ github.event.number || inputs.pr }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -230,6 +265,30 @@ jobs:
           # .lighthouseci starts with a dot: skipped unless this is set.
           include-hidden-files: true
           if-no-files-found: ignore
+
+  # A pull request leaves a workflow_dispatch run's checks out of its checks
+  # section, so the content sync's dispatched run reports here: a commit
+  # status shows in the pull request's merge box whatever started the run.
+  # Its own job, so the one that installs and builds gets no write scope.
+  report:
+    needs: [preview, quality]
+    if: always() && github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      statuses: write
+    steps:
+      # The quality job skips when no preview deployed (no credentials).
+      - name: Report the result on the commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          STATE: ${{ needs.preview.result == 'success' && contains(fromJSON('["success","skipped"]'), needs.quality.result) && 'success' || 'failure' }}
+          RESULT: "preview: ${{ needs.preview.result }}, quality: ${{ needs.quality.result }}"
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          gh api "repos/${GITHUB_REPOSITORY}/statuses/${GITHUB_SHA}" \
+            -f state="$STATE" -f context="PR preview" -f description="$RESULT" \
+            -f target_url="$RUN_URL" --jq .state
 
   teardown:
     if: github.event.action == 'closed'

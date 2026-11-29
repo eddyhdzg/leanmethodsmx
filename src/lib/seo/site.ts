@@ -24,8 +24,8 @@ export function enabledLocales(): Locale[] {
 }
 
 /**
- * A base (Spanish) path in `locale`: `/` stays `/`, English is `/en/` and
- * `/en/...` (brief 02's urlPatterns translate the slugs).
+ * A base (Spanish) path in `locale`: `/` stays `/`, English is `/en` and
+ * `/en/...` (src/i18n translates the slugs; no trailing slash).
  */
 export function localizedPath(path: string, locale: Locale): string {
   return localizeHref(path, { locale });
@@ -35,7 +35,7 @@ export function absoluteUrl(path: string, site: Site = SITE): string {
   return `${site.url}${path}`;
 }
 
-/** `/` is `/index.md`, `/en/` is `/en/index.md`, `/contacto` is `/contacto.md`. */
+/** `/` is `/index.md`, `/contacto` is `/contacto.md`, `/en` is `/en.md`. */
 export function markdownPath(urlPath: string): string {
   return urlPath.endsWith("/") ? `${urlPath}index.md` : `${urlPath}.md`;
 }

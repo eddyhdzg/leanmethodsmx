@@ -9,7 +9,7 @@ import type { Range } from "@/lib/admin-range";
 import { DEFAULT_RANGE, isRange } from "@/lib/admin-range";
 import { COOKIE_MAX_AGE, OWNER_COOKIE } from "@/lib/pageview-gate";
 import { parseServerEnv, safeParseServerEnv } from "../env";
-import { adminOverview, adminStats } from "./dashboard";
+import { adminCounts, adminOverview, adminTraffic } from "./dashboard";
 import type { AdminAccess } from "./require-admin";
 import { AdminForbiddenError, adminAccess } from "./require-admin";
 
@@ -69,11 +69,21 @@ function rangeOf(input: unknown): Range {
   return isRange(range) ? range : DEFAULT_RANGE;
 }
 
-export const getAdminStats = createServerFn({ method: "GET" })
+/** The D1 cards: fast, and never behind the Cloudflare call. */
+export const getAdminCounts = createServerFn({ method: "GET" })
   .validator((input: unknown) => ({ range: rangeOf(input) }))
   .handler(({ data }) =>
     asAdmin(() =>
-      adminStats(parseServerEnv(env), getRequest().headers, data.range)
+      adminCounts(parseServerEnv(env), getRequest().headers, data.range)
+    )
+  );
+
+/** Cloudflare Web Analytics: seconds on a cold call, so its own request. */
+export const getAdminTraffic = createServerFn({ method: "GET" })
+  .validator((input: unknown) => ({ range: rangeOf(input) }))
+  .handler(({ data }) =>
+    asAdmin(() =>
+      adminTraffic(parseServerEnv(env), getRequest().headers, data.range)
     )
   );
 

@@ -1,38 +1,29 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { Container, Section } from "@/components/layout/container";
-import { Hero } from "@/components/layout/hero";
+import { ContactDetails } from "@/components/content/contact-details";
+import { ContentPage } from "@/components/content/content-page";
 import { LeadForm } from "@/components/lead-form";
-import { pageHead } from "@/lib/seo/head";
-import { m } from "@/paraglide/messages.js";
+import { publicContact } from "@/content/contact";
+import { loadPage, pageHead } from "@/content/page-data";
+import { HTML_LANG } from "@/lib/i18n";
 import { getLocale } from "@/paraglide/runtime.js";
 
-// ponytail: the form alone until brief 02 brings the page's copy and the
-// contact details; it keeps the form.
 export const Route = createFileRoute("/contacto")({
-  head: () =>
-    pageHead({
-      path: "/contacto",
-      locale: getLocale(),
-      title: m.contact_title(),
-      description: m.contact_description(),
-    }),
-  component: Contact,
+  loader: () => loadPage("contacto"),
+  head: ({ loaderData }) => pageHead(loaderData),
+  component: Contacto,
 });
 
-function Contact() {
+/** The page's text, the lead form (brief 04) and the PUBLIC_CONTACT block. */
+function Contacto() {
+  const details = publicContact(HTML_LANG[getLocale()]);
   return (
-    <>
-      <Hero className="pb-0 md:pb-0" title={m.contact_title()}>
-        <p>{m.contact_intro()}</p>
-      </Hero>
-      <Section>
-        {/* Lined up with the hero's column. */}
-        <Container>
-          <div className="max-w-2xl">
-            <LeadForm />
-          </div>
-        </Container>
-      </Section>
-    </>
+    <ContentPage data={Route.useLoaderData()}>
+      <div className="mt-10 grid gap-12 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+        <div className="max-w-2xl">
+          <LeadForm />
+        </div>
+        {details ? <ContactDetails contact={details} /> : null}
+      </div>
+    </ContentPage>
   );
 }

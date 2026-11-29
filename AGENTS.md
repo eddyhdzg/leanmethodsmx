@@ -21,7 +21,9 @@ their installed sources or docs before framework work, never guess an API.
 | ------------------------- | --------------------------------------------------------------------------------------- |
 | `src/routes/`             | One thin file per route. `api/` holds server routes. `routeTree.gen.ts` is generated   |
 | `src/components/`         | React components; `ui/` is shadcn on Base UI (`components.json`), `layout/` the site shell (header, mobile menu, footer, theme) and page blocks, `search/` the search palette |
-| `src/content/`            | Zod schemas for Page, Program, Cohort, the seeded fixtures, and the cohort date rules  |
+| `content/`                | Every page's text (`es/*.md`), programs, class dates, testimonials, Doc and Sheet ids. Synced from Google Docs and a Sheet: [`CONTRIBUTING.md`](CONTRIBUTING.md) |
+| `src/content/`            | The content schemas, the loader that validates `content/` at build, the Markdown subset, the cohort date rules, the Docs and Sheet mapping |
+| `src/i18n/`               | English slugs per page, typed by the route tree, compiled into Paraglide's URL patterns |
 | `src/server/`             | Worker-only code: env, D1 + Drizzle, handlers. Tested inside workerd                    |
 | `src/lib/`                | Shared helpers: `cn`, public env, locale helpers, the admin roles and pageview rules. `seo/`: head tags, JSON-LD, agent files. `search/`: the search index and ranking |
 | `src/hooks/`              | React hooks: the pageview beacon, the lazy Turnstile widget of the lead form            |
@@ -30,7 +32,7 @@ their installed sources or docs before framework work, never guess an API.
 | `migrations/`             | D1 migrations from `pnpm db:generate`. The release applies them                         |
 | `e2e/`                    | Playwright + axe                                                                        |
 | `test/`                   | Vitest's workerd setup: the stub Worker and the migration runner                        |
-| `scripts/`                | Smoke, secrets, observability, preview cleanup, the TZ matrix, the search index build, `sop.sh` (Node, CI) |
+| `scripts/`                | Smoke, secrets, observability, preview cleanup, the TZ matrix, the content sync, the search index build, `sop.sh` (Node, CI) |
 | `docs/`                   | `STACK.md`, runbooks in `sop/`, the architecture drawing                               |
 
 ## Rules
@@ -53,7 +55,12 @@ Code:
 - Every function stays at cyclomatic complexity 15 or lower; `pnpm lint:ox`
   fails above it.
 - Content goes through the schemas in `src/content/schema.ts`; invalid content
-  fails `pnpm test` (and the build, once pages load it in brief 02).
+  fails `pnpm build` and `pnpm test`, naming the file and field. Page text is
+  the Markdown subset in `src/content/markdown.ts`; pages read it through the
+  `getPageData` server function, so no content ships in client JS.
+- No contact details in `content/` or code: the public repo gets them only
+  through the `PUBLIC_CONTACT` variable, and the loader rejects an email
+  address or phone number in page text.
 - Cohort dates are calendar days in Monterrey (`src/content/cohort.ts`). Never
   read the host's day. Date code gets a test, and `pnpm test` runs it under
   UTC, America/Chicago and Australia/Sydney.
@@ -147,13 +154,20 @@ Git and PRs:
   takes an unused number (`cloudflare.config.ts`). The binding is
   approximate: a strict limit is `limitStrictly`'s D1 count
   (`src/server/rate-limit.ts`).
-- URLs have no trailing slash. Prerender writes `page.html`
-  (`autoSubfolderIndex: false` in vite.config.ts) so the asset router serves
-  `/page` and 307s `/page/` to it; the default `page/index.html` would do the
-  opposite of the router. The English home is the one exception: `/en/`.
-  An index route (`consultoria/index.tsx`) is discovered as `/consultoria/`,
-  so the prerender `filter` drops slashed paths (homes aside) and keeps the
-  crawled, unslashed link.
+- URLs have no trailing slash, the English home included (`/en`). Prerender
+  writes `page.html` (`autoSubfolderIndex: false` in vite.config.ts) so the
+  asset router serves `/page` and 307s `/page/` to it; the default
+  `page/index.html` would do the opposite of the router. vite.config.ts lists
+  the pages to prerender from `content/sources.json`, plus the agent files;
+  nothing is crawled.
+- English URLs exist only when Paraglide is compiled with `FEATURE_EN`
+  (`project.inlang/paraglide.config.ts`, read by `pnpm i18n` and the Vite
+  plugin alike). Without it `/en/...` is an ordinary Spanish 404, on the
+  server and after hydration.
+- Old WordPress URLs 301 from the Worker (`src/lib/redirects.ts`), which
+  sees them, and `/`, before the static files (`assets.runWorkerFirst` in
+  cloudflare.config.ts). `/` runs the Worker only for the old
+  `/?sitemap.xml`; it serves the prerendered page from `ASSETS`.
 - Canonicals, OG cards, the sitemap, llms.txt and the `agent:endpoint` tag use
   the build's own origin (`siteFor` in `src/lib/build-env.ts`): a preview
   points at itself and is noindex. Public contact details come only from

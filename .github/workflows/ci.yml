@@ -1,12 +1,16 @@
 name: CI
 
-# Every PR and every push to main. No Cloudflare credentials: the build, the
-# tests and the e2e run entirely on the runner (local workerd, local D1).
+# Every PR and every push to main, and each branch the content sync
+# dispatches it on (sync-content.yml: GitHub holds the pull_request runs of
+# a pull request GITHUB_TOKEN opens until a maintainer approves them). No
+# Cloudflare credentials: the build, the tests and the e2e run entirely on
+# the runner (local workerd, local D1).
 
 on:
   pull_request:
   push:
     branches: [main]
+  workflow_dispatch:
 
 concurrency:
   # One run per ref. A new push supersedes the previous run, except on main:
@@ -21,6 +25,9 @@ permissions:
 env:
   DO_NOT_TRACK: "1"
   CLOUDFLARE_CF_FETCH_ENABLED: "false"
+  # A made-up contact block, so the build and the e2e exercise it. Previews
+  # and production get the real one from the PUBLIC_CONTACT variable.
+  PUBLIC_CONTACT: '{"email":"contacto@example.com","telephone":"+52-81-0000-0000","address":{"streetAddress":"Calle Ejemplo 100","addressLocality":"Monterrey","addressRegion":"Nuevo León","postalCode":"64000","addressCountry":"MX"}}'
 
 jobs:
   verify:
@@ -53,12 +60,12 @@ jobs:
       - run: pnpm test
       - run: pnpm build
 
-      # The 13 public pages land with brief 02; M0 prerenders the home page.
+      # The public Spanish pages, one per content/sources.json entry.
       - name: Prerendered pages
         run: |
           count=$(find .cloudflare/output/v1/workers/default/assets -name '*.html' | wc -l | tr -d ' ')
-          echo "Prerendered: $count page(s), target 13 after brief 02" >> "$GITHUB_STEP_SUMMARY"
-          test "$count" -ge 1
+          echo "Prerendered: $count page(s)" >> "$GITHUB_STEP_SUMMARY"
+          test "$count" -ge 15
 
       # The built robots.txt, sitemap, llms.txt and page heads.
       - run: node scripts/check-seo.ts
@@ -90,3 +97,26 @@ jobs:
           # .lighthouseci starts with a dot: skipped unless this is set.
           include-hidden-files: true
           if-no-files-found: ignore
+
+  # A pull request leaves a workflow_dispatch run's checks out of its checks
+  # section, so the content sync's dispatched run reports here: a commit
+  # status shows in the pull request's merge box whatever started the run.
+  # Its own job, so the one that installs and builds gets no write scope.
+  report:
+    needs: verify
+    if: always() && github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      statuses: write
+    steps:
+      - name: Report the result on the commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          STATE: ${{ needs.verify.result == 'success' && 'success' || 'failure' }}
+          RESULT: ${{ needs.verify.result }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          gh api "repos/${GITHUB_REPOSITORY}/statuses/${GITHUB_SHA}" \
+            -f state="$STATE" -f context=CI -f description="verify: ${RESULT}" \
+            -f target_url="$RUN_URL" --jq .state

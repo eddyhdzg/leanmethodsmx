@@ -74,7 +74,7 @@ export default {
         // The JS budget is not asserted here: Lighthouse measures what Chrome
         // downloads (zstd or brotli, headers included), while the budget is
         // gzip. scripts/check-seo.ts gates it on every build: it fails a page
-        // over JS_GATE (147 KiB gzip) and logs the 120 KiB target.
+        // over JS_GATE (gzip) and logs the 120 KiB target.
       },
     },
     upload: {

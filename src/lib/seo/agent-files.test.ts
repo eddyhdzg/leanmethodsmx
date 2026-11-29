@@ -160,6 +160,7 @@ describe("agentResponse", () => {
     for (const path of [
       "/no-existe.md",
       "/contacto/index.md",
+      "/en.md",
       "/en/index.md",
     ]) {
       const res = get(path);

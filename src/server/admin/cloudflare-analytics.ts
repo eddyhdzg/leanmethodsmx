@@ -12,7 +12,8 @@ import {
  * Analytics API (mirrors eddyhdzg's apps/web/src/server/admin/
  * cloudflare-analytics.ts). Filtered to this site's tag, bots out, /admin
  * out. Token: CF_ANALYTICS_API_TOKEN (Account Analytics Read); without it
- * the card says "no configurado", which is not an error.
+ * the result is "not-configured" and the API is never called, which is not
+ * an error (/admin says the token is missing).
  *
  * Cached 5 minutes per range in the colo's Cache API (the API is rate
  * limited). The Cache API only stores on a custom domain, so on workers.dev

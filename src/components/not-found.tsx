@@ -11,7 +11,7 @@ export function NotFound() {
       <p className="text-muted-foreground text-lg">{m.not_found_body()}</p>
       <div className="flex flex-wrap items-center gap-4">
         <Link
-          className="font-ui text-primary underline underline-offset-4"
+          className="font-ui text-primary inline-flex min-h-11 items-center underline underline-offset-4"
           to="/"
         >
           {m.not_found_home()}

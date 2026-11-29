@@ -18,7 +18,7 @@ const INSTRUCTIONS: Record<Locale, (endpoint: string) => string> = {
   es: (endpoint) =>
     `Busca en el sitio con GET ${endpoint}?q=<texto> (o QUERY con un cuerpo JSON con la clave q); responde en Markdown. Cada página tiene una versión en Markdown: agrega .md a su ruta (/index.md para el inicio).`,
   en: (endpoint) =>
-    `Search the site with GET ${endpoint}?q=<text> (or QUERY with a JSON body holding q); it answers in Markdown. Every page has a Markdown version: add .md to its path (/en/index.md for the home page).`,
+    `Search the site with GET ${endpoint}?q=<text> (or QUERY with a JSON body holding q); it answers in Markdown. Every page has a Markdown version: add .md to its path (/en.md for the home page).`,
 };
 
 export function agentBlock(locale: Locale, site: Site = SITE): AgentBlock {

@@ -1,12 +1,14 @@
 import { globSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
-// Prose that ships: the docs, the PR template, and every UI string. Code
-// comments and the architecture drawings are not prose.
+// Prose that ships: the docs, the PR template, every UI string and every
+// page's text. Code comments and the architecture drawings are not prose.
 const SHIPPED = [
   "README.md",
   "AGENTS.md",
   "CLAUDE.md",
+  "CONTRIBUTING.md",
+  "content/**/*.md",
   "docs/**/*.md",
   "migrations/*.md",
   ".github/pull_request_template.md",

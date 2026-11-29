@@ -3,7 +3,6 @@ import nunitoSansLatin from "@fontsource-variable/nunito-sans/files/nunito-sans-
 import {
   createRootRoute,
   HeadContent,
-  notFound,
   Outlet,
   ScriptOnce,
   Scripts,
@@ -14,8 +13,9 @@ import { Footer } from "@/components/layout/footer";
 import { Header } from "@/components/layout/header";
 import { NotFound } from "@/components/not-found";
 import { RouteError } from "@/components/route-error";
+import { publicContact } from "@/content/contact";
 import { usePageviewBeacon } from "@/hooks/use-pageview-beacon";
-import { HTML_LANG, isLocaleEnabled } from "@/lib/i18n";
+import { HTML_LANG } from "@/lib/i18n";
 import { agentMeta } from "@/lib/seo/agent";
 import { siteHead } from "@/lib/seo/head";
 import { THEME_SCRIPT } from "@/lib/theme";
@@ -41,13 +41,9 @@ const BEACON = __CF_WEB_ANALYTICS_TOKEN__
 
 const ADMIN_PATH = /^\/admin(?:\/|$)/u;
 
+// `/en` and below are a Spanish 404 until English ships: without FEATURE_EN
+// Paraglide compiles no English URL (src/i18n/url-patterns.ts).
 export const Route = createRootRoute({
-  beforeLoad: () => {
-    // `/en` and below answer 404 until English ships (FEATURE_EN).
-    if (!isLocaleEnabled(getLocale())) {
-      throw notFound();
-    }
-  },
   head: () => ({
     meta: [
       { charSet: "utf-8" },
@@ -134,8 +130,8 @@ function SiteShell({ children }: Readonly<{ children: ReactNode }>) {
         <main className="flex-1 outline-none" id="contenido" tabIndex={-1}>
           {children}
         </main>
-        {/* The contact block arrives with brief 02 (content/contact.json). */}
-        <Footer contact={null} />
+        {/* PUBLIC_CONTACT, never in the repo (src/content/contact.ts). */}
+        <Footer contact={publicContact(HTML_LANG[getLocale()])} />
       </div>
     </>
   );

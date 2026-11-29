@@ -20,7 +20,7 @@ import {
  * files (vite.config.ts `pages`). Server only: it reads the content layer.
  */
 
-/** The page's URL path in its own locale: `/`, `/contacto`, `/en/`. */
+/** The page's URL path in its own locale: `/`, `/contacto`, `/en`. */
 function pageUrlPath(page: Page): string {
   return localizedPath(page.path, page.locale);
 }

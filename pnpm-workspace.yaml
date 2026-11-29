@@ -13,6 +13,10 @@ overrides:
   # One patched esbuild. drizzle-kit's @esbuild-kit loader otherwise pulls
   # 0.18 (dev-server advisory GHSA-67mh-4wv8-2f99). Same pin as eddyhdzg.
   esbuild: 0.28.2
+  # One sharp, the latest: vite-imagetools (the responsive images) and
+  # scripts/og-images.ts (the OG cards) run in the same build, and two
+  # libvips copies in one process can crash it (macOS warns on every build).
+  sharp: 0.35.6
 
 # @cloudflare/vite-plugin stays on 2.0.0-rc.5 (rc.6 exists): cf 1.0.0-rc.6,
 # the newest cf, pins the same miniflare 5.20261123.1-beta, @cloudflare/config
