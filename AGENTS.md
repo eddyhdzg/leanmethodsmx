@@ -20,17 +20,17 @@ their installed sources or docs before framework work, never guess an API.
 | Path                      | Holds                                                                                   |
 | ------------------------- | --------------------------------------------------------------------------------------- |
 | `src/routes/`             | One thin file per route. `api/` holds server routes. `routeTree.gen.ts` is generated   |
-| `src/components/`         | React components; `ui/` is shadcn on Base UI (`components.json`), `layout/` the site shell (header, mobile menu, footer, theme) and page blocks |
+| `src/components/`         | React components; `ui/` is shadcn on Base UI (`components.json`), `layout/` the site shell (header, mobile menu, footer, theme) and page blocks, `search/` the search palette |
 | `src/content/`            | Zod schemas for Page, Program, Cohort, the seeded fixtures, and the cohort date rules  |
 | `src/server/`             | Worker-only code: env, D1 + Drizzle, handlers. Tested inside workerd                    |
-| `src/lib/`                | Shared helpers: `cn`, public env, locale helpers, the admin roles and pageview rules    |
+| `src/lib/`                | Shared helpers: `cn`, public env, locale helpers, the admin roles and pageview rules, the search index and ranking (`search/`) |
 | `src/hooks/`              | React hooks: the pageview beacon, the lazy Turnstile widget of the lead form            |
 | `src/styles/app.css`      | Tailwind 4 theme: the brand and shadcn tokens, light first                              |
 | `messages/`, `project.inlang/` | Paraglide catalog, one JSON per locale. `src/paraglide/` is generated, not committed |
 | `migrations/`             | D1 migrations from `pnpm db:generate`. The release applies them                         |
 | `e2e/`                    | Playwright + axe                                                                        |
 | `test/`                   | Vitest's workerd setup: the stub Worker and the migration runner                        |
-| `scripts/`                | Smoke, secrets, observability, preview cleanup, the TZ matrix, `sop.sh` (Node, CI)     |
+| `scripts/`                | Smoke, secrets, observability, preview cleanup, the TZ matrix, the search index build, `sop.sh` (Node, CI) |
 | `docs/`                   | `STACK.md`, runbooks in `sop/`, the architecture drawing                               |
 
 ## Rules
@@ -42,6 +42,9 @@ Code:
   guard.
 - Semantic design tokens only (`src/styles/app.css`), never a raw color in a
   class. Breakpoints are mobile-first (min-width).
+- Tailwind reads classes from `src/` only. A shadcn component no page imports
+  is listed `@source not` in `app.css`; the PR that first imports it deletes
+  its line (`app-css.test.ts` fails until then).
 - Conditional classes go through `cn()` (shadcn's `cn` package, re-exported by
   `src/lib/utils.ts`), never a ternary.
 - Missing data is `null`, never a placeholder such as "Unknown".
@@ -85,7 +88,9 @@ Git and PRs:
 
 - `pnpm dev`, `pnpm build`, `pnpm preview` (the built Worker in local workerd).
 - CI blocks on `pnpm typecheck`, `lint`, `lint:ox`, `knip`, `react-doctor`
-  (fails on warnings, no network), `test` and `build`, then `pnpm e2e`
+  (fails on warnings, no network), `test` and `build`, then
+  `scripts/check-seo.ts` on the build (heads and agent files, each page's
+  gzipped JS under `JS_GATE`, no build-only package in a bundle), `pnpm e2e`
   (Playwright + axe) and Lighthouse (mobile, 95 or more) on the built Worker.
 - `pnpm sop` runs the gates with asserted test counts and the prerendered page
   count. Run it before saying anything is done.
@@ -151,6 +156,12 @@ Git and PRs:
   committed.
 - workers.dev and preview URLs stay on until the domain moves (M4). Turn both
   off in `cloudflare.config.ts` then.
+- cmdk's own `Command.Dialog` throws: `vite.config.ts` aliases its Radix
+  Dialog to `src/lib/radix-dialog-stub.ts`. Use `CommandDialog` from
+  `src/components/ui/command.tsx` (Base UI).
+- Prerendered pages cannot read the request's host: the `agent:endpoint` tag
+  is the build's own origin (`siteFor`, `src/lib/build-env.ts`), production's
+  or the PR preview's.
 
 ## Where things live
 
@@ -160,3 +171,4 @@ Git and PRs:
 | Deploys, previews, secrets, migrations, smoke, rollback   | [`docs/sop/deploy.md`](docs/sop/deploy.md)   |
 | Turnstile, Email Sending, English, workers.dev at M4      | [`docs/sop/deploy.md#toggles`](docs/sop/deploy.md#toggles) |
 | How to run it, and the architecture drawing               | [`README.md`](README.md)                     |
+| Search: the palette, the index, `/.well-known/search`, M4 | [`docs/search.md`](docs/search.md)           |

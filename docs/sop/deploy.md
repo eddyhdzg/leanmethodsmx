@@ -190,8 +190,10 @@ empty body with a 400 (or a 429 once the limiter has counted 5; no lead is
 stored or sent), a signed-out `/admin` redirects to `/admin/entrar` (so it is
 never a static file) and that page is `noindex`, on production a sign-in POST
 is not refused with `rate-limiter-unavailable` (production fails closed without
-`AUTH_RATE_LIMITER`, so that version must not take traffic), unknown paths are
-404, and `/en/` follows `FEATURE_EN`. It retries while isolates settle.
+`AUTH_RATE_LIMITER`, so that version must not take traffic),
+`/.well-known/search` answers Markdown (and a 400 without `q`) and
+`/search/es.json` is served, unknown paths are 404, and `/en/` follows
+`FEATURE_EN`. It retries while isolates settle.
 
 ## Rollback
 
@@ -234,4 +236,5 @@ Optional features stay off until their flag is set at build time
   (`src/server/auth.ts`) and `OWN_HOSTS`
   (`src/server/admin/cloudflare-analytics.ts`), and give it a Web Analytics
   site. The Cache API that holds /admin's numbers for 5 minutes only stores
-  on a custom domain, so it starts working then.
+  on a custom domain, so it starts working then. Search moves to Cloudflare's
+  Search for Agents ([`docs/search.md`](../search.md#at-the-domain-move-m4)).
