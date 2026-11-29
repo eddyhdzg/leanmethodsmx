@@ -171,12 +171,17 @@ function Counts({ range }: Readonly<{ range: Range }>) {
   );
 }
 
+/** The last range's chart stays, dimmed, while the next one loads. Its error
+ * does not: the next range has not answered yet. */
+const lastChart = (previous: CloudflareAnalytics | undefined) =>
+  previous?.status === "error" ? undefined : previous;
+
 /** Cloudflare's numbers under their own heading, loaded on their own. */
 function Traffic({ range }: Readonly<{ range: Range }>) {
   const traffic = useQuery({
     queryKey: ["admin", "traffic", range],
     queryFn: () => getAdminTraffic({ data: { range } }),
-    placeholderData: keepPreviousData,
+    placeholderData: lastChart,
   });
   return (
     <section className="flex flex-col gap-3">

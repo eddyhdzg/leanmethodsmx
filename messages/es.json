@@ -14,7 +14,7 @@
   "admin_source_cloudflare": "Cloudflare Web Analytics",
   "admin_source_first_party": "Este sitio, sin las visitas del equipo",
   "admin_source_leads": "Este sitio, formulario de contacto",
-  "admin_cloudflare_note": "Medido por Cloudflare, aparte de las cifras de arriba: incluye las visitas del equipo y no cuenta a quien bloquea su script.",
+  "admin_cloudflare_note": "Cloudflare mide estas cifras por su cuenta, así que no siempre coinciden con las de arriba: incluyen las visitas del equipo y pueden no contar a quien usa un bloqueador de anuncios.",
   "admin_not_configured_note": "Falta el token de Cloudflare Analytics (CF_ANALYTICS_API_TOKEN).",
   "admin_unavailable": "No disponible",
   "admin_error": "No pudimos cargar estos datos. Intenta de nuevo en unos minutos.",

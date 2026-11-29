@@ -14,7 +14,7 @@
   "admin_source_cloudflare": "Cloudflare Web Analytics",
   "admin_source_first_party": "This site, without the team's visits",
   "admin_source_leads": "This site, contact form",
-  "admin_cloudflare_note": "Measured by Cloudflare, apart from the figures above: it includes the team's visits and misses anyone who blocks its script.",
+  "admin_cloudflare_note": "Cloudflare measures these figures on its own, so they don't always match the ones above: they include the team's visits and can miss anyone using an ad blocker.",
   "admin_not_configured_note": "The Cloudflare Analytics token (CF_ANALYTICS_API_TOKEN) is not set.",
   "admin_unavailable": "Unavailable",
   "admin_error": "We could not load this data. Try again in a few minutes.",
