@@ -313,7 +313,7 @@ const ROUTES: ReadonlyMap<string, Route> = new Map<string, Route>([
 
 /**
  * The front door for /api/auth/*. Sign-in and redeem meet AUTH_RATE_LIMITER
- * first (`limitFirst`, 10 a minute per IP and route), before the secret,
+ * first (`limitFirst`, 10 a minute per address and route), before the secret,
  * Turnstile or any body is read. Sign-out is never limited: it only removes
  * access, and a refused one would look to the page like one that worked.
  * `turnstile` is on when the build has a site key (the widget renders);

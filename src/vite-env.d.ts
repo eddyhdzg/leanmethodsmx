@@ -9,3 +9,13 @@ declare const __CF_WEB_ANALYTICS_TOKEN__: string | null;
 interface ImportMetaEnv {
   readonly VITE_TURNSTILE_SITE_KEY?: string;
 }
+
+/** An image imported with `?picture` (vite.config.ts), for ResponsiveImage. */
+declare module "*?picture" {
+  const picture: import("vite-imagetools").Picture;
+  export default picture;
+}
+declare module "*&picture" {
+  const picture: import("vite-imagetools").Picture;
+  export default picture;
+}

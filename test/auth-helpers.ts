@@ -134,23 +134,3 @@ export async function signIn(
 /** Headers as a browser on ORIGIN sends them: Better Auth reads the Host. */
 export const browserHeaders = (cookie: string) =>
   new Headers({ cookie, host: new URL(ORIGIN).host });
-
-/**
- * `count` calls one after another, as a script hammering a form would, and
- * each answer's status (`null` when the call went on). The local limiter's
- * minutes start on the clock's minute, so a burst that could straddle one
- * waits for the next.
- */
-export async function burst(
-  count: number,
-  send: () => Promise<Response | null>
-): Promise<(number | null)[]> {
-  const left = 60_000 - (Date.now() % 60_000);
-  if (left < 2000) {
-    await new Promise((resolve) => setTimeout(resolve, left));
-  }
-  return await Array.from({ length: count }).reduce<Promise<(number | null)[]>>(
-    async (earlier) => [...(await earlier), (await send())?.status ?? null],
-    Promise.resolve([])
-  );
-}

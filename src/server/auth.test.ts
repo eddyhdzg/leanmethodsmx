@@ -5,7 +5,6 @@ import {
   authEnv,
   authRequest,
   browserHeaders,
-  burst,
   cookieHeader,
   freshIp,
   ORIGIN,
@@ -29,9 +28,27 @@ async function verificationRows(): Promise<number> {
 /** IPs freshIp() never hands out, so no other request shares their count. */
 const BURST_IP = { signIn: "198.51.100.1", redeem: "198.51.100.2" };
 
+/**
+ * `count` requests one after another, as a script hammering the form would,
+ * and their statuses. The local limiter's minutes start on the clock's
+ * minute, so a burst that could straddle one waits for the next.
+ */
+async function burst(
+  count: number,
+  send: () => Promise<Response>
+): Promise<number[]> {
+  const left = 60_000 - (Date.now() % 60_000);
+  if (left < 2000) {
+    await new Promise((resolve) => setTimeout(resolve, left));
+  }
+  return await Array.from({ length: count }).reduce<Promise<number[]>>(
+    async (earlier) => [...(await earlier), (await send()).status],
+    Promise.resolve([])
+  );
+}
+
 afterEach(() => {
   vi.restoreAllMocks();
-  vi.unstubAllEnvs();
 });
 
 describe("asking for a magic link", () => {
@@ -339,8 +356,6 @@ describe("the front door", () => {
 
   it("fails closed on production without a limiter; a preview goes on", async () => {
     vi.spyOn(console, "error").mockImplementation(() => undefined);
-    // A deployed build, not `pnpm dev` (src/server/rate-limit.ts).
-    vi.stubEnv("DEV", false);
     const production = authEnv({ AUTH_RATE_LIMITER: undefined });
     const preview = authEnv({
       DEPLOY_ENV: "preview",

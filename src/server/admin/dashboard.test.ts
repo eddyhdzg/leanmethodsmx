@@ -1,11 +1,12 @@
 import { env as workerEnv } from "cloudflare:workers";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import {
   ADMIN,
   authEnv,
   browserHeaders,
   signIn,
 } from "../../../test/auth-helpers";
+import { parseServerEnv } from "../env";
 import { linksFrom } from "./content-sources";
 import { adminOverview, adminStats } from "./dashboard";
 import { countLeads, recentLeads } from "./leads";
@@ -16,6 +17,7 @@ const NOW = new Date("2026-11-29T05:30:00.000Z");
 
 beforeEach(async () => {
   await workerEnv.DB.exec("DELETE FROM pageviews");
+  await workerEnv.DB.exec("DELETE FROM leads");
 });
 
 describe("every admin read checks the session first", () => {
@@ -33,15 +35,15 @@ describe("every admin read checks the session first", () => {
     const { env, sent } = authEnv();
     const headers = browserHeaders(await signIn(env, sent, ADMIN));
     const stats = await adminStats(env, headers, "7d", NOW);
-    // No CF_ANALYTICS_API_TOKEN here, and no leads table until brief 04.
+    // No CF_ANALYTICS_API_TOKEN here, and no leads yet.
     expect(stats).toEqual({
       range: "7d",
       cloudflare: { status: "not-configured" },
       visitors: 0,
-      leads: null,
+      leads: 0,
     });
     const overview = await adminOverview(env, headers);
-    expect(overview.leads).toBeNull();
+    expect(overview.leads).toEqual([]);
   });
 });
 
@@ -64,13 +66,11 @@ describe("uniqueVisitors", () => {
   });
 });
 
-describe("leads, once brief 04's table exists", () => {
+describe("leads", () => {
   beforeEach(async () => {
-    await workerEnv.DB.exec(
-      "CREATE TABLE leads (id TEXT PRIMARY KEY, ts TEXT NOT NULL, name TEXT NOT NULL, email TEXT NOT NULL, program TEXT, notified INTEGER NOT NULL DEFAULT 0)"
-    );
+    // Brief 04's table, as its migration ships it.
     const insert = workerEnv.DB.prepare(
-      "INSERT INTO leads (id, ts, name, email, program, notified) VALUES (?, ?, ?, ?, ?, ?)"
+      "INSERT INTO leads (id, ts, name, email, program, page, locale, deploy_env, notified) VALUES (?, ?, ?, ?, ?, '/contacto', 'es', ?, ?)"
     );
     await workerEnv.DB.batch([
       insert.bind(
@@ -79,6 +79,7 @@ describe("leads, once brief 04's table exists", () => {
         "Ana",
         "ana@example.com",
         "green-belt",
+        "production",
         1
       ),
       insert.bind(
@@ -86,14 +87,21 @@ describe("leads, once brief 04's table exists", () => {
         "2026-11-28T10:00:00.000Z",
         "Luis",
         "luis@example.com",
-        null,
+        "otro",
+        "production",
+        0
+      ),
+      // A PR preview's test lead: never shown, never counted.
+      insert.bind(
+        "3",
+        "2026-11-28T11:00:00.000Z",
+        "QA",
+        "qa@example.com",
+        "otro",
+        "preview",
         0
       ),
     ]);
-  });
-
-  afterEach(async () => {
-    await workerEnv.DB.exec("DROP TABLE leads");
   });
 
   it("lists the latest first, with whether the alert went out", async () => {
@@ -103,7 +111,7 @@ describe("leads, once brief 04's table exists", () => {
         ts: "2026-11-28T10:00:00.000Z",
         name: "Luis",
         email: "luis@example.com",
-        program: null,
+        program: "otro",
         notified: false,
       },
       {
@@ -117,17 +125,21 @@ describe("leads, once brief 04's table exists", () => {
     ]);
   });
 
-  it("counts the leads in a window", async () => {
+  it("counts the production leads in a window", async () => {
     expect(await countLeads(workerEnv.DB, "2026-11-22T05:30:00.000Z")).toBe(1);
   });
-});
 
-describe("leads before brief 04", () => {
-  it("reads as unavailable, not as an error", async () => {
-    expect(await recentLeads(workerEnv.DB)).toBeNull();
-    expect(
-      await countLeads(workerEnv.DB, "2026-11-22T05:30:00.000Z")
-    ).toBeNull();
+  it("reads as unavailable, not as an error, when D1 cannot answer", async () => {
+    const broken = parseServerEnv({
+      ...parseServerEnv(workerEnv),
+      DB: {
+        prepare() {
+          throw new Error("D1 is down");
+        },
+      },
+    }).DB;
+    expect(await recentLeads(broken)).toBeNull();
+    expect(await countLeads(broken, "2026-11-22T05:30:00.000Z")).toBeNull();
   });
 });
 
