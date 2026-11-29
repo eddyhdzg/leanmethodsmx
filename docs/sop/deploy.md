@@ -110,16 +110,17 @@ the dashboard.
 ## Lead mail
 
 `POST /api/lead` (brief 04, `src/server/leads.ts`) takes the contact form
-and, in order: limits the sender before anything else (`limitFirst`,
-`src/server/rate-limit.ts`), so a flood gets 429 and never reaches the body
-or Turnstile; drops a filled honeypot with a 200; refuses another site's
+and, in order: limits the sender before anything else (`limitFirst`, then
+`limitStrictly`, `src/server/rate-limit.ts`), so a flood gets 429 and never
+reaches the body or Turnstile; drops a filled honeypot with a 200; refuses another site's
 `Origin` (403); validates the body with the form's own schema (400); checks
 Turnstile when the build has a site key and the Worker the secret (403);
 then writes the D1 row and sends the email at once. The email goes from
 `leads@eddyhdzg.com`, Reply-To the visitor.
 
-`limitFirst` keys on the route and a SHA-256 of the address (IPv6: its
-/64), so no log line or row holds an address. Two gates:
+Both key on the route and a SHA-256 of the address (IPv6: its /64), so no
+log line or row holds an address. `limitFirst` has the shape of TC-25's
+shared helper, which `/api/lead` switches to once that lands. Two gates:
 
 1. `LEAD_RATE_LIMITER` (namespace 74012), 5 a minute: cheap, but approximate
    and counted per Cloudflare location, so on its own a burst can pass it.

@@ -9,7 +9,11 @@ import { getDb } from "./db";
 import type { ServerEnv } from "./env";
 import { safeParseServerEnv } from "./env";
 import { leadDelivery, leadSummary, sendLead } from "./lead-mail";
-import { deleteExpiredRateLimits, limitFirst } from "./rate-limit";
+import {
+  deleteExpiredRateLimits,
+  limitFirst,
+  limitStrictly,
+} from "./rate-limit";
 import type { Lead } from "./schema";
 import { leads } from "./schema";
 import { verifyTurnstile } from "./turnstile";
@@ -215,11 +219,11 @@ async function storeAndSend(
 }
 
 /**
- * POST /api/lead, in order: `limitFirst`, the binding then a strict D1
- * count, 5 requests per address (IPv6: its /64) in 10 minutes (429; 503 when
- * production cannot count) → JSON (400) → honeypot (200, dropped) → another
- * site's Origin (403) → schema (400) → Turnstile (403) → D1 row and email at
- * once (kept alive with `waitUntil`) → `notified`.
+ * POST /api/lead, in order: `limitFirst` (the binding, 5 a minute; 503 when
+ * production has none) then `limitStrictly` (a D1 count, 5 per address and
+ * IPv6 /64 in 10 minutes), both 429 → JSON (400) → honeypot (200, dropped)
+ * → another site's Origin (403) → schema (400) → Turnstile (403) → D1 row
+ * and email at once (kept alive with `waitUntil`) → `notified`.
  */
 export async function handleLeadRequest(
   request: Request,
@@ -227,21 +231,17 @@ export async function handleLeadRequest(
   options: LeadRequestOptions
 ): Promise<Response> {
   const now = options.now ?? new Date();
-  const verdict = await limitFirst(
-    env,
-    request,
-    {
-      route: ROUTE,
-      binding: env.LEAD_RATE_LIMITER,
-      limit: LIMIT,
-      windowMs: WINDOW_MS,
-    },
-    now
-  );
-  if (verdict !== "allowed") {
-    return verdict === "limited"
-      ? reply(429, "rate_limited")
-      : reply(503, "unavailable");
+  const refused =
+    (await limitFirst(env.LEAD_RATE_LIMITER, request, ROUTE, env.DEPLOY_ENV)) ??
+    (await limitStrictly(
+      env.DB,
+      request,
+      ROUTE,
+      { limit: LIMIT, windowMs: WINDOW_MS },
+      now
+    ));
+  if (refused) {
+    return refused;
   }
   const body = await readJson(request);
   if (!isRecord(body)) {

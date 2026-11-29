@@ -137,7 +137,7 @@ Git and PRs:
   eddyhdzg uses 1 and 2 on this one (1001 is the docs' example). This repo
   holds 74012 (leads), 74011 (auth) and 5002 (pageviews); a new limiter
   takes an unused number (`cloudflare.config.ts`). The binding is
-  approximate: a strict limit is `limitFirst`'s D1 count
+  approximate: a strict limit is `limitStrictly`'s D1 count
   (`src/server/rate-limit.ts`).
 - URLs have no trailing slash. Prerender writes `page.html`
   (`autoSubfolderIndex: false` in vite.config.ts) so the asset router serves

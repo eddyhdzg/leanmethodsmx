@@ -161,7 +161,7 @@ export const leads = sqliteTable(
 export type Lead = typeof leads.$inferSelect;
 
 /**
- * The strict counter behind `limitFirst` (src/server/rate-limit.ts): one row
+ * The strict counter, `limitStrictly` (src/server/rate-limit.ts): one row
  * per route, hashed address and fixed window (`key`), counted up atomically.
  * `expires_at` is when the window ends; the production cron deletes the rows
  * past it, hence its index. The upsert itself goes by primary key.

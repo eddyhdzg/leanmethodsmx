@@ -6,41 +6,18 @@ import { rateLimits } from "./schema";
 /**
  * Rate limits that run before anything else on an endpoint: before the body
  * is read, before Turnstile, before D1 sees the request's data. A request
- * they refuse costs nothing more.
+ * they refuse costs nothing more. Call `limitFirst`, then `limitStrictly`;
+ * `null` from both means go on, anything else is the response to send.
  *
- * Two gates, in order:
- * 1. The Rate Limiting binding: cheap, but approximate and counted per
- *    Cloudflare location, so on its own a burst can pass it.
- * 2. A strict counter in D1: one row per route, address and fixed window,
- *    incremented atomically. D1 has one primary, so every request counts.
- *    A D1 row, not a Durable Object: the canary release uploads versions
- *    (`cf workers versions create`), which cannot carry a Durable Object
- *    class change.
+ * `limitFirst` has the shape of TC-25's shared helper (fix/auth-rate-limit-
+ * first), so /api/lead can switch to that one as is once it lands on main;
+ * `limitStrictly` stays.
  *
- * The key is the route and a SHA-256 of the address (an IPv6 address counts
- * by its /64), so neither the logs nor D1 ever hold the address itself.
- *
- * Production without the binding (or with one that throws) answers
- * "unavailable": it never runs unlimited. A preview logs it and goes on. If
- * D1 cannot count, the binding has already passed the request, so it goes
- * on under the binding's approximate limit rather than refuse every lead
- * while D1 is down.
+ * Keys are the route and a SHA-256 of the address (an IPv6 address counts by
+ * its /64): no log line or D1 row ever holds the address.
  */
 
-export interface RateLimitRule {
-  /** The cheap first gate; missing, production refuses everything. */
-  binding: RateLimit | undefined;
-  /** Requests allowed per address and route in each window. */
-  limit: number;
-  /** The endpoint, part of the key: `/api/lead`. */
-  route: string;
-  windowMs: number;
-}
-
-/** "unavailable": production cannot count, so the caller answers 503. */
-export type RateLimitVerdict = "allowed" | "limited" | "unavailable";
-
-type Gate = "binding" | "counter";
+const RETRY_AFTER_S = 60;
 
 /** Who the limits count: an IPv4 address, or the /64 an IPv6 one sits in. */
 function clientAddress(request: Request): string | null {
@@ -79,85 +56,97 @@ async function limitKey(request: Request, route: string): Promise<string> {
   return `${route}:${(await sha256(address)).slice(0, 32)}`;
 }
 
-function logVerdict(key: string, gate: Gate, verdict: RateLimitVerdict) {
+type Gate = "binding" | "counter";
+
+function logVerdict(key: string, gate: Gate, verdict: string): void {
   console.log(JSON.stringify({ event: "rate_limit", key, gate, verdict }));
 }
 
-/** Production cannot run unlimited; a preview logs and goes on. */
-function cannotCount(
-  env: Pick<ServerEnv, "DEPLOY_ENV">,
-  key: string,
-  gate: Gate
-): RateLimitVerdict {
-  const verdict = env.DEPLOY_ENV === "production" ? "unavailable" : "allowed";
-  logVerdict(key, gate, verdict);
-  return verdict;
-}
-
-/** The binding's answer; without one (or if it throws), `cannotCount`. */
-async function bindingGate(
-  env: Pick<ServerEnv, "DEPLOY_ENV">,
-  binding: RateLimit | undefined,
-  key: string
-): Promise<RateLimitVerdict> {
-  if (!binding) {
-    return cannotCount(env, key, "binding");
-  }
-  try {
-    const { success } = await binding.limit({ key });
-    if (success) {
-      return "allowed";
-    }
-    logVerdict(key, "binding", "limited");
-    return "limited";
-  } catch {
-    return cannotCount(env, key, "binding");
-  }
-}
-
-/** This window's count for the key, after counting this request. */
-async function countRequest(
-  d1: D1Database,
-  key: string,
-  windowMs: number,
-  now: Date
-): Promise<number> {
-  const window = Math.floor(now.getTime() / windowMs);
-  const [row] = await getDb(d1)
-    .insert(rateLimits)
-    .values({
-      key: `${key}:${window}`,
-      count: 1,
-      expiresAt: new Date((window + 1) * windowMs).toISOString(),
-    })
-    .onConflictDoUpdate({
-      target: rateLimits.key,
-      set: { count: sql`${rateLimits.count} + 1` },
-    })
-    .returning({ count: rateLimits.count });
-  return row?.count ?? Number.POSITIVE_INFINITY;
+function tooMany(retryAfterS: number): Response {
+  return Response.json(
+    { error: "rate-limited" },
+    { status: 429, headers: { "retry-after": String(retryAfterS) } }
+  );
 }
 
 /**
- * Call first in a handler; go on only when it says "allowed". "limited" is a
- * 429, "unavailable" a 503.
+ * The cheap first gate: the Rate Limiting binding, approximate and counted
+ * per Cloudflare location. Without a binding to ask (missing, or `limit()`
+ * throwing) production answers 503 rather than run unlimited; a preview
+ * logs it and goes on.
  */
 export async function limitFirst(
-  env: Pick<ServerEnv, "DB" | "DEPLOY_ENV">,
+  binding: RateLimit | undefined,
   request: Request,
-  rule: RateLimitRule,
-  now: Date = new Date()
-): Promise<RateLimitVerdict> {
-  const key = await limitKey(request, rule.route);
-  const first = await bindingGate(env, rule.binding, key);
-  if (first !== "allowed") {
-    return first;
-  }
+  route: string,
+  deployEnv: ServerEnv["DEPLOY_ENV"]
+): Promise<Response | null> {
+  const key = await limitKey(request, route);
   try {
-    const count = await countRequest(env.DB, key, rule.windowMs, now);
-    const verdict = count <= rule.limit ? "allowed" : "limited";
-    logVerdict(key, "counter", verdict);
-    return verdict;
+    if (binding) {
+      const { success } = await binding.limit({ key });
+      logVerdict(key, "binding", success ? "allowed" : "limited");
+      return success ? null : tooMany(RETRY_AFTER_S);
+    }
+  } catch {
+    // Treated like a missing binding, below.
+  }
+  console.error(
+    JSON.stringify({
+      event: "rate_limit",
+      key,
+      gate: "binding",
+      verdict: "unavailable",
+    })
+  );
+  return deployEnv === "production"
+    ? Response.json({ error: "rate-limiter-unavailable" }, { status: 503 })
+    : null;
+}
+
+export interface StrictLimit {
+  /** Requests allowed per address and route in each window. */
+  limit: number;
+  windowMs: number;
+}
+
+/**
+ * The strict count behind the binding: one D1 row per route, address and
+ * fixed window, counted up atomically (D1 has one primary, so every request
+ * counts). A D1 row, not a Durable Object: the canary release uploads
+ * versions (`cf workers versions create`), which cannot carry a Durable
+ * Object class change. If D1 cannot count, the binding has already let the
+ * request by, so it goes on under that approximate limit rather than refuse
+ * every request while D1 is down.
+ */
+export async function limitStrictly(
+  d1: D1Database,
+  request: Request,
+  route: string,
+  rule: StrictLimit,
+  now: Date = new Date()
+): Promise<Response | null> {
+  const key = await limitKey(request, route);
+  const window = Math.floor(now.getTime() / rule.windowMs);
+  const ends = (window + 1) * rule.windowMs;
+  try {
+    const [row] = await getDb(d1)
+      .insert(rateLimits)
+      .values({
+        key: `${key}:${window}`,
+        count: 1,
+        expiresAt: new Date(ends).toISOString(),
+      })
+      .onConflictDoUpdate({
+        target: rateLimits.key,
+        set: { count: sql`${rateLimits.count} + 1` },
+      })
+      .returning({ count: rateLimits.count });
+    const allowed = (row?.count ?? Number.POSITIVE_INFINITY) <= rule.limit;
+    logVerdict(key, "counter", allowed ? "allowed" : "limited");
+    return allowed
+      ? null
+      : tooMany(Math.max(1, Math.ceil((ends - now.getTime()) / 1000)));
   } catch {
     console.error(
       JSON.stringify({
@@ -168,7 +157,7 @@ export async function limitFirst(
         degraded: true,
       })
     );
-    return "allowed";
+    return null;
   }
 }
 

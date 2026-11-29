@@ -20,4 +20,4 @@ SQL for the `leanmethodsmx` D1 database (`588df4bb-5601-4580-9945-24190dc24e39`)
 | ---- | ---- |
 | `0000_auth.sql` | Better Auth's `user`, `session`, `account`, `verification` (brief 05) |
 | `0001_pageviews.sql` | `pageviews`, the first-party beacon (brief 05) |
-| `0002_leads.sql` | `leads`, one row per contact form inquiry, and `rate_limits`, the strict counter behind `limitFirst` (brief 04) |
+| `0002_leads.sql` | `leads`, one row per contact form inquiry, and `rate_limits`, the strict counter of `limitStrictly` (brief 04) |
