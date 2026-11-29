@@ -13,7 +13,11 @@ import { RANGES } from "@/lib/admin-range";
 import { cn } from "@/lib/utils";
 import { m } from "@/paraglide/messages.js";
 import type { CloudflareAnalytics } from "@/server/admin/cloudflare-analytics";
-import { getAdminOverview, getAdminStats } from "@/server/admin/functions";
+import {
+  getAdminCounts,
+  getAdminOverview,
+  getAdminTraffic,
+} from "@/server/admin/functions";
 import { ContentCard, Kpi, LeadsCard, TopTable } from "./cards";
 
 // The chart is the heaviest piece and the least urgent: its own chunk.
@@ -50,7 +54,8 @@ export function AdminDashboard({ range }: Readonly<{ range: Range }>) {
           <SignOut />
         </header>
         <RangePicker range={range} />
-        <Stats range={range} />
+        <Counts range={range} />
+        <Traffic range={range} />
         <Overview />
       </main>
     </QueryClientProvider>
@@ -121,75 +126,103 @@ const Notice = ({ text }: Readonly<{ text: string }>) => (
   </p>
 );
 
-/** Null for the visits and page views cards, with why. */
-function cloudflareMissing(cloudflare: CloudflareAnalytics): string {
-  return cloudflare.status === "not-configured"
-    ? m.admin_not_configured()
-    : m.admin_unavailable();
-}
-
-function Stats({ range }: Readonly<{ range: Range }>) {
-  const stats = useQuery({
-    queryKey: ["admin", "stats", range],
-    queryFn: () => getAdminStats({ data: { range } }),
+/** The cards: one source (this site's D1) and one window, so visitors never
+ * outnumber page views. Never waits for Cloudflare. */
+function Counts({ range }: Readonly<{ range: Range }>) {
+  const counts = useQuery({
+    queryKey: ["admin", "counts", range],
+    queryFn: () => getAdminCounts({ data: { range } }),
     placeholderData: keepPreviousData,
   });
-  if (stats.isPending) {
+  if (counts.isPending) {
     return <Notice text={m.admin_loading()} />;
   }
-  if (stats.isError) {
+  if (counts.isError) {
     return <Notice text={m.admin_error()} />;
   }
-  const { cloudflare, visitors, leads } = stats.data;
-  const ok = cloudflare.status === "ok" ? cloudflare : null;
+  const { views, visitors, leads } = counts.data;
   return (
     <div
-      aria-busy={stats.isPlaceholderData}
+      aria-busy={counts.isPlaceholderData}
       className={cn(
-        "flex flex-col gap-6",
-        stats.isPlaceholderData && "opacity-60"
+        "grid grid-cols-1 gap-3 sm:grid-cols-3",
+        counts.isPlaceholderData && "opacity-60"
       )}
     >
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <Kpi
-          label={m.admin_kpi_visits()}
-          missing={cloudflareMissing(cloudflare)}
-          source={m.admin_source_cloudflare()}
-          value={ok ? ok.visits : null}
-        />
-        <Kpi
-          label={m.admin_kpi_pageviews()}
-          missing={cloudflareMissing(cloudflare)}
-          source={m.admin_source_cloudflare()}
-          value={ok ? ok.pageViews : null}
-        />
-        <Kpi
-          label={m.admin_kpi_visitors()}
-          missing={m.admin_unavailable()}
-          source={m.admin_source_first_party()}
-          value={visitors}
-        />
-        <Kpi
-          label={m.admin_kpi_leads()}
-          missing={m.admin_unavailable()}
-          source={m.admin_source_leads()}
-          value={leads}
-        />
-      </div>
-      {cloudflare.status === "not-configured" ? (
-        <Notice text={m.admin_not_configured_note()} />
-      ) : null}
-      {cloudflare.status === "error" ? <Notice text={m.admin_error()} /> : null}
-      {ok ? <Traffic analytics={ok} /> : null}
+      <Kpi
+        label={m.admin_kpi_visitors()}
+        missing={m.admin_unavailable()}
+        source={m.admin_source_first_party()}
+        value={visitors}
+      />
+      <Kpi
+        label={m.admin_kpi_pageviews()}
+        missing={m.admin_unavailable()}
+        source={m.admin_source_first_party()}
+        value={views}
+      />
+      <Kpi
+        label={m.admin_kpi_leads()}
+        missing={m.admin_unavailable()}
+        source={m.admin_source_leads()}
+        value={leads}
+      />
     </div>
   );
 }
 
-function Traffic({
-  analytics,
-}: Readonly<{ analytics: Extract<CloudflareAnalytics, { status: "ok" }> }>) {
+/** The last range's chart stays, dimmed, while the next one loads. Its error
+ * does not: the next range has not answered yet. */
+const lastChart = (previous: CloudflareAnalytics | undefined) =>
+  previous?.status === "error" ? undefined : previous;
+
+/** Cloudflare's numbers under their own heading, loaded on their own. */
+function Traffic({ range }: Readonly<{ range: Range }>) {
+  const traffic = useQuery({
+    queryKey: ["admin", "traffic", range],
+    queryFn: () => getAdminTraffic({ data: { range } }),
+    placeholderData: lastChart,
+  });
   return (
-    <>
+    <section className="flex flex-col gap-3">
+      <div>
+        <h2 className="font-ui font-semibold">{m.admin_source_cloudflare()}</h2>
+        <p className="text-muted-foreground text-sm">
+          {m.admin_cloudflare_note()}
+        </p>
+      </div>
+      <TrafficBody
+        analytics={traffic.data ?? null}
+        failed={traffic.isError}
+        stale={traffic.isPlaceholderData}
+      />
+    </section>
+  );
+}
+
+function TrafficBody({
+  analytics,
+  failed,
+  stale,
+}: Readonly<{
+  analytics: CloudflareAnalytics | null;
+  failed: boolean;
+  stale: boolean;
+}>) {
+  if (failed || analytics?.status === "error") {
+    return <Notice text={m.admin_error()} />;
+  }
+  if (!analytics) {
+    return <Notice text={m.admin_loading()} />;
+  }
+  if (analytics.status === "not-configured") {
+    return <Notice text={m.admin_not_configured_note()} />;
+  }
+  return (
+    <div
+      aria-busy={stale}
+      className={cn("flex flex-col gap-3", stale && "opacity-60")}
+    >
       <Suspense
         fallback={<div className="border-border h-56 rounded-lg border" />}
       >
@@ -223,7 +256,7 @@ function Traffic({
           title={m.admin_top_devices()}
         />
       </div>
-    </>
+    </div>
   );
 }
 

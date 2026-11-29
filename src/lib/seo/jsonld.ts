@@ -1,4 +1,4 @@
-import { isUpcoming } from "@/content/cohort";
+import { upcomingCohorts } from "@/content/cohort";
 import type {
   Cohort,
   Contact,
@@ -149,8 +149,10 @@ export function courseJsonLd(
   const { program, now } = input;
   const url = absoluteUrl(input.path, site);
   const workload = `PT${program.hours}H`;
-  const upcoming = input.cohorts.filter(
-    (cohort) => cohort.program === program.slug && isUpcoming(cohort, now)
+  // The cohorts the pages list: not ended, not marked past or cancelled.
+  const upcoming = upcomingCohorts(
+    input.cohorts.filter((cohort) => cohort.program === program.slug),
+    now
   );
   const instances: JsonLdObject[] =
     upcoming.length > 0
@@ -203,9 +205,9 @@ export function eventsJsonLd(
     now: Date;
   }
 ): JsonLdObject[] {
-  return input.cohorts.flatMap((cohort): JsonLdObject[] => {
+  return upcomingCohorts(input.cohorts, input.now).flatMap((cohort) => {
     const program = input.programs.find((p) => p.slug === cohort.program);
-    if (!(program && isUpcoming(cohort, input.now))) {
+    if (!program) {
       return [];
     }
     const url = absoluteUrl(input.programPath(program.slug), site);

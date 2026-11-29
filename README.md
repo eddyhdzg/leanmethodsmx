@@ -42,6 +42,7 @@ Node 24 or newer; pnpm comes from `packageManager`. Local dev uses a local D1, n
 - 💻 No deploys and no remote D1 commands from a laptop.
 - 🌐 No DNS, MX or domain changes until M4. Hostinger keeps the domain and its mailboxes until then.
 - 🇺🇸 English is behind `FEATURE_EN` until M3: `/en` is a 404 without it.
+- 📇 Contact details never go in the repo: the `PUBLIC_CONTACT` variable carries them ([setup](docs/sop/deploy.md#one-time-setup)).
 
 ## 🏛️ Architecture
 
@@ -66,6 +67,7 @@ TanStack Start and React 19 on Cloudflare Workers, prerendered, with server rout
 |---|---|---|
 | 🤖 | [`AGENTS.md`](AGENTS.md) | the rules every agent follows (`CLAUDE.md` loads it) |
 | 🧱 | [`docs/STACK.md`](docs/STACK.md) | approved and banned packages |
+| ✍️ | [`CONTRIBUTING.md`](CONTRIBUTING.md) | the site's text: Google Docs, the Sheet, the sync, email to the bot |
 | ☁️ | [`docs/sop/deploy.md`](docs/sop/deploy.md) | previews, releases, secrets, migrations, smoke, rollback, toggles |
 | 🗄️ | [`migrations/README.md`](migrations/README.md) | D1 migrations |
 | 📝 | [`.github/pull_request_template.md`](.github/pull_request_template.md) | the PR body |

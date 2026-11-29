@@ -15,8 +15,9 @@ export function VisitsChart({
   const last = series.at(-1);
   return (
     <figure className="border-border bg-card rounded-lg border p-4">
-      <figcaption className="font-ui font-semibold">
-        {m.admin_chart_title()}
+      <figcaption className="font-ui flex items-baseline justify-between gap-2 font-semibold">
+        <span>{m.admin_chart_title()}</span>
+        <span className="text-2xl tabular-nums">{formatNumber(total)}</span>
       </figcaption>
       <div
         aria-label={`${m.admin_chart_title()}: ${formatNumber(total)}`}

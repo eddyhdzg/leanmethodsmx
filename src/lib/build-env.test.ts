@@ -151,6 +151,36 @@ describe("webAnalyticsToken", () => {
   });
 });
 
+const NAMES_TELEPHONE = /telephone/u;
+const NOT_JSON = /must be JSON/u;
+
+describe("PUBLIC_CONTACT", () => {
+  const contact = {
+    email: "contacto@example.com",
+    telephone: "+52-81-0000-0000",
+    address: {
+      streetAddress: "Calle Ejemplo 100",
+      addressLocality: "Monterrey",
+      addressRegion: "Nuevo León",
+      postalCode: "64000",
+      addressCountry: "MX",
+    },
+  };
+
+  it("parses the contact block", () => {
+    const env = parseBuildEnv({ PUBLIC_CONTACT: JSON.stringify(contact) });
+    expect(env.PUBLIC_CONTACT).toEqual(contact);
+  });
+
+  it("names what is wrong with it", () => {
+    const broken = { ...contact, telephone: "81 0000 0000" };
+    expect(() =>
+      parseBuildEnv({ PUBLIC_CONTACT: JSON.stringify(broken) })
+    ).toThrow(NAMES_TELEPHONE);
+    expect(() => parseBuildEnv({ PUBLIC_CONTACT: "{oops" })).toThrow(NOT_JSON);
+  });
+});
+
 describe("leadMailVars", () => {
   const env = parseBuildEnv(INBOXES);
 

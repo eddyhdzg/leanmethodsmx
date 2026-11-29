@@ -1,0 +1,109 @@
+# Contributing content
+
+Every word on the site lives in [`content/`](content), validated at build by
+[`src/content/load.ts`](src/content/load.ts): invalid content fails
+`pnpm build`, `pnpm test` and the sync, each problem named with its file and
+field (or its Doc and heading, or its Sheet tab and row).
+
+| File | Holds | Written by |
+| --- | --- | --- |
+| `content/es/<page>.md` | One page: front matter (`title`, `description`, `updated`), then Markdown | The page's Google Doc |
+| `content/programs.json` | Programs: hours, modalities, modules, summary | Sheet tab **Programas** |
+| `content/cohorts.json` | Class dates | Sheet tab **Fechas** |
+| `content/testimonials.json` | Approved testimonials (`permiso = sí` only) | Sheet tab **Testimonios** |
+| `content/sources.json` | The Sheet id (`sheetId`), each page's Doc id (`docs`), each page's path and fixed `##` sections (`pages`). /admin links to the Docs and the Sheet | By hand |
+
+Contact details (email, phone, WhatsApp, address) are never in `content/`:
+the repo is public. They come from the `PUBLIC_CONTACT` repository variable
+([deploy runbook](docs/sop/deploy.md#one-time-setup)), and the build refuses
+an email address or phone number in any page or testimonial.
+
+## How a change reaches the site
+
+1. **Google Docs and the Sheet** (the usual path). Alberto edits a Doc or the
+   Sheet. Every night at 02:15 (Monterrey), or by hand from Actions, Sync
+   content, Run workflow, [`sync-content.yml`](.github/workflows/sync-content.yml)
+   pulls them, validates the result and opens a pull request
+   "📝 sincronizar textos" with a preview link. Eddy checks the preview and
+   merges; the release ships it. A newer sync closes the older pull request.
+   Its checks are the "CI" and "PR preview" statuses in its merge box: the
+   runs the sync starts on its branch report there. GitHub also lists the
+   pull request's own runs as awaiting approval; those can be ignored.
+   GitHub pauses scheduled workflows after 60 days without activity in the
+   repository: re-enable Sync content in Actions if the nightly run stops.
+2. **Email to the bot.** Alberto emails the change ("en Green Belt cambia
+   las horas a 60"). The bot makes it in the Doc or the Sheet, so they stay
+   the source of truth, and runs the sync. When the change cannot wait for
+   that (a typo on a live page), the bot opens a pull request that edits
+   `content/` directly and makes the same edit in the Doc or the Sheet;
+   otherwise the next sync reverts it.
+3. **A pull request by hand**, for anything structural (a new page, a new
+   section): the files above plus the page's route. Update the Doc to match.
+
+Class dates are listed through their last day in Monterrey and drop off at
+the next build after it. With no upcoming date, the calendar and each program
+page show "Próximas fechas: contáctanos".
+
+## The Docs
+
+One Google Doc per page, its id in `content/sources.json` (`docs`).
+
+- **Título** (Title style): the page title.
+- **Subtítulo** (Subtitle style): the description for search engines and
+  previews, 160 characters at most.
+- **Encabezado 2**: a section. A page's `##` sections are fixed: the Doc must
+  have every heading `content/sources.json` lists for it, with the same words
+  (accents and capitals aside). Renaming a section is a code change.
+- **Encabezado 3 and 4**: sub-headings inside a section.
+- Bullets and numbered lists (one nested level), **bold**, *italic* and links.
+  A link to leanmethods.com.mx becomes a link to the same page here.
+- Not supported: tables, images, other heading styles. Long dashes become a
+  hyphen. No email addresses or phone numbers in the text.
+
+## The Sheet
+
+"Lean Methods México · Programas y fechas". The **Léeme** tab explains it in
+Spanish. The first row of each tab holds the column names.
+
+| Tab | Columns | Rules |
+| --- | --- | --- |
+| **Programas** | `slug, programa, horas, modalidades, módulos, resumen` (`fuente` is ignored) | `horas` and `módulos` whole numbers; `modalidades` "En línea", "Presencial" or "Híbrido", several joined by "o" or commas |
+| **Fechas** | `programa, horas, formato, inicio, fin, ciudad, modalidad, estado` (`notas` is ignored) | `programa` a name or slug from Programas; `inicio` and `fin` Sheet dates or `YYYY-MM-DD`; `estado` "pasada" or "cancelada" hides the row; `ciudad` empty for online |
+| **Testimonios** | `nombre, puesto, empresa, texto, foto_url, permiso` | Only `permiso = sí` rows are published; the others never leave the Sheet. `foto_url` must be a direct link to a JPEG, PNG or WebP under 1.5 MB (it is copied to `public/testimonios`); without it the initials show. A withdrawn permission removes the text and the photo at the next sync, but a photo once published stays in the public repo's git history |
+
+## What fails a sync or a build
+
+- A Doc missing a fixed heading, or without its Title or Subtitle.
+- A Sheet tab missing a column, a date that is not a date, a modality it does
+  not know, a program that is not in Programas.
+- A description over 160 characters, a link to a page that does not exist,
+  a WordPress shortcode, raw HTML, an email address or a phone number.
+
+The message names where to fix it, for example
+`Doc "Inicio" (https://docs.google.com/document/d/…/edit): missing the section heading "## Solucionamos contigo"`.
+
+## Setup
+
+One time, by Eddy. Until the key exists, the sync logs
+`skipped: no GOOGLE_SERVICE_ACCOUNT_JSON`, notes it in the job summary and
+ends green.
+
+1. In a Google Cloud project, enable the **Google Docs API** and the
+   **Google Sheets API**, create a service account and a JSON key.
+2. Store the key as the repository secret `GOOGLE_SERVICE_ACCOUNT_JSON`.
+3. Share the Sheet and every page's Doc with the service account's email,
+   as **Viewer**; share them with Alberto as **Editor**.
+4. Create one Doc per page with its Title, Subtitle and the fixed Heading 2
+   sections (start from the page's `content/es/<page>.md`), and put each Doc
+   id in `content/sources.json` under `docs`. A page without a Doc keeps its
+   committed text.
+5. In Settings, Actions, General, Workflow permissions, check **Allow GitHub
+   Actions to create and approve pull requests**: the sync opens its pull
+   request with the workflow's own token (no personal token), then starts CI
+   and the preview on it.
+
+Run the sync locally (writes `content/`):
+
+```bash
+GOOGLE_SERVICE_ACCOUNT_JSON="$(cat key.json)" node scripts/sync-content.ts
+```

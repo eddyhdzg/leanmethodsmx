@@ -202,12 +202,30 @@ async function checkAuthLimiter(add) {
 async function checkRouting(add) {
   const missing = await get("/no-existe-esta-pagina");
   add("unknown path is a 404", missing.status === 404, `${missing.status}`);
-  const en = await get("/en/");
+  const en = await get("/en");
   add(
-    `/en/ is ${FEATURE_EN ? "on" : "off"}`,
+    `/en is ${FEATURE_EN ? "on" : "off"}`,
     en.status === (FEATURE_EN ? 200 : 404),
     `${en.status}`
   );
+}
+
+// The Worker answers old WordPress URLs before the static files
+// (runWorkerFirst): one page and the old robots.txt sitemap. The e2e checks
+// every old URL on each preview.
+async function checkRedirects(add) {
+  for (const [from, to] of [
+    ["/contacto-2/", "/contacto"],
+    ["/?sitemap.xml", "/sitemap.xml"],
+  ]) {
+    const res = await get(from);
+    const location = new URL(res.headers.get("location") ?? "", base);
+    add(
+      `${from} 301s to ${to}`,
+      res.status === 301 && location.pathname === to,
+      `${res.status} ${location.pathname}`
+    );
+  }
 }
 
 // Crawlers and agents: robots.txt, llms.txt and the markdown twins.
@@ -276,6 +294,7 @@ async function pass() {
     await checkAdmin(add);
     await checkAuthLimiter(add);
     await checkRouting(add);
+    await checkRedirects(add);
     await checkAgents(add);
   } catch (error) {
     failures.push(`threw: ${error}`);

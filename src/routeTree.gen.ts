@@ -19,7 +19,16 @@ import { Route as ApiHealthRouteImport } from './routes/api/health'
 import { Route as ApiLeadRouteImport } from './routes/api/lead'
 import { Route as ApiPvRouteImport } from './routes/api/pv'
 import { Route as ConsultoriaIndexRouteImport } from './routes/consultoria/index'
+import { Route as ConsultoriaPlaneacionEstrategicaRouteImport } from './routes/consultoria/planeacion-estrategica'
 import { Route as EntrenamientoIndexRouteImport } from './routes/entrenamiento/index'
+import { Route as EntrenamientoBlackBeltRouteImport } from './routes/entrenamiento/black-belt'
+import { Route as EntrenamientoCalendarioRouteImport } from './routes/entrenamiento/calendario'
+import { Route as EntrenamientoChampionRouteImport } from './routes/entrenamiento/champion'
+import { Route as EntrenamientoGreenBeltRouteImport } from './routes/entrenamiento/green-belt'
+import { Route as EntrenamientoMasterBlackBeltRouteImport } from './routes/entrenamiento/master-black-belt'
+import { Route as EntrenamientoQueProgramaElegirRouteImport } from './routes/entrenamiento/que-programa-elegir'
+import { Route as EntrenamientoUpgradeBlackBeltRouteImport } from './routes/entrenamiento/upgrade-black-belt'
+import { Route as EntrenamientoYellowBeltRouteImport } from './routes/entrenamiento/yellow-belt'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
 
 const IndexRoute = IndexRouteImport.update({
@@ -72,9 +81,58 @@ const ConsultoriaIndexRoute = ConsultoriaIndexRouteImport.update({
   path: '/consultoria/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ConsultoriaPlaneacionEstrategicaRoute =
+  ConsultoriaPlaneacionEstrategicaRouteImport.update({
+    id: '/consultoria/planeacion-estrategica',
+    path: '/consultoria/planeacion-estrategica',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const EntrenamientoIndexRoute = EntrenamientoIndexRouteImport.update({
   id: '/entrenamiento/',
   path: '/entrenamiento/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const EntrenamientoBlackBeltRoute = EntrenamientoBlackBeltRouteImport.update({
+  id: '/entrenamiento/black-belt',
+  path: '/entrenamiento/black-belt',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const EntrenamientoCalendarioRoute = EntrenamientoCalendarioRouteImport.update({
+  id: '/entrenamiento/calendario',
+  path: '/entrenamiento/calendario',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const EntrenamientoChampionRoute = EntrenamientoChampionRouteImport.update({
+  id: '/entrenamiento/champion',
+  path: '/entrenamiento/champion',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const EntrenamientoGreenBeltRoute = EntrenamientoGreenBeltRouteImport.update({
+  id: '/entrenamiento/green-belt',
+  path: '/entrenamiento/green-belt',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const EntrenamientoMasterBlackBeltRoute =
+  EntrenamientoMasterBlackBeltRouteImport.update({
+    id: '/entrenamiento/master-black-belt',
+    path: '/entrenamiento/master-black-belt',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const EntrenamientoQueProgramaElegirRoute =
+  EntrenamientoQueProgramaElegirRouteImport.update({
+    id: '/entrenamiento/que-programa-elegir',
+    path: '/entrenamiento/que-programa-elegir',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const EntrenamientoUpgradeBlackBeltRoute =
+  EntrenamientoUpgradeBlackBeltRouteImport.update({
+    id: '/entrenamiento/upgrade-black-belt',
+    path: '/entrenamiento/upgrade-black-belt',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const EntrenamientoYellowBeltRoute = EntrenamientoYellowBeltRouteImport.update({
+  id: '/entrenamiento/yellow-belt',
+  path: '/entrenamiento/yellow-belt',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
@@ -92,6 +150,15 @@ export interface FileRoutesByFullPath {
   '/api/health': typeof ApiHealthRoute
   '/api/lead': typeof ApiLeadRoute
   '/api/pv': typeof ApiPvRoute
+  '/consultoria/planeacion-estrategica': typeof ConsultoriaPlaneacionEstrategicaRoute
+  '/entrenamiento/black-belt': typeof EntrenamientoBlackBeltRoute
+  '/entrenamiento/calendario': typeof EntrenamientoCalendarioRoute
+  '/entrenamiento/champion': typeof EntrenamientoChampionRoute
+  '/entrenamiento/green-belt': typeof EntrenamientoGreenBeltRoute
+  '/entrenamiento/master-black-belt': typeof EntrenamientoMasterBlackBeltRoute
+  '/entrenamiento/que-programa-elegir': typeof EntrenamientoQueProgramaElegirRoute
+  '/entrenamiento/upgrade-black-belt': typeof EntrenamientoUpgradeBlackBeltRoute
+  '/entrenamiento/yellow-belt': typeof EntrenamientoYellowBeltRoute
   '/admin/': typeof AdminIndexRoute
   '/consultoria/': typeof ConsultoriaIndexRoute
   '/entrenamiento/': typeof EntrenamientoIndexRoute
@@ -106,6 +173,15 @@ export interface FileRoutesByTo {
   '/api/health': typeof ApiHealthRoute
   '/api/lead': typeof ApiLeadRoute
   '/api/pv': typeof ApiPvRoute
+  '/consultoria/planeacion-estrategica': typeof ConsultoriaPlaneacionEstrategicaRoute
+  '/entrenamiento/black-belt': typeof EntrenamientoBlackBeltRoute
+  '/entrenamiento/calendario': typeof EntrenamientoCalendarioRoute
+  '/entrenamiento/champion': typeof EntrenamientoChampionRoute
+  '/entrenamiento/green-belt': typeof EntrenamientoGreenBeltRoute
+  '/entrenamiento/master-black-belt': typeof EntrenamientoMasterBlackBeltRoute
+  '/entrenamiento/que-programa-elegir': typeof EntrenamientoQueProgramaElegirRoute
+  '/entrenamiento/upgrade-black-belt': typeof EntrenamientoUpgradeBlackBeltRoute
+  '/entrenamiento/yellow-belt': typeof EntrenamientoYellowBeltRoute
   '/admin': typeof AdminIndexRoute
   '/consultoria': typeof ConsultoriaIndexRoute
   '/entrenamiento': typeof EntrenamientoIndexRoute
@@ -121,6 +197,15 @@ export interface FileRoutesById {
   '/api/health': typeof ApiHealthRoute
   '/api/lead': typeof ApiLeadRoute
   '/api/pv': typeof ApiPvRoute
+  '/consultoria/planeacion-estrategica': typeof ConsultoriaPlaneacionEstrategicaRoute
+  '/entrenamiento/black-belt': typeof EntrenamientoBlackBeltRoute
+  '/entrenamiento/calendario': typeof EntrenamientoCalendarioRoute
+  '/entrenamiento/champion': typeof EntrenamientoChampionRoute
+  '/entrenamiento/green-belt': typeof EntrenamientoGreenBeltRoute
+  '/entrenamiento/master-black-belt': typeof EntrenamientoMasterBlackBeltRoute
+  '/entrenamiento/que-programa-elegir': typeof EntrenamientoQueProgramaElegirRoute
+  '/entrenamiento/upgrade-black-belt': typeof EntrenamientoUpgradeBlackBeltRoute
+  '/entrenamiento/yellow-belt': typeof EntrenamientoYellowBeltRoute
   '/admin/': typeof AdminIndexRoute
   '/consultoria/': typeof ConsultoriaIndexRoute
   '/entrenamiento/': typeof EntrenamientoIndexRoute
@@ -137,6 +222,15 @@ export interface FileRouteTypes {
     | '/api/health'
     | '/api/lead'
     | '/api/pv'
+    | '/consultoria/planeacion-estrategica'
+    | '/entrenamiento/black-belt'
+    | '/entrenamiento/calendario'
+    | '/entrenamiento/champion'
+    | '/entrenamiento/green-belt'
+    | '/entrenamiento/master-black-belt'
+    | '/entrenamiento/que-programa-elegir'
+    | '/entrenamiento/upgrade-black-belt'
+    | '/entrenamiento/yellow-belt'
     | '/admin/'
     | '/consultoria/'
     | '/entrenamiento/'
@@ -151,6 +245,15 @@ export interface FileRouteTypes {
     | '/api/health'
     | '/api/lead'
     | '/api/pv'
+    | '/consultoria/planeacion-estrategica'
+    | '/entrenamiento/black-belt'
+    | '/entrenamiento/calendario'
+    | '/entrenamiento/champion'
+    | '/entrenamiento/green-belt'
+    | '/entrenamiento/master-black-belt'
+    | '/entrenamiento/que-programa-elegir'
+    | '/entrenamiento/upgrade-black-belt'
+    | '/entrenamiento/yellow-belt'
     | '/admin'
     | '/consultoria'
     | '/entrenamiento'
@@ -165,6 +268,15 @@ export interface FileRouteTypes {
     | '/api/health'
     | '/api/lead'
     | '/api/pv'
+    | '/consultoria/planeacion-estrategica'
+    | '/entrenamiento/black-belt'
+    | '/entrenamiento/calendario'
+    | '/entrenamiento/champion'
+    | '/entrenamiento/green-belt'
+    | '/entrenamiento/master-black-belt'
+    | '/entrenamiento/que-programa-elegir'
+    | '/entrenamiento/upgrade-black-belt'
+    | '/entrenamiento/yellow-belt'
     | '/admin/'
     | '/consultoria/'
     | '/entrenamiento/'
@@ -180,6 +292,15 @@ export interface RootRouteChildren {
   ApiHealthRoute: typeof ApiHealthRoute
   ApiLeadRoute: typeof ApiLeadRoute
   ApiPvRoute: typeof ApiPvRoute
+  ConsultoriaPlaneacionEstrategicaRoute: typeof ConsultoriaPlaneacionEstrategicaRoute
+  EntrenamientoBlackBeltRoute: typeof EntrenamientoBlackBeltRoute
+  EntrenamientoCalendarioRoute: typeof EntrenamientoCalendarioRoute
+  EntrenamientoChampionRoute: typeof EntrenamientoChampionRoute
+  EntrenamientoGreenBeltRoute: typeof EntrenamientoGreenBeltRoute
+  EntrenamientoMasterBlackBeltRoute: typeof EntrenamientoMasterBlackBeltRoute
+  EntrenamientoQueProgramaElegirRoute: typeof EntrenamientoQueProgramaElegirRoute
+  EntrenamientoUpgradeBlackBeltRoute: typeof EntrenamientoUpgradeBlackBeltRoute
+  EntrenamientoYellowBeltRoute: typeof EntrenamientoYellowBeltRoute
   AdminIndexRoute: typeof AdminIndexRoute
   ConsultoriaIndexRoute: typeof ConsultoriaIndexRoute
   EntrenamientoIndexRoute: typeof EntrenamientoIndexRoute
@@ -258,11 +379,74 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ConsultoriaIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/consultoria/planeacion-estrategica': {
+      id: '/consultoria/planeacion-estrategica'
+      path: '/consultoria/planeacion-estrategica'
+      fullPath: '/consultoria/planeacion-estrategica'
+      preLoaderRoute: typeof ConsultoriaPlaneacionEstrategicaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/entrenamiento/': {
       id: '/entrenamiento/'
       path: '/entrenamiento'
       fullPath: '/entrenamiento/'
       preLoaderRoute: typeof EntrenamientoIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/entrenamiento/black-belt': {
+      id: '/entrenamiento/black-belt'
+      path: '/entrenamiento/black-belt'
+      fullPath: '/entrenamiento/black-belt'
+      preLoaderRoute: typeof EntrenamientoBlackBeltRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/entrenamiento/calendario': {
+      id: '/entrenamiento/calendario'
+      path: '/entrenamiento/calendario'
+      fullPath: '/entrenamiento/calendario'
+      preLoaderRoute: typeof EntrenamientoCalendarioRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/entrenamiento/champion': {
+      id: '/entrenamiento/champion'
+      path: '/entrenamiento/champion'
+      fullPath: '/entrenamiento/champion'
+      preLoaderRoute: typeof EntrenamientoChampionRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/entrenamiento/green-belt': {
+      id: '/entrenamiento/green-belt'
+      path: '/entrenamiento/green-belt'
+      fullPath: '/entrenamiento/green-belt'
+      preLoaderRoute: typeof EntrenamientoGreenBeltRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/entrenamiento/master-black-belt': {
+      id: '/entrenamiento/master-black-belt'
+      path: '/entrenamiento/master-black-belt'
+      fullPath: '/entrenamiento/master-black-belt'
+      preLoaderRoute: typeof EntrenamientoMasterBlackBeltRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/entrenamiento/que-programa-elegir': {
+      id: '/entrenamiento/que-programa-elegir'
+      path: '/entrenamiento/que-programa-elegir'
+      fullPath: '/entrenamiento/que-programa-elegir'
+      preLoaderRoute: typeof EntrenamientoQueProgramaElegirRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/entrenamiento/upgrade-black-belt': {
+      id: '/entrenamiento/upgrade-black-belt'
+      path: '/entrenamiento/upgrade-black-belt'
+      fullPath: '/entrenamiento/upgrade-black-belt'
+      preLoaderRoute: typeof EntrenamientoUpgradeBlackBeltRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/entrenamiento/yellow-belt': {
+      id: '/entrenamiento/yellow-belt'
+      path: '/entrenamiento/yellow-belt'
+      fullPath: '/entrenamiento/yellow-belt'
+      preLoaderRoute: typeof EntrenamientoYellowBeltRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/auth/$': {
@@ -284,6 +468,15 @@ const rootRouteChildren: RootRouteChildren = {
   ApiHealthRoute: ApiHealthRoute,
   ApiLeadRoute: ApiLeadRoute,
   ApiPvRoute: ApiPvRoute,
+  ConsultoriaPlaneacionEstrategicaRoute: ConsultoriaPlaneacionEstrategicaRoute,
+  EntrenamientoBlackBeltRoute: EntrenamientoBlackBeltRoute,
+  EntrenamientoCalendarioRoute: EntrenamientoCalendarioRoute,
+  EntrenamientoChampionRoute: EntrenamientoChampionRoute,
+  EntrenamientoGreenBeltRoute: EntrenamientoGreenBeltRoute,
+  EntrenamientoMasterBlackBeltRoute: EntrenamientoMasterBlackBeltRoute,
+  EntrenamientoQueProgramaElegirRoute: EntrenamientoQueProgramaElegirRoute,
+  EntrenamientoUpgradeBlackBeltRoute: EntrenamientoUpgradeBlackBeltRoute,
+  EntrenamientoYellowBeltRoute: EntrenamientoYellowBeltRoute,
   AdminIndexRoute: AdminIndexRoute,
   ConsultoriaIndexRoute: ConsultoriaIndexRoute,
   EntrenamientoIndexRoute: EntrenamientoIndexRoute,

@@ -1,0 +1,184 @@
+name: Sync content
+
+# Pulls the page Docs and the "Programas y fechas" Sheet into content/ and,
+# when anything changed, opens a pull request "📝 sincronizar textos" with a
+# preview (pr-preview.yml). Nightly, or by hand: Actions, Sync content, Run
+# workflow. How Alberto edits, and what each error means: CONTRIBUTING.md.
+#
+# Until the GOOGLE_SERVICE_ACCOUNT_JSON secret exists it logs
+# "skipped: no GOOGLE_SERVICE_ACCOUNT_JSON", notes it in the job summary and
+# ends green (scripts/sync-content.ts, tested in src/content/sync.test.ts). A
+# content problem (a Doc without a required heading, a bad date in the Sheet)
+# fails the run with the Doc and heading, or the tab and row, in the job
+# summary, and opens nothing.
+#
+# Each run starts from main and opens a new pull request with GITHUB_TOKEN
+# (no personal token), closing the previous sync pull request: no force push,
+# no merge conflicts. GitHub holds the pull_request runs of a pull request
+# that token opens until a maintainer approves them, so the job dispatches
+# CI and the preview on the new branch instead: a dispatch always runs. A
+# pull request leaves a dispatched run's checks out of its checks section,
+# so both report a commit status on the branch's head ("CI", "PR preview"),
+# which its merge box lists; the job marks them pending as it dispatches.
+# Needs "Allow GitHub Actions to create and approve pull requests" (Settings,
+# Actions, General) and, on main, the workflow_dispatch of ci.yml and
+# pr-preview.yml. A `closed` from that token starts no teardown either, so
+# the sweep job removes the previews of the pull requests it closed.
+
+on:
+  workflow_dispatch:
+  schedule:
+    # 02:15 in Monterrey (UTC-6 all year).
+    - cron: "15 8 * * *"
+
+concurrency:
+  group: sync-content
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  DO_NOT_TRACK: "1"
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      pull-requests: write
+      # gh workflow run: CI and the preview on the new pull request.
+      actions: write
+      # Their pending statuses on its head commit.
+      statuses: write
+    outputs:
+      synced: ${{ steps.sync.outputs.synced }}
+    steps:
+      # No token left in .git/config: install and the sync script never see
+      # it. Only the last step pushes, with the token in its own env.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          persist-credentials: false
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      # Validates exactly like the build (src/content/load.ts) and writes
+      # only what changed. Problems go to the job summary. Sets `synced`.
+      - name: Pull the Docs and the Sheet
+        id: sync
+        env:
+          GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
+        run: node scripts/sync-content.ts
+
+      - name: Format the synced files
+        if: steps.sync.outputs.synced == 'true'
+        run: pnpm exec biome format --write content
+
+      - name: Open the pull request
+        if: steps.sync.outputs.synced == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          SERVER_URL: ${{ github.server_url }}
+        run: |
+          set -euo pipefail
+          previous=$(gh pr list --repo "$REPO" --state open --json number,headRefName \
+            --jq '.[] | select(.headRefName | startswith("sync/content-")) | .number')
+          if [ -z "$(git status --porcelain -- content public/testimonios)" ]; then
+            echo "content/ already matches the Docs and the Sheet." >> "$GITHUB_STEP_SUMMARY"
+            # An older sync PR now holds text the Docs no longer have.
+            for old in $previous; do
+              gh pr close "$old" --repo "$REPO" --delete-branch \
+                --comment "Los textos ya coinciden con main: no hay nada que sincronizar."
+            done
+            exit 0
+          fi
+          branch="sync/content-$(date -u +%Y%m%d-%H%M%S)"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "$branch"
+          git add -- content public/testimonios
+          git commit -m "📝 sincronizar textos"
+          git push "https://x-access-token:${GH_TOKEN}@github.com/${REPO}.git" "$branch"
+          {
+            echo "Textos del sitio actualizados desde los Google Docs y la hoja \"Programas y fechas\"."
+            echo
+            echo "| Cambio | Antes | Después |"
+            echo "| ------ | ----- | ------- |"
+            git diff --name-only HEAD~1 -- content public/testimonios |
+              sed "s/.*/| \`&\` | main | Docs y hoja |/"
+            echo
+            echo "Vista previa: el comentario de pr-preview en este pull request. Sincronización: ${RUN_URL}"
+          } > sync-pr.md
+          url=$(gh pr create --repo "$REPO" --base main --head "$branch" \
+            --title "📝 sincronizar textos" --body-file sync-pr.md)
+          echo "Opened ${url}" >> "$GITHUB_STEP_SUMMARY"
+          gh workflow run ci.yml --repo "$REPO" --ref "$branch"
+          gh workflow run pr-preview.yml --repo "$REPO" --ref "$branch" \
+            -f pr="${url##*/}"
+          # The dispatched runs replace these with their result.
+          head=$(git rev-parse HEAD)
+          for context in "CI" "PR preview"; do
+            gh api "repos/${REPO}/statuses/${head}" -f state=pending \
+              -f context="$context" -f description="Dispatched by the content sync" \
+              -f target_url="${SERVER_URL}/${REPO}/actions?query=branch%3A${branch}" \
+              --jq .state
+          done
+          for old in $previous; do
+            gh pr close "$old" --repo "$REPO" --delete-branch \
+              --comment "Reemplazado por ${url}"
+          done
+
+  # The pull requests the sync closed keep their preview Workers: a `closed`
+  # from GITHUB_TOKEN starts no teardown (pr-preview.yml). The same sweep
+  # deletes every preview whose pull request is closed or merged.
+  sweep:
+    needs: sync
+    if: needs.sync.outputs.synced == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - name: Check Cloudflare credentials
+        id: creds
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -n "$CLOUDFLARE_API_TOKEN" ] && [ -n "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice title=Sweep skipped::No Cloudflare credentials, so no preview Worker was ever deployed."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      # The sweep uses only Node, fetch and gh: no install.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.creds.outputs.ready == 'true'
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        if: steps.creds.outputs.ready == 'true'
+        with:
+          node-version: 24
+
+      - name: Sweep orphaned previews
+        if: steps.creds.outputs.ready == 'true'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/sweep-preview-workers.mjs

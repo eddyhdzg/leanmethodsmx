@@ -30,6 +30,7 @@ const blackBelt: Program = {
   name: "Black Belt",
   hours: 120,
   modalities: ["in-person", "hybrid"],
+  modules: null,
   summary: "Proyectos estratégicos.",
 };
 const onlineCohort: Cohort = {
@@ -38,6 +39,9 @@ const onlineCohort: Cohort = {
   end: "2026-12-15",
   city: null,
   modality: "online",
+  hours: null,
+  format: null,
+  status: null,
 };
 const inPersonCohort: Cohort = {
   program: "black-belt",
@@ -45,6 +49,9 @@ const inPersonCohort: Cohort = {
   end: "2027-03-10",
   city: "Monterrey",
   modality: "in-person",
+  hours: null,
+  format: null,
+  status: null,
 };
 const hybridCohort: Cohort = { ...inPersonCohort, modality: "hybrid" };
 
@@ -280,6 +287,17 @@ describe("courseJsonLd", () => {
     ]);
   });
 
+  it("leaves out a cohort the Sheet marks cancelled, as the pages do", () => {
+    const ld = course(greenBelt, [{ ...onlineCohort, status: "cancelada" }]);
+    expect(ld.hasCourseInstance).toEqual([
+      {
+        "@type": "CourseInstance",
+        courseMode: "Online",
+        courseWorkload: "PT54H",
+      },
+    ]);
+  });
+
   it("places an in-person cohort in its city", () => {
     const ld = course(blackBelt, [inPersonCohort]);
     expect(ld.hasCourseInstance[0]?.courseMode).toBe("Onsite");
@@ -299,6 +317,15 @@ describe("eventsJsonLd", () => {
   it("drops past cohorts and cohorts without a program", () => {
     const orphan: Cohort = { ...onlineCohort, program: "lean-office" };
     expect(events([greenBeltNov2024, orphan])).toEqual([]);
+  });
+
+  it("drops cohorts the Sheet marks past or cancelled before they end", () => {
+    expect(
+      events([
+        { ...onlineCohort, status: "pasada" },
+        { ...inPersonCohort, status: "Cancelada" },
+      ])
+    ).toEqual([]);
   });
 
   it("emits online, in-person and hybrid events", () => {

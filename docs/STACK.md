@@ -32,7 +32,7 @@ account, `109e7b284e1891b3a16c1a649f5f3143`, pinned in the config.
 | **TanStack Start** | SSR framework, file routes, prerender                                                            | [docs](https://tanstack.com/start) |
 | **shadcn/ui**      | Components on Base UI (`src/components/ui`, `components.json`), with lucide-react icons, tw-animate-css and cmdk (Command) | [docs](https://ui.shadcn.com)      |
 | **Tailwind 4**     | Styling, semantic tokens in `src/styles/app.css`                                                 | [docs](https://tailwindcss.com)    |
-| **Paraglide JS**   | i18n: `es` at `/`, `en` at `/en` behind `FEATURE_EN`                                             | [docs](https://inlang.com/m/gerre34r/library-inlang-paraglideJs) |
+| **Paraglide JS**   | i18n: `es` at `/`, `en` at `/en` behind `FEATURE_EN`, translated slugs (`src/i18n`)               | [docs](https://inlang.com/m/gerre34r/library-inlang-paraglideJs) |
 | **Fontsource**     | Self-hosted Montserrat (UI), Nunito Sans (body), Newsreader italic (display), latin and latin-ext only | [docs](https://fontsource.org)     |
 | **vite-imagetools** | AVIF and WebP at build time for `?picture` image imports (sharp underneath), shown by `ResponsiveImage` | [docs](https://github.com/JonasKruckenberg/imagetools) |
 | **TanStack Query** | /admin reads its server functions (brief 05)                                                     | [docs](https://tanstack.com/query) |
@@ -64,7 +64,8 @@ Turnstile loaded from Cloudflare only when the form nears the viewport.
 | **@playwright/test + @axe-core/playwright** | End-to-end and accessibility checks. **Approved by Eddy on 2026-11-28 for e2e and axe only, never scraping** | [docs](https://playwright.dev) |
 | **fontkit, sharp**                | Build-time OG cards (`scripts/og-images.ts`): fontkit turns the self-hosted Newsreader and Montserrat into glyph paths, sharp rasterizes the SVG to PNG. Approved by Engineer, Nov 29 2026 (dev-only, build-time OG generation); `scripts/check-seo.ts` fails the build if either reaches the Worker or a client bundle | [docs](https://github.com/foliojs/fontkit) |
 | **Lighthouse CI**                 | Mobile scores, at least 95 in every category, on each PR preview. Approved by Eddy on 2026-11-28 | [docs](https://github.com/GoogleChrome/lighthouse-ci) |
-| **GitHub Actions**                | CI, one preview Worker per PR, the production canary on every push to `main`                     | [docs](https://docs.github.com/actions)           |
+| **GitHub Actions**                | CI, one preview Worker per PR, the production canary on every push to `main`, the nightly content sync | [docs](https://docs.github.com/actions)           |
+| **Google Docs and Sheets APIs**   | The content sync (`scripts/sync-content.ts`): native `fetch` and a service account, no SDK       | [docs](https://developers.google.com/workspace)   |
 
 ## Not used
 

@@ -1,5 +1,6 @@
 import type { APIRequestContext } from "@playwright/test";
 import { expect, test } from "@playwright/test";
+import { readContent } from "../src/content/read-content";
 import { parseBuildEnv, siteFor } from "../src/lib/build-env";
 
 // The site the build under test was made for: a PR preview when the quality
@@ -64,7 +65,11 @@ test("llms.txt points agents at the markdown and the search", async ({
 test("llms-full.txt holds the page content", async ({ request }) => {
   const { response, body } = await text(request, "/llms-full.txt");
   expect(response.status()).toBe(200);
-  expect(body).toContain("## Consultoría");
+  // Every Spanish page's Markdown, as content/ holds it.
+  const spanish = readContent().pages.filter((page) => page.locale === "es");
+  for (const page of spanish) {
+    expect(body, page.id).toContain(page.body.trim());
+  }
 });
 
 test("/index.md is markdown with agent front matter", async ({ request }) => {

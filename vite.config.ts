@@ -7,6 +7,8 @@ import viteReact from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 import { imagetools } from "vite-imagetools";
 import { ogImages } from "./scripts/og-images.ts";
+import { readContent } from "./src/content/read-content.ts";
+import { englishPath } from "./src/i18n/url-patterns.ts";
 import {
   parseBuildEnv,
   siteFor,
@@ -16,11 +18,17 @@ import {
 
 const buildEnv = parseBuildEnv(process.env);
 const site = siteFor(buildEnv);
-const HOME_PATH = /^\/(?:[a-z]{2}\/)?$/u;
 
-// /admin answers per request (its gate reads the session), so it is never a
-// static file. Start discovers every static route on its own, crawled or not.
-const ADMIN_PATH = /^\/admin(?:\/|$)/u;
+// Invalid content stops every build, dev server and preview here, with the
+// file and field of each problem (src/content/load.ts).
+const content = readContent();
+// Exactly the public pages: Spanish always, English with FEATURE_EN. Never
+// /admin (it answers per request: its gate reads the session), /api or a
+// crawled variant of a page.
+const spanishPages = content.sources.pages.map((page) => page.path);
+const englishPages = buildEnv.FEATURE_EN
+  ? spanishPages.flatMap((path) => englishPath(path) ?? [])
+  : [];
 
 // TanStack Start on Cloudflare Workers. Plugin order matters: Paraglide
 // compiles the catalog, then Tailwind, cloudflare() wraps the SSR environment,
@@ -49,7 +57,8 @@ export default defineConfig({
       outdir: "./src/paraglide",
       // Same options as `pnpm i18n` (package.json): both write the same
       // physical files to src/paraglide, so tsc and vitest can read whichever
-      // ran last. Locale from the URL only: no cookie, no header.
+      // ran last. Locale from the URL only: no cookie, no header. Both also
+      // read project.inlang/paraglide.config.ts (the localized URLs).
       strategy: ["url", "baseLocale"],
       outputStructure: "message-modules",
       emitTsDeclarations: true,
@@ -65,33 +74,27 @@ export default defineConfig({
     }),
     cloudflare({ viteEnvironment: { name: "ssr" } }),
     tanstackStart({
+      // The pages, then the agent files, written as static files
+      // (src/lib/seo/agent-files.ts answers them). `.md` twins stay in the
+      // Worker.
+      pages: [
+        ...spanishPages,
+        ...englishPages,
+        "/robots.txt",
+        "/sitemap.xml",
+        "/llms.txt",
+        "/llms-full.txt",
+      ].map((path) => ({ path })),
       // `/entrenamiento.html`, not `/entrenamiento/index.html`: the asset
       // router then serves `/entrenamiento` directly and 307s the slashed
       // form to it, matching the router's canonical (no trailing slash).
       // The default layout 307s every page to `/entrenamiento/` instead.
       prerender: {
         enabled: true,
-        crawlLinks: true,
+        autoStaticPathsDiscovery: false,
+        crawlLinks: false,
         autoSubfolderIndex: false,
-        // /admin is never static. An index route (`consultoria/index.tsx`) is
-        // discovered as `/consultoria/` and would also write
-        // consultoria/index.html, a twin the asset router serves at the
-        // slashed URL. Its links have no slash and are crawled, so keep
-        // only the homes (`/`, `/en/`) among slashed paths.
-        filter: ({ path }) =>
-          !ADMIN_PATH.test(path) &&
-          (HOME_PATH.test(path) || !path.endsWith("/")),
       },
-      // The agent files, written as static files (src/lib/seo/agent-files.ts
-      // answers them). The crawl from "/" finds the pages. `.md` twins stay
-      // in the Worker: no link reaches them for the crawler to follow.
-      pages: [
-        "/",
-        "/robots.txt",
-        "/sitemap.xml",
-        "/llms.txt",
-        "/llms-full.txt",
-      ].map((path) => ({ path })),
       // Ours lists hreflang alternates and lastmod from the content.
       sitemap: { enabled: false },
     }),

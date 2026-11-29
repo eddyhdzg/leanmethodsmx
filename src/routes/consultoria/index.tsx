@@ -1,21 +1,13 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { ComingSoon } from "@/components/coming-soon";
-import { pageHead } from "@/lib/seo/head";
-import { m } from "@/paraglide/messages.js";
-import { getLocale } from "@/paraglide/runtime.js";
+import { ContentPage } from "@/components/content/content-page";
+import { loadPage, pageHead } from "@/content/page-data";
 
-// A placeholder until brief 02 writes this page.
 export const Route = createFileRoute("/consultoria/")({
-  head: () =>
-    pageHead({
-      path: "/consultoria",
-      locale: getLocale(),
-      title: m.nav_consulting(),
-      description: m.consulting_description(),
-    }),
+  loader: () => loadPage("consultoria"),
+  head: ({ loaderData }) => pageHead(loaderData),
   component: Consultoria,
 });
 
 function Consultoria() {
-  return <ComingSoon title={m.nav_consulting()} />;
+  return <ContentPage data={Route.useLoaderData()} />;
 }

@@ -15,10 +15,13 @@ laptop runs a remote D1 command.
 
 Repository settings, Secrets and variables, Actions. Without the first two
 secrets, `pr-preview.yml` and `release.yml` end green with a notice and deploy
-nothing. All are set except `GOOGLE_SERVICE_ACCOUNT_JSON` and
-`ADMIN_EMAILS` (new with brief 05). Production
-declares `BETTER_AUTH_SECRET`, `ADMIN_EMAILS` and `CF_ANALYTICS_API_TOKEN`, so
-a release refuses to upload until all three are set.
+nothing. All are set except `GOOGLE_SERVICE_ACCOUNT_JSON`, `PUBLIC_CONTACT`
+and `ADMIN_EMAILS` (new with brief 05). Production declares
+`BETTER_AUTH_SECRET`, `ADMIN_EMAILS` and `CF_ANALYTICS_API_TOKEN`, so a
+release refuses to upload until all three are set. The content sync opens
+its pull requests with `GITHUB_TOKEN`, so it also needs Settings, Actions,
+General, **Allow GitHub Actions to create and approve pull requests**
+([`CONTRIBUTING.md`](../../CONTRIBUTING.md#setup)).
 
 | Name                          | Kind     | What                                                                 | Read by |
 | ----------------------------- | -------- | -------------------------------------------------------------------- | ------- |
@@ -28,14 +31,14 @@ a release refuses to upload until all three are set.
 | `BETTER_AUTH_SECRET`          | secret   | Magic-link sessions (brief 05)                                       | Worker secret |
 | `CF_ANALYTICS_API_TOKEN`      | secret   | RUM numbers on /admin (brief 05)                                     | Worker secret |
 | `ADMIN_EMAILS`                | secret   | Comma-separated addresses that may open /admin (brief 05). A secret, so no address is in the repo or a build log | Worker secret |
-| `GOOGLE_SERVICE_ACCOUNT_JSON` | secret   | Docs and Sheet sync (brief 02). Not set yet; the sync skips without it | brief 02's workflow |
+| `GOOGLE_SERVICE_ACCOUNT_JSON` | secret   | Docs and Sheet sync ([`CONTRIBUTING.md`](../../CONTRIBUTING.md#setup)). Unset, the sync logs `skipped: no GOOGLE_SERVICE_ACCOUNT_JSON` and ends green | `sync-content.yml` |
 | `TURNSTILE_SITE_KEY`          | variable | `0x4AAAAAAGX6EDQCuHjMIuyA`, becomes `VITE_TURNSTILE_SITE_KEY`        | production builds (previews ship the test key) |
 | `CF_SEND_EMAIL`               | variable | `1` adds the `EMAIL` binding                                         | builds |
 | `LEAD_RECIPIENT`, `LEAD_BCC`  | variable | Production's lead inbox and its backup copy                          | production builds only |
 | `LEAD_TEST_RECIPIENT`         | variable | The only inbox a preview may mail. Unset: previews only log leads    | preview builds only |
 | `CF_WEB_ANALYTICS_TOKEN`      | variable | Web Analytics beacon token (brief 05), `d689373c557c4fa1958f3eaddde29620` | production builds only |
 | `FEATURE_EN`                  | variable | `true` once English ships (M3)                                       | builds |
-| `PUBLIC_CONTACT`              | variable | Public email, phone and address as JSON (`ContactSchema`); the Organization JSON-LD reads it. Unset: no contact in the JSON-LD | builds |
+| `PUBLIC_CONTACT`              | variable | The public contact block as JSON (`ContactSchema`: `email`, `telephone` as `+52-81-...`, `address` as a schema.org PostalAddress): the footer, `/contacto` and the Organization JSON-LD. Never in the repo; unset, they leave it out | builds, e2e |
 
 The D1 database id is pinned in `cloudflare.config.ts` and `release.yml`, not
 read from a variable, so nothing can point a migration at another database.
@@ -62,7 +65,9 @@ Empty values are skipped. Nothing pushes secrets from a laptop.
 
 ## Previews
 
-`pr-preview.yml`, on every push to a PR:
+`pr-preview.yml`, on every push to a PR, and when the content sync
+dispatches it for the pull request it opened with `GITHUB_TOKEN` (which
+starts no `pull_request` run without an approval):
 
 1. Builds with `PR_NUMBER` set, so `cloudflare.config.ts` names the Worker
    `leanmethodsmx-pr-<n>`, sets `DEPLOY_ENV=preview` and declares no secrets
@@ -73,8 +78,11 @@ Empty values are skipped. Nothing pushes secrets from a laptop.
    (mobile, at least 95 in every category, `llms.txt` valid) against the
    preview URL, one page per template the sitemap lists (`lighthouserc.mjs`).
    The JS budget is gated on the build instead: `scripts/check-seo.ts` fails
-   any page over 150 KiB of gzipped JS and logs the 120 KiB target.
-4. Writes the URL into one sticky PR comment (`<!-- pr-preview -->`).
+   any page over 170 KiB of gzipped JS and logs the 120 KiB target.
+4. Writes the URL into one sticky PR comment (`<!-- pr-preview -->`). A
+   dispatched run also reports a "PR preview" commit status on the branch's
+   head: a pull request leaves a dispatched run's checks out of its checks
+   section (CI reports a "CI" status the same way).
 
 A preview never gets indexed: its build (`PR_NUMBER` set) points every
 canonical, OG card, sitemap and llms.txt link at its own host, ships a
@@ -86,7 +94,9 @@ the build is a preview or it runs as `DEPLOY_ENV=preview` (`withIndexing`,
 
 Closing the PR deletes the Worker and sweeps any other `leanmethodsmx-pr-*`
 Worker whose PR is closed (`scripts/sweep-preview-workers.mjs`). A PR whose
-state cannot be read keeps its preview.
+state cannot be read keeps its preview. The content sync closes the pull
+requests it replaces with `GITHUB_TOKEN`, whose `closed` starts no teardown,
+so it runs the same sweep itself.
 
 A preview binds the production D1. It is a new URL, never a new database.
 So a preview cannot use a table its own PR adds: production's D1 gets it only
@@ -205,9 +215,10 @@ stored or sent), a signed-out `/admin` redirects to `/admin/entrar` (so it is
 never a static file) and that page is `noindex`, on production a sign-in POST
 is not refused with `rate-limiter-unavailable` (production fails closed without
 `AUTH_RATE_LIMITER`, so that version must not take traffic), unknown paths are
-404, `/en/` follows `FEATURE_EN`, and the agent files answer: robots.txt
-names the absolute sitemap, llms.txt lists `/index.md`, the twin is Markdown,
-and only a preview says noindex. It retries while isolates settle.
+404, `/en` follows `FEATURE_EN`, an old WordPress URL and `/?sitemap.xml`
+answer 301, and the agent files answer: robots.txt names the absolute
+sitemap, llms.txt lists `/index.md`, the twin is Markdown, and only a preview
+says noindex. It retries while isolates settle.
 
 ## Rollback
 
@@ -246,14 +257,16 @@ Optional features stay off until their flag is set at build time
 - **Email Sending**: `CF_SEND_EMAIL=1` adds the `EMAIL` binding, allowed to
   send only from `leads@eddyhdzg.com` and `noreply@eddyhdzg.com` (sending is
   enabled on `eddyhdzg.com`).
-- **English**: `FEATURE_EN=true` serves `/en/`; off, every `/en` path,
-  `/en/api` included, is the Spanish 404 (`src/server.ts`).
+- **English**: `FEATURE_EN=true` serves `/en` and every page under its
+  translated slug (`src/i18n/url-patterns.ts`); off, Paraglide compiles no
+  English URL, so every `/en` path, `/en/api` included, is the Spanish 404.
 - **At M4** (domain move): set `workersDev` and `previewUrls` to `false` and
   add the domain in `cloudflare.config.ts`; the next release applies them
   (step 6 above). Add the domain to `AUTH_ALLOWED_HOSTS`
   (`src/server/auth.ts`) and `OWN_HOSTS`
   (`src/server/admin/cloudflare-analytics.ts`), and give it a Web Analytics
-  site. The Cache API that holds /admin's numbers for 5 minutes only stores
-  on a custom domain, so it starts working then. Point `PRODUCTION_URL`
+  site. The Cache API that holds /admin's Cloudflare section for 5 minutes
+  only stores on a custom domain, so it starts working then (the cards above
+  it read D1 and never wait for Cloudflare). Point `PRODUCTION_URL`
   (`src/lib/build-env.ts`) at the domain in the same PR: canonicals, the
   sitemap and llms.txt follow it.

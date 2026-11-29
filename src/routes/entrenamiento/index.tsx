@@ -1,21 +1,28 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { ComingSoon } from "@/components/coming-soon";
-import { pageHead } from "@/lib/seo/head";
+import { ContentPage } from "@/components/content/content-page";
+import { ProgramList } from "@/components/content/program-list";
+import { loadPage, pageHead } from "@/content/page-data";
 import { m } from "@/paraglide/messages.js";
-import { getLocale } from "@/paraglide/runtime.js";
 
-// A placeholder until brief 02 writes this page.
 export const Route = createFileRoute("/entrenamiento/")({
-  head: () =>
-    pageHead({
-      path: "/entrenamiento",
-      locale: getLocale(),
-      title: m.nav_training(),
-      description: m.training_description(),
-    }),
+  loader: () => loadPage("entrenamiento"),
+  head: ({ loaderData }) => pageHead(loaderData),
   component: Entrenamiento,
 });
 
 function Entrenamiento() {
-  return <ComingSoon title={m.nav_training()} />;
+  const data = Route.useLoaderData();
+  return (
+    <ContentPage data={data}>
+      <section aria-labelledby="certificaciones" className="mt-16">
+        <h2
+          className="font-ui scroll-mt-24 text-2xl font-semibold"
+          id="certificaciones"
+        >
+          {m.programs_title()}
+        </h2>
+        <ProgramList programs={data.programs} />
+      </section>
+    </ContentPage>
+  );
 }

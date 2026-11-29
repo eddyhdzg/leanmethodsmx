@@ -1,0 +1,168 @@
+{
+  "sheetId": "1Wpr39yhc8BtLfvtxft3DtxuY0DjeXnVKuYo_HB6Rw8M",
+  "docs": {
+    "inicio": null,
+    "consultoria": null,
+    "planeacion-estrategica": null,
+    "entrenamiento": null,
+    "que-programa-elegir": null,
+    "champion": null,
+    "yellow-belt": null,
+    "green-belt": null,
+    "black-belt": null,
+    "upgrade-black-belt": null,
+    "master-black-belt": null,
+    "calendario": null,
+    "quienes-somos": null,
+    "contacto": null,
+    "aviso-de-privacidad": null
+  },
+  "pages": [
+    {
+      "id": "inicio",
+      "path": "/",
+      "sections": [
+        "Nuestras metodologías",
+        "Te enseñamos a solucionar",
+        "Solucionamos contigo"
+      ]
+    },
+    {
+      "id": "consultoria",
+      "path": "/consultoria",
+      "sections": [
+        "Cada problema requiere una solución a la medida",
+        "Planeación Estratégica",
+        "Innovación y Diseño",
+        "Lean Six Sigma",
+        "Todo es posible"
+      ]
+    },
+    {
+      "id": "planeacion-estrategica",
+      "path": "/consultoria/planeacion-estrategica",
+      "sections": [
+        "Pensamiento estratégico",
+        "Construcción de estrategia",
+        "Planificación estratégica",
+        "Implementación y transformación",
+        "Gestión diaria"
+      ]
+    },
+    {
+      "id": "entrenamiento",
+      "path": "/entrenamiento",
+      "sections": [
+        "Conviértete en un profesionista de alto valor",
+        "Modalidades"
+      ]
+    },
+    {
+      "id": "que-programa-elegir",
+      "path": "/entrenamiento/que-programa-elegir",
+      "sections": [
+        "Champion",
+        "Yellow Belt",
+        "Green Belt",
+        "Upgrade a Black Belt",
+        "Black Belt",
+        "Master Black Belt"
+      ]
+    },
+    {
+      "id": "champion",
+      "path": "/entrenamiento/champion",
+      "sections": [
+        "Características de la certificación",
+        "Material de la certificación",
+        "Contenidos por módulo",
+        "Requisitos de certificación"
+      ]
+    },
+    {
+      "id": "yellow-belt",
+      "path": "/entrenamiento/yellow-belt",
+      "sections": [
+        "Características de la certificación",
+        "Material de la certificación",
+        "Contenidos por módulo",
+        "Requisitos de certificación"
+      ]
+    },
+    {
+      "id": "green-belt",
+      "path": "/entrenamiento/green-belt",
+      "sections": [
+        "Características de la certificación",
+        "Material de la certificación",
+        "Contenidos por módulo",
+        "Requisitos de certificación"
+      ]
+    },
+    {
+      "id": "black-belt",
+      "path": "/entrenamiento/black-belt",
+      "sections": [
+        "Características de la certificación",
+        "Material de la certificación",
+        "Contenidos por módulo",
+        "Requisitos de certificación"
+      ]
+    },
+    {
+      "id": "upgrade-black-belt",
+      "path": "/entrenamiento/upgrade-black-belt",
+      "sections": [
+        "Características de la certificación",
+        "Material de la certificación",
+        "Contenidos por módulo"
+      ]
+    },
+    {
+      "id": "master-black-belt",
+      "path": "/entrenamiento/master-black-belt",
+      "sections": [
+        "Características de la certificación",
+        "Material de la certificación",
+        "Contenidos por módulo",
+        "Requisitos de certificación",
+        "Prerrequisitos de certificación"
+      ]
+    },
+    {
+      "id": "calendario",
+      "path": "/entrenamiento/calendario",
+      "sections": ["Modalidades", "Entrenamientos a la medida"]
+    },
+    {
+      "id": "quienes-somos",
+      "path": "/quienes-somos",
+      "sections": [
+        "Nuestras raíces",
+        "Nuestra trayectoria",
+        "La solución está dentro de su empresa",
+        "Nuestros principios básicos",
+        "Presencia global con un impacto local",
+        "Mensaje del director"
+      ]
+    },
+    {
+      "id": "contacto",
+      "path": "/contacto",
+      "sections": []
+    },
+    {
+      "id": "aviso-de-privacidad",
+      "path": "/aviso-de-privacidad",
+      "sections": [
+        "Responsable de sus datos",
+        "Datos que recabamos",
+        "Para qué usamos sus datos",
+        "Proveedores y transferencias",
+        "Derechos ARCO y revocación del consentimiento",
+        "Cookies y analítica",
+        "Cambios a este aviso"
+      ]
+    }
+  ]
+}

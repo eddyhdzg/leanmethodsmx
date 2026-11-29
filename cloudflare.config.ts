@@ -1,6 +1,7 @@
 import { bindings, defineConfig, triggers } from "cf/config";
 import { leadMailVars, parseBuildEnv } from "./src/lib/build-env.ts";
 import { OBSERVABILITY } from "./src/lib/observability.ts";
+import { workerFirstPaths } from "./src/lib/redirects.ts";
 // The module itself, not a path, so `cf workers types` knows its exports. The
 // loader turns this into the path; the Worker's code does not run here.
 import * as entrypoint from "./src/server" with { type: "cf-worker" };
@@ -118,9 +119,14 @@ export default defineConfig((ctx) => {
       // deploy without the block turns observability off. Releases re-apply
       // it (src/lib/observability.ts).
       observability: OBSERVABILITY,
+      // Static files answer first, except these: the old WordPress URLs,
+      // which the Worker 301s, and `/` for the old `/?sitemap.xml`
+      // (src/lib/redirects.ts). The Worker serves `/` itself from ASSETS.
+      assets: { runWorkerFirst: workerFirstPaths() },
       triggers: preview ? [] : [LEAD_RETRY],
       env: {
         DEPLOY_ENV: bindings.text(preview ? "preview" : "production"),
+        ASSETS: bindings.assets(),
         DB: bindings.d1({
           name: "leanmethodsmx",
           id: "588df4bb-5601-4580-9945-24190dc24e39",

@@ -1,21 +1,21 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { ComingSoon } from "@/components/coming-soon";
-import { pageHead } from "@/lib/seo/head";
-import { m } from "@/paraglide/messages.js";
-import { getLocale } from "@/paraglide/runtime.js";
+import { ClientLogos } from "@/components/content/client-logos";
+import { ContentPage } from "@/components/content/content-page";
+import { Testimonials } from "@/components/content/testimonials";
+import { loadPage, pageHead } from "@/content/page-data";
 
-// A placeholder until brief 02 writes this page.
 export const Route = createFileRoute("/quienes-somos")({
-  head: () =>
-    pageHead({
-      path: "/quienes-somos",
-      locale: getLocale(),
-      title: m.nav_about(),
-      description: m.about_description(),
-    }),
+  loader: () => loadPage("quienes-somos"),
+  head: ({ loaderData }) => pageHead(loaderData),
   component: QuienesSomos,
 });
 
 function QuienesSomos() {
-  return <ComingSoon title={m.nav_about()} />;
+  const data = Route.useLoaderData();
+  return (
+    <ContentPage data={data}>
+      <Testimonials items={data.testimonials} />
+      <ClientLogos />
+    </ContentPage>
+  );
 }

@@ -200,7 +200,7 @@ test("a menu chunk that fails to load reloads the page instead of breaking it", 
   await reloaded;
   await expect(page.getByRole("banner")).toBeVisible();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-    "Cada problema tiene una solución."
+    "Cada problema tiene una solución"
   );
 });
 
