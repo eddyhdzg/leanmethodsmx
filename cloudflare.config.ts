@@ -41,6 +41,18 @@ const TURNSTILE = flags.VITE_TURNSTILE_SITE_KEY
   ? { TURNSTILE_SECRET_KEY: bindings.secret() }
   : NONE;
 
+/**
+ * /admin (brief 05): the Better Auth key, the allowlist (comma-separated
+ * addresses, a secret so no address is ever in this public repo or a build
+ * log) and the Analytics Read token. Declared, so a release refuses to
+ * upload without them.
+ */
+const ADMIN_SECRETS = {
+  BETTER_AUTH_SECRET: bindings.secret(),
+  ADMIN_EMAILS: bindings.secret(),
+  CF_ANALYTICS_API_TOKEN: bindings.secret(),
+};
+
 /** Email Sending: the binding exists only when CF_SEND_EMAIL=1. */
 const EMAIL = flags.CF_SEND_EMAIL
   ? {
@@ -52,8 +64,9 @@ const EMAIL = flags.CF_SEND_EMAIL
   : NONE;
 
 /**
- * Rate limiters. A namespace id is unique across the ACCOUNT, not the Worker:
- * eddyhdzg, on the same account, uses 1 and 2, so this repo starts at 1001.
+ * The lead form's rate limiter. A namespace id is unique across the ACCOUNT,
+ * not the Worker: eddyhdzg, on the same account, uses 1 and 2; this repo
+ * holds 1001 (here), 5001 and 5002 (auth and pageviews, below).
  * The binding counts per minute at most (period 10 or 60); the 10-minute
  * window on leads is a D1 count (src/server/leads.ts).
  */
@@ -114,12 +127,24 @@ export default defineConfig((ctx) => {
         // The deployed version, reported by /api/health for the smoke.
         CF_VERSION_METADATA: bindings.versionMetadata(),
         LEAD_RATE_LIMITER,
+        // Magic-link requests and redeems: 10 a minute per IP. Namespaces
+        // are account-wide, and eddyhdzg already holds 1 and 2.
+        AUTH_RATE_LIMITER: bindings.rateLimit({
+          namespace: "5001",
+          simple: { limit: 10, period: 60 },
+        }),
+        // Pageview rows: 60 a minute per IP, so a loop cannot fill the
+        // shared D1 (src/server/pageview.ts).
+        PAGEVIEW_RATE_LIMITER: bindings.rateLimit({
+          namespace: "5002",
+          simple: { limit: 60, period: 60 },
+        }),
         ...EMAIL,
         // A preview never gets the real lead inboxes, only
         // LEAD_TEST_RECIPIENT (leadMailVars in src/lib/build-env.ts).
         ...leadInboxes(preview),
         // Secrets are production only (see above).
-        ...(preview ? NONE : TURNSTILE),
+        ...(preview ? NONE : { ...TURNSTILE, ...ADMIN_SECRETS }),
       },
     },
   };

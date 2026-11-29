@@ -3,8 +3,9 @@ import { z } from "zod";
 /**
  * The Worker's runtime env, validated. The generated `Env` type is static (it
  * reads cloudflare.config.ts's type, not the flags), so a binding behind a flag
- * (EMAIL, TURNSTILE_SECRET_KEY, the lead inboxes) is missing from it. This
- * schema types those as optional and checks the values at runtime.
+ * (EMAIL, TURNSTILE_SECRET_KEY, the lead inboxes, the admin secrets) is missing
+ * from it. This schema types those as optional and checks the values at
+ * runtime.
  */
 function isD1(value: unknown): value is D1Database {
   return (
@@ -40,11 +41,12 @@ const ServerEnvSchema = z.object({
     .object({ id: z.string(), tag: z.string() })
     .partial()
     .optional(),
-  // Bursts on /api/lead: 5 a minute per address (src/server/leads.ts).
-  LEAD_RATE_LIMITER: z.custom<RateLimit>(
-    isRateLimit,
-    "LEAD_RATE_LIMITER must be a rate limit binding"
-  ),
+  // Bursts on /api/lead, 5 a minute per address (src/server/leads.ts).
+  // cloudflare.config.ts always binds it; optional like the others, so an
+  // env without it reads as "no burst limit", never as a crash.
+  LEAD_RATE_LIMITER: z
+    .custom<RateLimit>(isRateLimit, "LEAD_RATE_LIMITER must be a rate limit")
+    .optional(),
   TURNSTILE_SECRET_KEY: z.string().min(1).optional(),
   // Cloudflare Email Sending, only with CF_SEND_EMAIL=1.
   EMAIL: z
@@ -55,6 +57,23 @@ const ServerEnvSchema = z.object({
   LEAD_BCC: z.email().optional(),
   // The only inbox a preview may mail.
   LEAD_TEST_RECIPIENT: z.email().optional(),
+  // /admin (brief 05). Secrets, so a preview has them only once CI PUTs
+  // them; without one the feature reads as off, never as a crash.
+  BETTER_AUTH_SECRET: z.string().min(32).optional(),
+  // Comma-separated addresses. Only src/lib/roles.ts reads it.
+  ADMIN_EMAILS: z.string().optional(),
+  CF_ANALYTICS_API_TOKEN: z.string().min(1).optional(),
+  // Magic links, 10 a minute per IP (src/server/auth.ts).
+  AUTH_RATE_LIMITER: z
+    .custom<RateLimit>(isRateLimit, "AUTH_RATE_LIMITER must be a rate limit")
+    .optional(),
+  // Pageview rows, 60 a minute per IP (src/server/pageview.ts).
+  PAGEVIEW_RATE_LIMITER: z
+    .custom<RateLimit>(
+      isRateLimit,
+      "PAGEVIEW_RATE_LIMITER must be a rate limit"
+    )
+    .optional(),
 });
 
 export type ServerEnv = z.infer<typeof ServerEnvSchema>;

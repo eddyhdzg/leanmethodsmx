@@ -34,6 +34,7 @@ account, `109e7b284e1891b3a16c1a649f5f3143`, pinned in the config.
 | **Tailwind 4**     | Styling, semantic tokens in `src/styles/app.css`                                                 | [docs](https://tailwindcss.com)    |
 | **Paraglide JS**   | i18n: `es` at `/`, `en` at `/en` behind `FEATURE_EN`                                             | [docs](https://inlang.com/m/gerre34r/library-inlang-paraglideJs) |
 | **Fontsource**     | Self-hosted Montserrat (UI), Nunito Sans (body), Newsreader italic (display)                     | [docs](https://fontsource.org)     |
+| **TanStack Query** | /admin reads its server functions (brief 05)                                                     | [docs](https://tanstack.com/query) |
 
 Briefs add only what they need: TanStack Query and Form (05, 04), the Command
 palette (03), Better Auth (05). The lead form (04) needed neither: native
@@ -45,6 +46,7 @@ Turnstile loaded from Cloudflare only when the form nears the viewport.
 |             |                                                   |                                  |
 | ----------- | ------------------------------------------------- | -------------------------------- |
 | **Drizzle** | ORM and `drizzle-kit generate` for `migrations/`  | [docs](https://orm.drizzle.team) |
+| **Better Auth** | /admin magic-link sign-in, sessions in D1 (brief 05) | [docs](https://www.better-auth.com) |
 | **Zod**     | Content schemas, env, every request body          | [docs](https://zod.dev)          |
 
 ## Tooling

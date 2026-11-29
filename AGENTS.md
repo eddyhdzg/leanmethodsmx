@@ -23,7 +23,8 @@ their installed sources or docs before framework work, never guess an API.
 | `src/components/`         | React components; `ui/` is shadcn on Base UI (`components.json`)                        |
 | `src/content/`            | Zod schemas for Page, Program, Cohort, the seeded fixtures, and the cohort date rules  |
 | `src/server/`             | Worker-only code: env, D1 + Drizzle, handlers. Tested inside workerd                    |
-| `src/lib/`                | Shared helpers: `cn`, public env, locale helpers                                        |
+| `src/lib/`                | Shared helpers: `cn`, public env, locale helpers, the admin roles and pageview rules    |
+| `src/hooks/`              | React hooks: the pageview beacon                                                        |
 | `src/styles/app.css`      | Tailwind 4 theme: the brand and shadcn tokens, light first                              |
 | `messages/`, `project.inlang/` | Paraglide catalog, one JSON per locale. `src/paraglide/` is generated, not committed |
 | `migrations/`             | D1 migrations from `pnpm db:generate`. The release applies them                         |
@@ -124,8 +125,17 @@ Git and PRs:
   turn that off.
 - Drizzle's `db.transaction()` fails on D1 ("Failed query: begin"); use
   `db.batch([...])`.
+- A preview shares production's D1, so it cannot use a table its own PR adds
+  until the release migrates it after the merge.
+- The /admin allowlist is the `ADMIN_EMAILS` secret, read only by
+  `roleForEmail` (`src/lib/roles.ts`). Never commit an address.
+- Better Auth reads `NODE_ENV` at runtime, which workerd leaves empty, so
+  `src/server/auth.ts` sets secure cookies itself. Its session cookie is
+  `__Secure-better-auth.session_token` on deployed Workers and
+  `better-auth.session_token` on `pnpm dev`.
 - A rate limiter's `namespace` is unique across the Cloudflare account, and
-  eddyhdzg uses 1 and 2 on this one: this repo's start at 1001
+  eddyhdzg uses 1 and 2 on this one. This repo holds 1001 (leads), 5001
+  (auth) and 5002 (pageviews); a new limiter takes an unused number
   (`cloudflare.config.ts`).
 - URLs have no trailing slash. Prerender writes `page.html`
   (`autoSubfolderIndex: false` in vite.config.ts) so the asset router serves

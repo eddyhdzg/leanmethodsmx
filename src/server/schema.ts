@@ -2,24 +2,130 @@ import { index, integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
 
 /**
  * The D1 schema, in Drizzle. `pnpm db:generate` turns changes here into a
- * migration in migrations/. Brief 05 adds the Better Auth tables and
- * `pageviews`.
+ * migration in migrations/.
  *
- * Same conventions as eddyhdzg: ids are uuid TEXT, timestamps are ISO-8601
- * TEXT in UTC (`toISOString()`), so text order is time order.
+ * Every query gets an index (D1 bills rows scanned), and the index lives next
+ * to the table it serves.
  */
 
+// Better Auth (brief 05, src/server/auth.ts). The property keys are Better
+// Auth's field names, so its Drizzle adapter maps them as they are; the
+// columns are snake_case. The indexes are the ones Better Auth marks: every
+// lookup it makes besides the primary and unique keys.
+const createdAt = () =>
+  integer("created_at", { mode: "timestamp_ms" }).notNull();
+const updatedAt = () =>
+  integer("updated_at", { mode: "timestamp_ms" }).notNull();
+
+export const user = sqliteTable("user", {
+  id: text("id").primaryKey(),
+  name: text("name").notNull(),
+  email: text("email").notNull().unique(),
+  emailVerified: integer("email_verified", { mode: "boolean" })
+    .notNull()
+    .default(false),
+  image: text("image"),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+});
+
+export const session = sqliteTable(
+  "session",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    token: text("token").notNull().unique(),
+    expiresAt: integer("expires_at", { mode: "timestamp_ms" }).notNull(),
+    ipAddress: text("ip_address"),
+    userAgent: text("user_agent"),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [index("session_by_user_id").on(t.userId)]
+);
+
+export const account = sqliteTable(
+  "account",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    accountId: text("account_id").notNull(),
+    providerId: text("provider_id").notNull(),
+    accessToken: text("access_token"),
+    refreshToken: text("refresh_token"),
+    idToken: text("id_token"),
+    accessTokenExpiresAt: integer("access_token_expires_at", {
+      mode: "timestamp_ms",
+    }),
+    refreshTokenExpiresAt: integer("refresh_token_expires_at", {
+      mode: "timestamp_ms",
+    }),
+    scope: text("scope"),
+    password: text("password"),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [index("account_by_user_id").on(t.userId)]
+);
+
+// A row per magic link asked for. Every redeem looks it up by identifier.
+export const verification = sqliteTable(
+  "verification",
+  {
+    id: text("id").primaryKey(),
+    identifier: text("identifier").notNull(),
+    value: text("value").notNull(),
+    expiresAt: integer("expires_at", { mode: "timestamp_ms" }).notNull(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [index("verification_by_identifier").on(t.identifier)]
+);
+
 /**
- * One row per inquiry from the lead form (brief 04). It is written before the
- * email goes out, so a failed send never loses a lead: `notified` stays false
- * and the production cron retries it (src/server/leads.ts). `attempts`
- * counts every send tried, the first one included.
+ * First-party page views (POST /api/pv, src/server/pageview.ts), so /admin
+ * can count unique visitors without the owners' own visits. `visitor` is a
+ * truncated SHA-256 of the `pv_vid` cookie, never the cookie itself. `ts` is
+ * ISO-8601 in UTC, so text order is time order. Every stat reads a `ts`
+ * range, hence the one index.
+ */
+export const pageviews = sqliteTable(
+  "pageviews",
+  {
+    id: text("id")
+      .primaryKey()
+      .$defaultFn(() => crypto.randomUUID()),
+    ts: text("ts")
+      .notNull()
+      .$defaultFn(() => new Date().toISOString()),
+    path: text("path").notNull(),
+    locale: text("locale").notNull(),
+    referrer: text("referrer"),
+    country: text("country"),
+    visitor: text("visitor").notNull(),
+    isOwner: integer("is_owner", { mode: "boolean" }).notNull().default(false),
+  },
+  (t) => [index("pageviews_by_ts").on(t.ts)]
+);
+
+/**
+ * One row per inquiry from the lead form (brief 04, src/server/leads.ts). It
+ * is written while the email goes out, and either one keeps the lead: a
+ * failed send leaves `notified` false and the production cron retries it.
+ * `attempts` counts every send tried, the first one included. `ts` is
+ * ISO-8601 in UTC, like `pageviews.ts`.
  *
  * `deploy_env` is where the lead came from. Production and every PR preview
  * share this database, and the cron retries production rows only, so a
- * preview's test lead can never reach the real inbox. `ip_hash` is a SHA-256
- * of the sender's address (never the address itself) for the 10-minute
- * per-address limit.
+ * preview's test lead can never reach the real inbox (and /admin counts
+ * production rows only). `ip_hash` backs the 10-minute per-address limit: a
+ * SHA-256 of the IPv4 address or the IPv6 /64, not the address in clear. An
+ * IPv4 hash can be reversed by brute force, so it is personal data like the
+ * rest of the row.
  */
 export const leads = sqliteTable(
   "leads",

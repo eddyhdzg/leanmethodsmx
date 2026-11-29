@@ -15,8 +15,10 @@ laptop runs a remote D1 command.
 
 Repository settings, Secrets and variables, Actions. Without the first two
 secrets, `pr-preview.yml` and `release.yml` end green with a notice and deploy
-nothing. All are set except `GOOGLE_SERVICE_ACCOUNT_JSON` and
-`LEAD_TEST_RECIPIENT`.
+nothing. All are set except `GOOGLE_SERVICE_ACCOUNT_JSON`,
+`LEAD_TEST_RECIPIENT` and `ADMIN_EMAILS` (new with brief 05). Production
+declares `BETTER_AUTH_SECRET`, `ADMIN_EMAILS` and `CF_ANALYTICS_API_TOKEN`, so
+a release refuses to upload until all three are set.
 
 | Name                          | Kind     | What                                                                 | Read by |
 | ----------------------------- | -------- | -------------------------------------------------------------------- | ------- |
@@ -25,12 +27,13 @@ nothing. All are set except `GOOGLE_SERVICE_ACCOUNT_JSON` and
 | `TURNSTILE_SECRET_KEY`        | secret   | The widget's secret, never in the repo                               | Worker secret |
 | `BETTER_AUTH_SECRET`          | secret   | Magic-link sessions (brief 05)                                       | Worker secret |
 | `CF_ANALYTICS_API_TOKEN`      | secret   | RUM numbers on /admin (brief 05)                                     | Worker secret |
+| `ADMIN_EMAILS`                | secret   | Comma-separated addresses that may open /admin (brief 05). A secret, so no address is in the repo or a build log | Worker secret |
 | `GOOGLE_SERVICE_ACCOUNT_JSON` | secret   | Docs and Sheet sync (brief 02). Not set yet; the sync skips without it | brief 02's workflow |
 | `TURNSTILE_SITE_KEY`          | variable | `0x4AAAAAAGX6EDQCuHjMIuyA`, becomes `VITE_TURNSTILE_SITE_KEY`        | builds |
 | `CF_SEND_EMAIL`               | variable | `1` adds the `EMAIL` binding                                         | builds |
 | `LEAD_RECIPIENT`, `LEAD_BCC`  | variable | Production's lead inbox and its backup copy                          | production builds only |
 | `LEAD_TEST_RECIPIENT`         | variable | The only inbox a preview may mail. Unset: previews only log leads    | preview builds only |
-| `CF_WEB_ANALYTICS_TOKEN`      | variable | Web Analytics beacon token (brief 05)                                | brief 05 |
+| `CF_WEB_ANALYTICS_TOKEN`      | variable | Web Analytics beacon token (brief 05), `d689373c557c4fa1958f3eaddde29620` | production builds only |
 | `FEATURE_EN`                  | variable | `true` once English ships (M3)                                       | builds |
 
 The D1 database id is pinned in `cloudflare.config.ts` and `release.yml`, not
@@ -39,7 +42,8 @@ read from a variable, so nothing can point a migration at another database.
 ## Secrets
 
 `scripts/push-secrets.mjs` holds the list of Worker secrets
-(`TURNSTILE_SECRET_KEY`, `BETTER_AUTH_SECRET`, `CF_ANALYTICS_API_TOKEN`) and
+(`TURNSTILE_SECRET_KEY`, `BETTER_AUTH_SECRET`, `CF_ANALYTICS_API_TOKEN`,
+`ADMIN_EMAILS`) and
 is the only path they take, in CI only:
 
 - **Production**: the release writes them to a `--secrets-file` (mode 0600,
@@ -71,6 +75,9 @@ Worker whose PR is closed (`scripts/sweep-preview-workers.mjs`). A PR whose
 state cannot be read keeps its preview.
 
 A preview binds the production D1. It is a new URL, never a new database.
+So a preview cannot use a table its own PR adds: production's D1 gets it only
+when the release migrates after the merge. Until then that PR's preview reads
+the feature as unavailable (brief 05's sign-in, pageviews).
 
 ## Production
 
@@ -131,13 +138,13 @@ Previews never email `LEAD_RECIPIENT` or `LEAD_BCC`, twice over:
 Tests cover both, and `/api/health` reports `leads: inbox | test-inbox | log`
 (never an address), which the preview smoke asserts is not `inbox`.
 
-A preview binds production's D1 but never migrates it, so a PR that adds a
-table (this one added `leads`) cannot write to it until the release applies
-the migration. Until then the preview logs each lead and still answers 200.
+Until the release creates `leads` (see [Previews](#previews)), a preview
+cannot store its leads: without `LEAD_TEST_RECIPIENT` it logs each one and
+answers 200; with it, a send that also fails answers 500.
 
-The rate limiter's `namespace` is unique across the Cloudflare account, not
-the Worker: eddyhdzg uses 1 and 2 on the same account, this repo starts at
-1001.
+Rate limiter namespaces are unique across the Cloudflare account, not the
+Worker: eddyhdzg uses 1 and 2 on the same account; this repo holds 1001
+(leads), 5001 (auth) and 5002 (pageviews).
 
 ## Migrations
 
@@ -156,8 +163,10 @@ home page is Spanish HTML with a title, its stylesheet holds compiled
 utilities and self-hosted fonts, `/api/health` reaches D1 and reports the
 expected `DEPLOY_ENV` and version (and, on a preview, that leads never route
 to the real inbox), `/contacto` serves the form and `/api/lead` refuses an
-empty body with a 400 (nothing is stored or sent), unknown paths are 404, and
-`/en/` follows `FEATURE_EN`. It retries while isolates settle.
+empty body with a 400 (nothing is stored or sent), a signed-out `/admin`
+redirects to `/admin/entrar` (so it is never a static file) and that page is
+`noindex`, unknown paths are 404, and `/en/` follows `FEATURE_EN`. It retries
+while isolates settle.
 
 ## Rollback
 
@@ -196,4 +205,8 @@ Optional features stay off until their flag is set at build time
   `/en/api` included, is the Spanish 404 (`src/server.ts`).
 - **At M4** (domain move): set `workersDev` and `previewUrls` to `false` and
   add the domain in `cloudflare.config.ts`; the next release applies them
-  (step 6 above).
+  (step 6 above). Add the domain to `AUTH_ALLOWED_HOSTS`
+  (`src/server/auth.ts`) and `OWN_HOSTS`
+  (`src/server/admin/cloudflare-analytics.ts`), and give it a Web Analytics
+  site. The Cache API that holds /admin's numbers for 5 minutes only stores
+  on a custom domain, so it starts working then.

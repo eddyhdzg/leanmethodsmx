@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { leadMailVars, parseBuildEnv } from "./build-env";
+import { leadMailVars, parseBuildEnv, webAnalyticsToken } from "./build-env";
+
+// Web Analytics' public beacon token (docs/sop/deploy.md).
+const BEACON_TOKEN = "d689373c557c4fa1958f3eaddde29620";
 
 const INBOXES = {
   LEAD_RECIPIENT: "leads@example.com",
@@ -17,6 +20,7 @@ describe("parseBuildEnv", () => {
       LEAD_RECIPIENT: null,
       LEAD_BCC: null,
       LEAD_TEST_RECIPIENT: null,
+      CF_WEB_ANALYTICS_TOKEN: null,
     });
   });
 
@@ -28,6 +32,7 @@ describe("parseBuildEnv", () => {
         VITE_TURNSTILE_SITE_KEY: " 0x4AAAAAAGX6EDQCuHjMIuyA ",
         PR_NUMBER: "12",
         ...INBOXES,
+        CF_WEB_ANALYTICS_TOKEN: BEACON_TOKEN,
       })
     ).toEqual({
       FEATURE_EN: true,
@@ -35,6 +40,7 @@ describe("parseBuildEnv", () => {
       VITE_TURNSTILE_SITE_KEY: "0x4AAAAAAGX6EDQCuHjMIuyA",
       PR_NUMBER: "12",
       ...INBOXES,
+      CF_WEB_ANALYTICS_TOKEN: BEACON_TOKEN,
     });
   });
 
@@ -55,6 +61,24 @@ describe("parseBuildEnv", () => {
     expect(() => parseBuildEnv({ FEATURE_EN: "yes" })).toThrow();
     expect(() => parseBuildEnv({ PR_NUMBER: "abc" })).toThrow();
     expect(() => parseBuildEnv({ LEAD_BCC: "not-an-address" })).toThrow();
+    expect(() =>
+      parseBuildEnv({ CF_WEB_ANALYTICS_TOKEN: "not-a-token" })
+    ).toThrow();
+  });
+});
+
+describe("webAnalyticsToken", () => {
+  it("puts the beacon in production builds", () => {
+    const env = parseBuildEnv({ CF_WEB_ANALYTICS_TOKEN: BEACON_TOKEN });
+    expect(webAnalyticsToken(env)).toBe(BEACON_TOKEN);
+  });
+
+  it("never puts it in a preview, whose visits are testing", () => {
+    const env = parseBuildEnv({
+      CF_WEB_ANALYTICS_TOKEN: BEACON_TOKEN,
+      PR_NUMBER: "12",
+    });
+    expect(webAnalyticsToken(env)).toBeNull();
   });
 });
 

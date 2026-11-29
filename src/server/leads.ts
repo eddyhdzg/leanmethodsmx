@@ -128,6 +128,16 @@ async function passesTurnstile(
   return result.success;
 }
 
+/** The binding's minute: 5 requests per address. */
+async function overBurstLimit(env: ServerEnv, key: string): Promise<boolean> {
+  if (!env.LEAD_RATE_LIMITER) {
+    log("lead.limiter_off", { reason: "no LEAD_RATE_LIMITER binding" });
+    return false;
+  }
+  const { success } = await env.LEAD_RATE_LIMITER.limit({ key });
+  return !success;
+}
+
 /**
  * Accepted leads from this address in the last 10 minutes, at most the limit.
  * Fails open: if D1 cannot answer, the insert decides what happens next.
@@ -256,8 +266,7 @@ export async function handleLeadRequest(
     return reply(400, "invalid", [...new Set(fields)]);
   }
   const ip = clientIp(request);
-  const { success } = await env.LEAD_RATE_LIMITER.limit({ key: ip });
-  if (!success) {
+  if (await overBurstLimit(env, ip)) {
     return reply(429, "rate_limited");
   }
   const token = parsed.data.turnstileToken;
