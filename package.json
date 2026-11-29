@@ -11,6 +11,7 @@
     "e2e": "pnpm with-env playwright test",
     "fix": "ultracite fix",
     "i18n": "paraglide-js compile --project ./project.inlang --outdir ./src/paraglide --strategy url baseLocale",
+    "icons": "node scripts/generate-icons.ts",
     "knip": "knip",
     "lint": "biome check .",
     "lint:fix": "biome check --write .",
