@@ -1,0 +1,60 @@
+import { fileURLToPath } from "node:url";
+import { cloudflareTest, readD1Migrations } from "@cloudflare/vitest-plugin";
+import { defineConfig } from "vitest/config";
+
+const alias = { "@": fileURLToPath(new URL("./src", import.meta.url)) };
+// Every build today has English off (vite.config.ts defines the same global).
+const define = { __FEATURE_EN__: "false" };
+
+// The migrations the release applies to production, applied here to a local
+// D1 (test/apply-migrations.ts), so a test exercises the DDL that ships.
+const migrations = await readD1Migrations(
+  fileURLToPath(new URL("./migrations", import.meta.url))
+);
+
+export default defineConfig({
+  test: {
+    projects: [
+      {
+        // Worker code, inside workerd, with the bindings cloudflare.config.ts
+        // declares.
+        resolve: { alias },
+        define,
+        plugins: [
+          cloudflareTest({
+            config: "./cloudflare.config.ts",
+            // Bindings from the deploy config; the entry is a stub
+            // (test/worker.ts) because Start's needs its build plugins.
+            main: "./test/worker.ts",
+            // Never the real database: tests write rows.
+            remoteBindings: false,
+            miniflare: { bindings: { TEST_MIGRATIONS: migrations } },
+          }),
+        ],
+        test: {
+          name: "worker",
+          include: ["src/server/**/*.test.{ts,tsx}"],
+          setupFiles: ["./test/apply-migrations.ts"],
+          // vitest 5 ships each file's cached module graph to workerd in one
+          // WebSocket message, which dies past 32 MiB
+          // (cloudflare/workers-sdk#16349). Off before the suite grows.
+          fsModuleCache: false,
+        },
+      },
+      {
+        // Pure code in Node. scripts/tz-test.sh runs this project under three
+        // time zones.
+        resolve: { alias },
+        define,
+        test: {
+          name: "unit",
+          include: ["src/**/*.test.{ts,tsx}"],
+          exclude: ["src/server/**"],
+          environment: "node",
+          // Every run reads the code fresh (sop.sh asserts uncached counts).
+          fsModuleCache: false,
+        },
+      },
+    ],
+  },
+});

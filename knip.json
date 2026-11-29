@@ -1,0 +1,11 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "entry": [
+    "cloudflare.config.ts",
+    "test/worker.ts",
+    "scripts/*.{mjs,ts}",
+    "src/components/ui/*.tsx",
+    "src/content/schema.ts",
+    "src/content/fixtures.ts"
+  ]
+}

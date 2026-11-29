@@ -1,0 +1,50 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+
+  // Second linter next to Biome: oxlint's `correctness` category (real bugs,
+  // near-zero false positives), the complexity cap, and @shadcn/lint's
+  // Tailwind class checks. Style stays Biome's call.
+  "jsPlugins": ["@shadcn/lint"],
+
+  "categories": {
+    "correctness": "error",
+    "suspicious": "off",
+    "pedantic": "off",
+    "perf": "off",
+    "style": "off",
+    "restriction": "off",
+    "nursery": "off"
+  },
+
+  "settings": {
+    // The `ui` alias in components.json, so `@/components/ui/button` counts as
+    // a design-system component.
+    "shadcn": { "ui": "@/components/ui" }
+  },
+
+  "ignorePatterns": [
+    "**/public/**",
+    "**/node_modules/**",
+    "**/.cloudflare/**",
+    "**/routeTree.gen.ts",
+    "**/src/paraglide/**"
+  ],
+
+  "rules": {
+    "no-unused-vars": [
+      "error",
+      {
+        "ignoreRestSiblings": true,
+        "argsIgnorePattern": "^_",
+        "varsIgnorePattern": "^_",
+        "caughtErrorsIgnorePattern": "^_"
+      }
+    ],
+    // A class Tailwind cannot generate is a style that silently never exists.
+    "shadcn/no-unknown-classes": "error",
+    // Semantic tokens only (AGENTS.md): no raw palette colors in classes.
+    "shadcn/no-raw-colors": "error",
+    // Every function at cyclomatic complexity 15 or lower.
+    "complexity": ["error", { "max": 15 }]
+  }
+}
