@@ -3,6 +3,9 @@
 /** English routes on (M3). vite.config.ts `define`, from src/lib/build-env.ts. */
 declare const __FEATURE_EN__: boolean;
 
+/** PUBLIC_CONTACT, validated (vite.config.ts `define`, src/lib/build-env.ts). */
+declare const __CONTACT__: import("./content/schema").Contact | null;
+
 /** Web Analytics beacon token, production builds only (webAnalyticsToken). */
 declare const __CF_WEB_ANALYTICS_TOKEN__: string | null;
 

@@ -16,7 +16,8 @@ import { NotFound } from "@/components/not-found";
 import { RouteError } from "@/components/route-error";
 import { usePageviewBeacon } from "@/hooks/use-pageview-beacon";
 import { HTML_LANG, isLocaleEnabled } from "@/lib/i18n";
-import { agentMeta } from "@/lib/search/agent-meta";
+import { agentMeta } from "@/lib/seo/agent";
+import { siteHead } from "@/lib/seo/head";
 import { THEME_SCRIPT } from "@/lib/theme";
 import { m } from "@/paraglide/messages.js";
 import { getLocale } from "@/paraglide/runtime.js";
@@ -52,11 +53,13 @@ export const Route = createRootRoute({
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
       { name: "theme-color", content: "#116498" },
-      // The default; each route sets its own.
+      // The default; each route sets its own (pageHead).
       { title: m.home_title() },
+      ...siteHead().meta,
       // How agents search the site (brief 03), on every page.
-      ...agentMeta(getLocale(), __SITE__.url),
+      ...agentMeta(getLocale()),
     ],
+    scripts: siteHead().scripts,
     links: [
       { rel: "stylesheet", href: appCss },
       preloadFont(nunitoSansLatin),

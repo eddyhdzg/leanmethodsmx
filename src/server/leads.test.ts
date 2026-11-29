@@ -5,6 +5,7 @@ import { getDb } from "./db";
 import { parseServerEnv } from "./env";
 import { handleLeadRequest, retryPendingLeads } from "./leads";
 import { leads, rateLimits } from "./schema";
+import { TURNSTILE_TEST_SECRET } from "./turnstile";
 
 // Against the local D1 with the shipped migrations (test/apply-migrations.ts).
 // Email, the rate limiter and siteverify are stand-ins, so no test sends mail
@@ -508,6 +509,38 @@ describe("POST /api/lead", () => {
     expect(sent[0]).not.toHaveProperty("bcc");
     const [row] = await rows();
     expect(row).toMatchObject({ deployEnv: "preview", notified: true });
+  });
+
+  it("verifies a preview's lead with Turnstile's test secret, never production's", async () => {
+    // What siteverify answers for the always-pass test keys.
+    const secrets: string[] = [];
+    const testVerdict: typeof fetch = (_input, init) => {
+      secrets.push(
+        new URLSearchParams(String(init?.body ?? "")).get("secret") ?? ""
+      );
+      return Promise.resolve(
+        Response.json({
+          success: true,
+          hostname: "example.com",
+          "error-codes": [],
+        })
+      );
+    };
+    const { mailer, sent } = fakeMailer();
+    const preview = production(mailer, {
+      DEPLOY_ENV: "preview",
+      LEAD_TEST_RECIPIENT: "qa@example.com",
+    });
+    const options = { ...OPTIONS, fetcher: testVerdict };
+    expect(
+      (await handleLeadRequest(post(VALID), preview, options)).status
+    ).toBe(200);
+    expect(sent.map((mail) => mail.to)).toEqual(["qa@example.com"]);
+    // Production verifies with its own secret and refuses that answer.
+    expect(
+      (await handleLeadRequest(post(VALID), production(mailer), options)).status
+    ).toBe(403);
+    expect(secrets).toEqual([TURNSTILE_TEST_SECRET, "the-secret"]);
   });
 
   it("only logs a preview's lead, even with the real inboxes bound by mistake", async () => {

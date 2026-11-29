@@ -1,16 +1,19 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { Hero } from "@/components/layout/hero";
+import { pageHead } from "@/lib/seo/head";
 import { m } from "@/paraglide/messages.js";
+import { getLocale } from "@/paraglide/runtime.js";
 
 // ponytail: what the lead form's consent links to, until brief 02 writes the
 // full LFPDPPP notice; on that merge, keep 02's file.
 export const Route = createFileRoute("/aviso-de-privacidad")({
-  head: () => ({
-    meta: [
-      { title: `${m.privacy_title()} | ${m.home_title()}` },
-      { name: "description", content: m.privacy_description() },
-    ],
-  }),
+  head: () =>
+    pageHead({
+      path: "/aviso-de-privacidad",
+      locale: getLocale(),
+      title: m.privacy_title(),
+      description: m.privacy_description(),
+    }),
   component: Privacy,
 });
 

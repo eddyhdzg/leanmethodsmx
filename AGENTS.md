@@ -23,7 +23,7 @@ their installed sources or docs before framework work, never guess an API.
 | `src/components/`         | React components; `ui/` is shadcn on Base UI (`components.json`), `layout/` the site shell (header, mobile menu, footer, theme) and page blocks, `search/` the search palette |
 | `src/content/`            | Zod schemas for Page, Program, Cohort, the seeded fixtures, and the cohort date rules  |
 | `src/server/`             | Worker-only code: env, D1 + Drizzle, handlers. Tested inside workerd                    |
-| `src/lib/`                | Shared helpers: `cn`, public env, locale helpers, the admin roles and pageview rules, the search index and ranking (`search/`) |
+| `src/lib/`                | Shared helpers: `cn`, public env, locale helpers, the admin roles and pageview rules. `seo/`: head tags, JSON-LD, agent files. `search/`: the search index and ranking |
 | `src/hooks/`              | React hooks: the pageview beacon, the lazy Turnstile widget of the lead form            |
 | `src/styles/app.css`      | Tailwind 4 theme: the brand and shadcn tokens, light first                              |
 | `messages/`, `project.inlang/` | Paraglide catalog, one JSON per locale. `src/paraglide/` is generated, not committed |
@@ -57,6 +57,9 @@ Code:
 - Cohort dates are calendar days in Monterrey (`src/content/cohort.ts`). Never
   read the host's day. Date code gets a test, and `pnpm test` runs it under
   UTC, America/Chicago and Australia/Sydney.
+- Every public route's head comes from `pageHead()` (`src/lib/seo/head.ts`):
+  title, description, canonical, hreflang, OG and the `.md` twin. Heads run in
+  the browser too, so pass them plain data, never the Zod content layer.
 - Spanish (es-MX) is the base locale. UI text lives in `messages/*.json`; no
   English string on a Spanish page.
 - D1 bills rows scanned: every new query gets an index or a stated reason it
@@ -151,6 +154,10 @@ Git and PRs:
   An index route (`consultoria/index.tsx`) is discovered as `/consultoria/`,
   so the prerender `filter` drops slashed paths (homes aside) and keeps the
   crawled, unslashed link.
+- Canonicals, OG cards, the sitemap, llms.txt and the `agent:endpoint` tag use
+  the build's own origin (`siteFor` in `src/lib/build-env.ts`): a preview
+  points at itself and is noindex. Public contact details come only from
+  `PUBLIC_CONTACT`; this repo is public.
 - `src/paraglide/` and `.cloudflare/` are generated (`pnpm i18n`,
   `cf workers types`) and gitignored; `src/routeTree.gen.ts` is generated and
   committed.
@@ -159,9 +166,6 @@ Git and PRs:
 - cmdk's own `Command.Dialog` throws: `vite.config.ts` aliases its Radix
   Dialog to `src/lib/radix-dialog-stub.ts`. Use `CommandDialog` from
   `src/components/ui/command.tsx` (Base UI).
-- Prerendered pages cannot read the request's host: the `agent:endpoint` tag
-  is the build's own origin (`siteFor`, `src/lib/build-env.ts`), production's
-  or the PR preview's.
 
 ## Where things live
 

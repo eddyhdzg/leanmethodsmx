@@ -25,6 +25,8 @@ const TITLE = /<title[^>]*>(?<title>[^<]+)<\/title>/u;
 const STYLESHEET = /href="(?<href>\/assets\/[^"]+\.css)"/gu;
 const UTILITY = /\.text-wordmark\s*\{/u;
 const FONT_FACE = /@font-face/u;
+const SITEMAP_LINE = /^Sitemap: https?:\/\/\S+\/sitemap\.xml$/mu;
+const DISALLOW_ALL = /^Disallow: \/$/mu;
 const FONT_URL = /url\("?(?<url>\/assets\/[^")]+\.woff2)"?\)/u;
 
 // A fresh deploy does not flip every isolate at once, and a new preview's
@@ -230,6 +232,56 @@ async function checkRouting(add) {
   );
 }
 
+// Crawlers and agents: robots.txt, llms.txt and the markdown twins.
+async function checkAgents(add) {
+  const robots = await get("/robots.txt");
+  const robotsTxt = robots.status === 200 ? await robots.text() : "";
+  add(
+    "robots.txt names an absolute sitemap",
+    SITEMAP_LINE.test(robotsTxt),
+    `${robots.status} bytes=${robotsTxt.length}`
+  );
+  const home = await get("/");
+  checkIndexing(add, robotsTxt, home.headers.get("x-robots-tag") ?? "");
+  await checkLlms(add);
+}
+
+// A preview must ask not to be indexed; production must not.
+function checkIndexing(add, robotsTxt, robotsTag) {
+  if (DEPLOY_ENV === "preview") {
+    add("preview home is noindex", robotsTag.includes("noindex"), robotsTag);
+    add(
+      "preview robots.txt disallows all",
+      DISALLOW_ALL.test(robotsTxt),
+      "Disallow: /"
+    );
+  }
+  if (DEPLOY_ENV === "production") {
+    add(
+      "production home is indexable",
+      !robotsTag.includes("noindex"),
+      robotsTag || "no X-Robots-Tag"
+    );
+  }
+}
+
+async function checkLlms(add) {
+  const llms = await get("/llms.txt");
+  const body = llms.status === 200 ? await llms.text() : "";
+  add(
+    "llms.txt links the markdown",
+    body.includes("/index.md"),
+    `${llms.status} bytes=${body.length}`
+  );
+  const md = await get("/index.md");
+  const type = md.headers.get("content-type") ?? "none";
+  add(
+    "/index.md is markdown",
+    md.status === 200 && type.startsWith("text/markdown"),
+    `${md.status} ${type}`
+  );
+}
+
 async function pass() {
   const failures = [];
   const add = (name, ok, detail) => {
@@ -247,6 +299,7 @@ async function pass() {
     await checkAuthLimiter(add);
     await checkSearch(add);
     await checkRouting(add);
+    await checkAgents(add);
   } catch (error) {
     failures.push(`threw: ${error}`);
   }

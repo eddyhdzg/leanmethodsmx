@@ -7,13 +7,16 @@ import viteReact from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 import { imagetools } from "vite-imagetools";
 import { searchIndex } from "./scripts/build-search-index.ts";
+import { ogImages } from "./scripts/og-images.ts";
 import {
   parseBuildEnv,
   siteFor,
+  turnstileSiteKey,
   webAnalyticsToken,
 } from "./src/lib/build-env.ts";
 
 const buildEnv = parseBuildEnv(process.env);
+const site = siteFor(buildEnv);
 const HOME_PATH = /^\/(?:[a-z]{2}\/)?$/u;
 
 // /admin answers per request (its gate reads the session), so it is never a
@@ -38,9 +41,15 @@ export default defineConfig({
   // into strings ("false" is truthy), while a global keeps the boolean.
   define: {
     __FEATURE_EN__: JSON.stringify(buildEnv.FEATURE_EN),
+    // The public contact block (src/content/contact.ts), never in the repo.
+    __CONTACT__: JSON.stringify(buildEnv.PUBLIC_CONTACT),
     __CF_WEB_ANALYTICS_TOKEN__: JSON.stringify(webAnalyticsToken(buildEnv)),
-    // This build's origin: the `agent:endpoint` in every prerendered head.
-    __SITE__: JSON.stringify(siteFor(buildEnv)),
+    // This build's origin, and whether it may be indexed (siteFor).
+    __SITE__: JSON.stringify(site),
+    // Previews always show Turnstile's test key (turnstileSiteKey).
+    "import.meta.env.VITE_TURNSTILE_SITE_KEY": JSON.stringify(
+      turnstileSiteKey(buildEnv) ?? ""
+    ),
   },
   plugins: [
     paraglideVitePlugin({
@@ -85,7 +94,21 @@ export default defineConfig({
           !ADMIN_PATH.test(path) &&
           (HOME_PATH.test(path) || !path.endsWith("/")),
       },
+      // The agent files, written as static files (src/lib/seo/agent-files.ts
+      // answers them). The crawl from "/" finds the pages. `.md` twins stay
+      // in the Worker: no link reaches them for the crawler to follow.
+      pages: [
+        "/",
+        "/robots.txt",
+        "/sitemap.xml",
+        "/llms.txt",
+        "/llms-full.txt",
+      ].map((path) => ({ path })),
+      // Ours lists hreflang alternates and lastmod from the content.
+      sitemap: { enabled: false },
     }),
     viteReact(),
+    // After the prerender: a 1200x630 card per page, `_headers` on previews.
+    ogImages(site),
   ],
 });

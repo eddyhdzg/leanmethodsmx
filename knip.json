@@ -4,6 +4,7 @@
     "cloudflare.config.ts",
     "test/worker.ts",
     "scripts/*.{mjs,ts}",
+    "lighthouserc.mjs",
     "src/components/ui/*.tsx",
     "src/content/schema.ts",
     "src/content/fixtures.ts",

@@ -4,8 +4,8 @@ import { readContent } from "@/content/read-content";
 import type { Cohort, Page, Program } from "@/content/schema";
 import { CohortSchema, PageSchema, ProgramSchema } from "@/content/schema";
 import { PRODUCTION_URL, parseBuildEnv, siteFor } from "@/lib/build-env";
+import { agentMeta } from "@/lib/seo/agent";
 import { indexLabels } from "../../../scripts/build-search-index.ts";
-import { agentMeta } from "./agent-meta";
 import { buildSearchIndex } from "./build-index";
 import { normalize, queryTerms } from "./normalize";
 import type { SearchDoc, SearchIndex } from "./score";
@@ -264,7 +264,7 @@ describe("the site's index", () => {
 
 describe("agentMeta", () => {
   it("points agents at this build's host", () => {
-    const tags = agentMeta("es", PRODUCTION_URL);
+    const tags = agentMeta("es", { url: PRODUCTION_URL, indexable: true });
     expect(tags.map((tag) => tag.name)).toEqual([
       "agent:instructions",
       "agent:endpoint",
@@ -279,7 +279,7 @@ describe("agentMeta", () => {
 
   it("points a PR preview at its own host", () => {
     const preview = siteFor(parseBuildEnv({ PR_NUMBER: "9" }));
-    expect(agentMeta("es", preview.url)[1]?.content).toBe(
+    expect(agentMeta("es", preview)[1]?.content).toBe(
       "https://leanmethodsmx-pr-9.eddyhdzg.workers.dev/.well-known/search"
     );
   });
