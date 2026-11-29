@@ -159,15 +159,21 @@ describe("limitFirst", () => {
       "production"
     );
     expect(missing?.status).toBe(503);
+    expect(
+      await limitFirst(undefined, from("192.0.2.4"), ROUTE, "preview")
+    ).toBeNull();
+  });
+
+  it("lets the request by, everywhere, when the binding throws", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    // A binding that throws must not block every request, nor roll back
+    // every release canary (the smoke refuses a 503); limitStrictly's D1
+    // count still limits what gets through.
     const throwing = {
       limit: () => Promise.reject(new Error("rate limiter down")),
     };
     expect(
-      (await limitFirst(throwing, from("192.0.2.4"), ROUTE, "production"))
-        ?.status
-    ).toBe(503);
-    expect(
-      await limitFirst(undefined, from("192.0.2.4"), ROUTE, "preview")
+      await limitFirst(throwing, from("192.0.2.4"), ROUTE, "production")
     ).toBeNull();
   });
 });

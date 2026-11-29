@@ -124,7 +124,10 @@ shared helper, which `/api/lead` switches to once that lands. Two gates:
 
 1. `LEAD_RATE_LIMITER` (namespace 74012), 5 a minute: cheap, but approximate
    and counted per Cloudflare location, so on its own a burst can pass it.
-   Production without it answers 503 rather than run unlimited.
+   Production without it answers 503 rather than run unlimited; a binding
+   that throws is logged and lets the request on to the D1 count, which still
+   limits it, so a broken binding never blocks every request or rolls back a
+   release canary.
 2. A strict D1 count behind it: one `rate_limits` row per route, address and
    10-minute window, counted up atomically; the 6th request is a 429. The
    production cron deletes ended windows. If D1 cannot count, the request
