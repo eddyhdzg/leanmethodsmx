@@ -9,8 +9,11 @@
  * is printed (and added to the GitHub job summary) with the Doc and heading,
  * or the Sheet tab, row and column, and the run fails before writing.
  *
- * Without the secret it prints a notice and exits 0, writing nothing.
- * .github/workflows/sync-content.yml runs it and opens the pull request.
+ * Without the secret it logs exactly `skipped: no GOOGLE_SERVICE_ACCOUNT_JSON`,
+ * adds a note to the job summary and exits 0, writing nothing.
+ * .github/workflows/sync-content.yml runs it and, when the step output
+ * `synced` is true, opens the pull request (src/content/sync.test.ts runs
+ * both paths).
  */
 import { createHash, createSign } from "node:crypto";
 import {
@@ -241,15 +244,23 @@ function byDoc(problem: string, labels: Record<string, string>): string {
 
 const json = (value: unknown) => `${JSON.stringify(value, null, 2)}\n`;
 
+/** Appends to a file GitHub Actions names in `variable`, when there is one. */
+function appendTo(
+  variable: "GITHUB_OUTPUT" | "GITHUB_STEP_SUMMARY",
+  text: string
+) {
+  const file = process.env[variable];
+  if (file) {
+    appendFileSync(file, text);
+  }
+}
+
 function report(lines: string[], title: string) {
   console.error(`\n${title}\n${lines.map((line) => `  - ${line}`).join("\n")}`);
-  const summary = process.env.GITHUB_STEP_SUMMARY;
-  if (summary) {
-    appendFileSync(
-      summary,
-      `### ${title}\n\n${lines.map((line) => `- ${line}`).join("\n")}\n\n`
-    );
-  }
+  appendTo(
+    "GITHUB_STEP_SUMMARY",
+    `### ${title}\n\n${lines.map((line) => `- ${line}`).join("\n")}\n\n`
+  );
 }
 
 async function sync(serviceAccount: string) {
@@ -314,16 +325,23 @@ async function sync(serviceAccount: string) {
   );
 }
 
+const SKIPPED = "skipped: no GOOGLE_SERVICE_ACCOUNT_JSON";
+
+// An unset Actions secret arrives as "": green, by design, until it exists.
 const credentials = process.env.GOOGLE_SERVICE_ACCOUNT_JSON ?? "";
 if (credentials.trim()) {
   try {
     await sync(credentials);
+    appendTo("GITHUB_OUTPUT", "synced=true\n");
   } catch (error) {
     report([String(error)], "Content sync failed");
     process.exit(1);
   }
 } else {
-  console.log(
-    "GOOGLE_SERVICE_ACCOUNT_JSON is not set: nothing synced (CONTRIBUTING.md#setup)"
+  console.log(SKIPPED);
+  appendTo(
+    "GITHUB_STEP_SUMMARY",
+    `> [!NOTE]\n> ${SKIPPED}. Nothing was synced. Setup: CONTRIBUTING.md#setup\n`
   );
+  appendTo("GITHUB_OUTPUT", "synced=false\n");
 }

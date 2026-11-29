@@ -26,6 +26,9 @@ an email address or phone number in any page or testimonial.
    pulls them, validates the result and opens a pull request
    "📝 sincronizar textos" with a preview link. Eddy checks the preview and
    merges; the release ships it. A newer sync closes the older pull request.
+   Its checks are the CI and preview runs the sync starts on its branch;
+   GitHub also lists the pull request's own runs as awaiting approval, and
+   those can be ignored.
    GitHub pauses scheduled workflows after 60 days without activity in the
    repository: re-enable Sync content in Actions if the nightly run stops.
 2. **Email to the bot.** Alberto emails the change ("en Green Belt cambia
@@ -81,7 +84,9 @@ The message names where to fix it, for example
 
 ## Setup
 
-One time, by Eddy. Until it is done the sync ends green and does nothing.
+One time, by Eddy. Until the key exists, the sync logs
+`skipped: no GOOGLE_SERVICE_ACCOUNT_JSON`, notes it in the job summary and
+ends green.
 
 1. In a Google Cloud project, enable the **Google Docs API** and the
    **Google Sheets API**, create a service account and a JSON key.
@@ -92,10 +97,10 @@ One time, by Eddy. Until it is done the sync ends green and does nothing.
    sections (start from the page's `content/es/<page>.md`), and put each Doc
    id in `content/sources.json` under `docs`. A page without a Doc keeps its
    committed text.
-5. Add the repository secret `SYNC_PR_TOKEN`: a fine-grained token for this
-   repository with read and write access to contents and pull requests.
-   Without it the sync pull request opens, but CI and the preview only run
-   after someone pushes to it.
+5. In Settings, Actions, General, Workflow permissions, check **Allow GitHub
+   Actions to create and approve pull requests**: the sync opens its pull
+   request with the workflow's own token (no personal token), then starts CI
+   and the preview on it.
 
 Run the sync locally (writes `content/`):
 

@@ -1,12 +1,15 @@
 name: CI
 
-# Every PR and every push to main. No Cloudflare credentials: the build, the
+# Every PR and every push to main, and each branch the content sync
+# dispatches it on (sync-content.yml: a pull request GITHUB_TOKEN opens gets
+# no pull_request run of its own). No Cloudflare credentials: the build, the
 # tests and the e2e run entirely on the runner (local workerd, local D1).
 
 on:
   pull_request:
   push:
     branches: [main]
+  workflow_dispatch:
 
 concurrency:
   # One run per ref. A new push supersedes the previous run, except on main:

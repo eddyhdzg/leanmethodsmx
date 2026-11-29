@@ -15,10 +15,13 @@ laptop runs a remote D1 command.
 
 Repository settings, Secrets and variables, Actions. Without the first two
 secrets, `pr-preview.yml` and `release.yml` end green with a notice and deploy
-nothing. All are set except `GOOGLE_SERVICE_ACCOUNT_JSON`, `SYNC_PR_TOKEN`,
-`PUBLIC_CONTACT` and `ADMIN_EMAILS` (new with brief 05). Production declares
+nothing. All are set except `GOOGLE_SERVICE_ACCOUNT_JSON`, `PUBLIC_CONTACT`
+and `ADMIN_EMAILS` (new with brief 05). Production declares
 `BETTER_AUTH_SECRET`, `ADMIN_EMAILS` and `CF_ANALYTICS_API_TOKEN`, so a
-release refuses to upload until all three are set.
+release refuses to upload until all three are set. The content sync opens
+its pull requests with `GITHUB_TOKEN`, so it also needs Settings, Actions,
+General, **Allow GitHub Actions to create and approve pull requests**
+([`CONTRIBUTING.md`](../../CONTRIBUTING.md#setup)).
 
 | Name                          | Kind     | What                                                                 | Read by |
 | ----------------------------- | -------- | -------------------------------------------------------------------- | ------- |
@@ -28,8 +31,7 @@ release refuses to upload until all three are set.
 | `BETTER_AUTH_SECRET`          | secret   | Magic-link sessions (brief 05)                                       | Worker secret |
 | `CF_ANALYTICS_API_TOKEN`      | secret   | RUM numbers on /admin (brief 05)                                     | Worker secret |
 | `ADMIN_EMAILS`                | secret   | Comma-separated addresses that may open /admin (brief 05). A secret, so no address is in the repo or a build log | Worker secret |
-| `GOOGLE_SERVICE_ACCOUNT_JSON` | secret   | Docs and Sheet sync ([`CONTRIBUTING.md`](../../CONTRIBUTING.md#setup)). Unset, the sync skips | `sync-content.yml` |
-| `SYNC_PR_TOKEN`               | secret   | Fine-grained token (contents, pull requests: read and write) so the sync pull request runs CI and the preview | `sync-content.yml` |
+| `GOOGLE_SERVICE_ACCOUNT_JSON` | secret   | Docs and Sheet sync ([`CONTRIBUTING.md`](../../CONTRIBUTING.md#setup)). Unset, the sync logs `skipped: no GOOGLE_SERVICE_ACCOUNT_JSON` and ends green | `sync-content.yml` |
 | `TURNSTILE_SITE_KEY`          | variable | `0x4AAAAAAGX6EDQCuHjMIuyA`, becomes `VITE_TURNSTILE_SITE_KEY`        | builds |
 | `CF_SEND_EMAIL`               | variable | `1` adds the `EMAIL` binding                                         | builds |
 | `LEAD_RECIPIENT`, `LEAD_BCC`  | variable | Production's lead inbox and its backup copy                          | production builds only |
@@ -61,7 +63,9 @@ Empty values are skipped. Nothing pushes secrets from a laptop.
 
 ## Previews
 
-`pr-preview.yml`, on every push to a PR:
+`pr-preview.yml`, on every push to a PR, and when the content sync
+dispatches it for the pull request it opened with `GITHUB_TOKEN` (which
+starts no `pull_request` run without an approval):
 
 1. Builds with `PR_NUMBER` set, so `cloudflare.config.ts` names the Worker
    `leanmethodsmx-pr-<n>`, sets `DEPLOY_ENV=preview` and declares no secrets

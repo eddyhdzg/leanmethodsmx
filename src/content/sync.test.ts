@@ -1,3 +1,7 @@
+import { spawnSync } from "node:child_process";
+import { existsSync, mkdtempSync, readFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import type { GoogleDoc } from "./sync";
 import {
@@ -262,5 +266,57 @@ describe("docToPage", () => {
       "no title: write it with the Title style",
       "no description: write it with the Subtitle style (160 characters at most)",
     ]);
+  });
+});
+
+/** scripts/sync-content.ts as sync-content.yml runs it, given `key` as the
+ * GOOGLE_SERVICE_ACCOUNT_JSON secret (none when undefined). */
+function runSync(key: string | undefined) {
+  const dir = mkdtempSync(join(tmpdir(), "sync-content-"));
+  const summary = join(dir, "summary.md");
+  const output = join(dir, "output");
+  const run = spawnSync(process.execPath, ["scripts/sync-content.ts"], {
+    encoding: "utf8",
+    env: {
+      PATH: process.env.PATH,
+      GITHUB_STEP_SUMMARY: summary,
+      GITHUB_OUTPUT: output,
+      ...(key === undefined ? {} : { GOOGLE_SERVICE_ACCOUNT_JSON: key }),
+    },
+  });
+  const read = (file: string) =>
+    existsSync(file) ? readFileSync(file, "utf8") : "";
+  return {
+    status: run.status,
+    log: run.stdout,
+    summary: read(summary),
+    output: read(output),
+  };
+}
+
+describe("the sync without GOOGLE_SERVICE_ACCOUNT_JSON", () => {
+  // Actions passes a secret that does not exist as "".
+  it.each([
+    ["unset", undefined],
+    ["empty", ""],
+  ])(
+    "logs exactly one line, notes it in the job summary and ends green (%s)",
+    (_, key) => {
+      const run = runSync(key);
+      expect(run.log).toBe("skipped: no GOOGLE_SERVICE_ACCOUNT_JSON\n");
+      expect(run.summary).toContain(
+        "> skipped: no GOOGLE_SERVICE_ACCOUNT_JSON. Nothing was synced."
+      );
+      expect(run.output).toBe("synced=false\n");
+      expect(run.status).toBe(0);
+    }
+  );
+
+  it("fails instead of skipping when the secret is there but unreadable", () => {
+    const run = runSync("not a service account");
+    expect(run.status).toBe(1);
+    expect(run.log).not.toContain("skipped");
+    expect(run.summary).toContain("### Content sync failed");
+    expect(run.output).toBe("");
   });
 });

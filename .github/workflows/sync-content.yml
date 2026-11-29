@@ -5,16 +5,23 @@ name: Sync content
 # preview (pr-preview.yml). Nightly, or by hand: Actions, Sync content, Run
 # workflow. How Alberto edits, and what each error means: CONTRIBUTING.md.
 #
-# Until the GOOGLE_SERVICE_ACCOUNT_JSON secret exists it ends green with a
-# notice. A content problem (a Doc without a required heading, a bad date in
-# the Sheet) fails the run with the Doc and heading, or the tab and row, in
-# the job summary, and opens nothing.
+# Until the GOOGLE_SERVICE_ACCOUNT_JSON secret exists it logs
+# "skipped: no GOOGLE_SERVICE_ACCOUNT_JSON", notes it in the job summary and
+# ends green (scripts/sync-content.ts, tested in src/content/sync.test.ts). A
+# content problem (a Doc without a required heading, a bad date in the Sheet)
+# fails the run with the Doc and heading, or the tab and row, in the job
+# summary, and opens nothing.
 #
-# Each run starts from main and opens a new pull request, closing the
-# previous sync pull request: no force push, no merge conflicts. Pull
-# requests opened with the default token start no workflows, so CI and the
-# preview need the SYNC_PR_TOKEN secret (a fine-grained token: contents and
-# pull requests, read and write, on this repository).
+# Each run starts from main and opens a new pull request with GITHUB_TOKEN
+# (no personal token), closing the previous sync pull request: no force push,
+# no merge conflicts. GitHub starts no checks for a pull request that token
+# opens (its pull_request runs wait for an approval nobody needs to give), so
+# the job dispatches CI and the preview on the new branch: a dispatch always
+# runs, and its checks land on the branch's head, the pull request's. Needs
+# "Allow GitHub Actions to create and approve pull requests" (Settings,
+# Actions, General) and, on main, the workflow_dispatch of ci.yml and
+# pr-preview.yml. A sync pull request closed here keeps its preview Worker
+# until the next teardown sweep (pr-preview.yml).
 
 on:
   workflow_dispatch:
@@ -39,53 +46,41 @@ jobs:
     permissions:
       contents: write
       pull-requests: write
+      # gh workflow run: CI and the preview on the new pull request.
+      actions: write
     steps:
-      - name: Check the Google credentials
-        id: creds
-        env:
-          GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
-        run: |
-          if [ -n "$GOOGLE_SERVICE_ACCOUNT_JSON" ]; then
-            echo "ready=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "::notice title=Sync skipped::GOOGLE_SERVICE_ACCOUNT_JSON is not set. Nothing was synced. Setup: CONTRIBUTING.md#setup"
-            echo "ready=false" >> "$GITHUB_OUTPUT"
-          fi
-
       # No token left in .git/config: install and the sync script never see
       # it. Only the last step pushes, with the token in its own env.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        if: steps.creds.outputs.ready == 'true'
         with:
           ref: main
           persist-credentials: false
 
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-        if: steps.creds.outputs.ready == 'true'
 
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        if: steps.creds.outputs.ready == 'true'
         with:
           node-version: 24
           cache: pnpm
 
-      - if: steps.creds.outputs.ready == 'true'
-        run: pnpm install --frozen-lockfile
+      - run: pnpm install --frozen-lockfile
 
       # Validates exactly like the build (src/content/load.ts) and writes
-      # only what changed. Problems go to the job summary.
+      # only what changed. Problems go to the job summary. Sets `synced`.
       - name: Pull the Docs and the Sheet
-        if: steps.creds.outputs.ready == 'true'
+        id: sync
         env:
           GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
-        run: |
-          node scripts/sync-content.ts
-          pnpm exec biome format --write content
+        run: node scripts/sync-content.ts
+
+      - name: Format the synced files
+        if: steps.sync.outputs.synced == 'true'
+        run: pnpm exec biome format --write content
 
       - name: Open the pull request
-        if: steps.creds.outputs.ready == 'true'
+        if: steps.sync.outputs.synced == 'true'
         env:
-          GH_TOKEN: ${{ secrets.SYNC_PR_TOKEN || github.token }}
+          GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
@@ -95,8 +90,8 @@ jobs:
           if [ -z "$(git status --porcelain -- content public/testimonios)" ]; then
             echo "content/ already matches the Docs and the Sheet." >> "$GITHUB_STEP_SUMMARY"
             # An older sync PR now holds text the Docs no longer have.
-            for number in $previous; do
-              gh pr close "$number" --repo "$REPO" --delete-branch \
+            for old in $previous; do
+              gh pr close "$old" --repo "$REPO" --delete-branch \
                 --comment "Los textos ya coinciden con main: no hay nada que sincronizar."
             done
             exit 0
@@ -114,14 +109,17 @@ jobs:
             echo "| Cambio | Antes | Después |"
             echo "| ------ | ----- | ------- |"
             git diff --name-only HEAD~1 -- content public/testimonios |
-              sed 's/.*/| `&` | main | Docs y hoja |/'
+              sed "s/.*/| \`&\` | main | Docs y hoja |/"
             echo
             echo "Vista previa: el comentario de pr-preview en este pull request. Sincronización: ${RUN_URL}"
           } > sync-pr.md
           url=$(gh pr create --repo "$REPO" --base main --head "$branch" \
             --title "📝 sincronizar textos" --body-file sync-pr.md)
           echo "Opened ${url}" >> "$GITHUB_STEP_SUMMARY"
-          for number in $previous; do
-            gh pr close "$number" --repo "$REPO" --delete-branch \
+          gh workflow run ci.yml --repo "$REPO" --ref "$branch"
+          gh workflow run pr-preview.yml --repo "$REPO" --ref "$branch" \
+            -f pr="${url##*/}"
+          for old in $previous; do
+            gh pr close "$old" --repo "$REPO" --delete-branch \
               --comment "Reemplazado por ${url}"
           done
