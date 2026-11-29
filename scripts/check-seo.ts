@@ -1,8 +1,9 @@
 /**
  * Checks the prerendered build output for the SEO and agent-readiness
  * contract (brief 06): per-page head tags, OG cards, robots.txt, sitemap.xml,
- * llms.txt and _headers, gzipped JS per page (fails over 150 KiB, logs the 120
- * KiB target), and that the build-only fontkit and sharp ship nowhere.
+ * llms.txt and _headers, gzipped JS per page (fails over JS_GATE, 147 KiB, and
+ * logs the 120 KiB target), and that the build-only fontkit, sharp and
+ * imagetools ship nowhere.
  *
  * Usage: node scripts/check-seo.ts [assetsDir]
  */
@@ -14,10 +15,11 @@ import { parseBuildEnv, siteFor } from "../src/lib/build-env.ts";
 
 /**
  * Gzipped JS per content page. The gate fails the build; the target is brief
- * 06's goal, logged beside each page's size (production served 133 to 143 KiB
- * when the gate was set, Nov 29 2026).
+ * 06's goal, logged beside each page's size. 147 KiB: the largest page
+ * (/contacto, 144.9 KiB with the search launcher, Nov 29 2026) plus a small
+ * margin. The one JS gate: move it here, not in a second check.
  */
-const JS_GATE = 153_600;
+const JS_GATE = 150_528;
 const JS_TARGET = 122_880;
 
 /**
@@ -30,8 +32,10 @@ const BUILD_ONLY = [
   { name: "sharp", marker: "@img/sharp-" },
   { name: "fontkit", marker: "TODO: cmap format 14" },
 ];
+// Sourcemap sources: also vite-imagetools and its runtime, imagetools-core,
+// which turn `?picture` imports into AVIF and WebP at build time.
 const BUILD_ONLY_SOURCE_RE =
-  /(?:^|\/)node_modules\/(?:\.pnpm\/)?(?<name>sharp|fontkit)[@/]/u;
+  /(?:^|\/)node_modules\/(?:\.pnpm\/)?(?<name>sharp|fontkit|imagetools-core|vite-imagetools)[@/]/u;
 const PNG_SIGNATURE = "89504e470d0a1a0a";
 
 type Attrs = Partial<Record<string, string>>;
@@ -512,7 +516,7 @@ function checkBuildOnly(dir: string): void {
     }
   }
   console.log(
-    `Build-only packages (sharp, fontkit): scanned ${scripts.length} bundle files`
+    `Build-only packages (sharp, fontkit, imagetools): scanned ${scripts.length} bundle files`
   );
 }
 

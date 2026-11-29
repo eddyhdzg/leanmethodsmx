@@ -34,7 +34,7 @@ account, `109e7b284e1891b3a16c1a649f5f3143`, pinned in the config.
 | **Tailwind 4**     | Styling, semantic tokens in `src/styles/app.css`                                                 | [docs](https://tailwindcss.com)    |
 | **Paraglide JS**   | i18n: `es` at `/`, `en` at `/en` behind `FEATURE_EN`                                             | [docs](https://inlang.com/m/gerre34r/library-inlang-paraglideJs) |
 | **Fontsource**     | Self-hosted Montserrat (UI), Nunito Sans (body), Newsreader italic (display), latin and latin-ext only | [docs](https://fontsource.org)     |
-| **vite-imagetools** | AVIF and WebP at build time for `?picture` image imports (sharp underneath), shown by `ResponsiveImage` | [docs](https://github.com/JonasKruckenberg/imagetools) |
+| **vite-imagetools** | AVIF and WebP at build time for `?picture` image imports (sharp underneath), shown by `ResponsiveImage`. Build-time only: `scripts/check-seo.ts` fails if it or sharp reaches a bundle | [docs](https://github.com/JonasKruckenberg/imagetools) |
 | **TanStack Query** | /admin reads its server functions (brief 05)                                                     | [docs](https://tanstack.com/query) |
 
 Briefs add only what they need: TanStack Query and Form (05, 04), the Command

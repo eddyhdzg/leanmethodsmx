@@ -73,7 +73,8 @@ Empty values are skipped. Nothing pushes secrets from a laptop.
    (mobile, at least 95 in every category, `llms.txt` valid) against the
    preview URL, one page per template the sitemap lists (`lighthouserc.mjs`).
    The JS budget is gated on the build instead: `scripts/check-seo.ts` fails
-   any page over 150 KiB of gzipped JS and logs the 120 KiB target.
+   any page over `JS_GATE` (147 KiB of gzipped JS) and logs the 120 KiB
+   target.
 4. Writes the URL into one sticky PR comment (`<!-- pr-preview -->`).
 
 A preview never gets indexed: its build (`PR_NUMBER` set) points every
