@@ -1,0 +1,14 @@
+{
+  "$schema": "https://inlang.com/schema/inlang-message-format",
+  "home_title": "Lean Methods México",
+  "home_description": "Lean Six Sigma consulting and training, strategic planning and innovation. Green Belt, Black Belt and Master Black Belt certifications.",
+  "home_tagline": "Every problem has a solution.",
+  "home_status": "We are rebuilding our site. In the meantime, find programs, dates and contact details on the current site.",
+  "home_current_site": "Visit the current Lean Methods México site",
+  "not_found_title": "Page not found",
+  "not_found_body": "The page you are looking for does not exist or has moved.",
+  "not_found_home": "Back to home",
+  "error_title": "Something went wrong",
+  "error_body": "We could not show this page. Please try again in a few minutes.",
+  "error_home": "Back to home"
+}

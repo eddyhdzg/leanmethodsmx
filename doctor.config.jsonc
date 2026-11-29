@@ -1,0 +1,23 @@
+{
+  "$schema": "https://react.doctor/schema/config.json",
+  // Every override says why. A suppression without a reason is
+  // indistinguishable from gaming the score: fix the finding instead.
+  "ignore": {
+    // Build output and generated code, not source we write.
+    "files": [
+      "**/.cloudflare/**",
+      "**/src/paraglide/**",
+      "**/src/routeTree.gen.ts",
+      "**/node_modules/**"
+    ],
+    "overrides": [
+      {
+        // shadcn's own file layout: `buttonVariants` ships beside `Button` so
+        // a link can wear button styles. Kept as the CLI writes it so a
+        // `shadcn add` update stays a clean diff.
+        "files": ["**/src/components/ui/**"],
+        "rules": ["react-doctor/only-export-components"]
+      }
+    ]
+  }
+}

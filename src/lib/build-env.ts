@@ -1,0 +1,75 @@
+import { z } from "zod";
+
+/**
+ * Build-time flags and values, read by vite.config.ts and cloudflare.config.ts
+ * from the process env (`.env.local` locally, repository variables in CI).
+ * Parsed with Zod so a typo such as `FEATURE_EN=yes` or a malformed address
+ * fails the build instead of quietly changing what ships.
+ */
+const flag = z
+  .enum(["", "0", "1", "false", "true"])
+  .default("")
+  .transform((value) => value === "1" || value === "true");
+
+/** An unset repository variable arrives as "": that is `null`, not an error. */
+const optional = <T extends z.ZodType<string, string>>(schema: T) =>
+  z
+    .string()
+    .trim()
+    .pipe(z.union([z.literal(""), schema]))
+    .default("")
+    .transform((value) => value || null);
+
+const BuildEnvSchema = z.object({
+  /** English routes, switch and sitemap entries (M3). */
+  FEATURE_EN: flag,
+  /** Cloudflare Email Sending binding `EMAIL` (`1`). */
+  CF_SEND_EMAIL: flag,
+  /** Public Turnstile site key. Set, it also declares TURNSTILE_SECRET_KEY. */
+  VITE_TURNSTILE_SITE_KEY: optional(z.string()),
+  /** Set by pr-preview.yml: the build becomes `leanmethodsmx-pr-<n>`. */
+  PR_NUMBER: optional(
+    z.string().regex(/^[1-9]\d*$/u, "PR_NUMBER must be a pull request number")
+  ),
+  /** Where production sends each lead (brief 04). Never given to a preview. */
+  LEAD_RECIPIENT: optional(z.email()),
+  /** Production's backup copy of each lead. Never given to a preview. */
+  LEAD_BCC: optional(z.email()),
+  /** The only inbox a preview may send leads to. Unset, previews only log. */
+  LEAD_TEST_RECIPIENT: optional(z.email()),
+});
+
+export type BuildEnv = z.infer<typeof BuildEnvSchema>;
+
+export function parseBuildEnv(
+  source: Record<string, string | undefined>
+): BuildEnv {
+  return BuildEnvSchema.parse(source);
+}
+
+export interface LeadMailVars {
+  LEAD_BCC: string | null;
+  LEAD_RECIPIENT: string | null;
+  LEAD_TEST_RECIPIENT: string | null;
+}
+
+/**
+ * The lead inboxes a Worker build is given. Production gets the real ones; a
+ * preview gets only LEAD_TEST_RECIPIENT, so no preview code can ever mail the
+ * real inboxes, whatever it does at runtime (`src/server/lead-mail.ts` is the
+ * second guard).
+ */
+export function leadMailVars(env: BuildEnv, preview: boolean): LeadMailVars {
+  if (preview) {
+    return {
+      LEAD_RECIPIENT: null,
+      LEAD_BCC: null,
+      LEAD_TEST_RECIPIENT: env.LEAD_TEST_RECIPIENT,
+    };
+  }
+  return {
+    LEAD_RECIPIENT: env.LEAD_RECIPIENT,
+    LEAD_BCC: env.LEAD_BCC,
+    LEAD_TEST_RECIPIENT: null,
+  };
+}

@@ -1,0 +1,21 @@
+# One app, no workspace packages: this file only carries pnpm settings.
+
+# Same as eddyhdzg: freshly published releases install the day they ship, so
+# "latest stable" means latest.
+minimumReleaseAge: 0
+
+# Native postinstall scripts allowed to run. Anything not listed is skipped.
+allowBuilds:
+  esbuild: true
+  workerd: true
+
+overrides:
+  # One patched esbuild. drizzle-kit's @esbuild-kit loader otherwise pulls
+  # 0.18 (dev-server advisory GHSA-67mh-4wv8-2f99). Same pin as eddyhdzg.
+  esbuild: 0.28.2
+
+# @cloudflare/vite-plugin stays on 2.0.0-rc.5 (rc.6 exists): cf 1.0.0-rc.6,
+# the newest cf, pins the same miniflare 5.20261123.1-beta, @cloudflare/config
+# and build-output-utils 1.0.0-rc.4, and rc.6 moves all three, which would
+# install a second copy of each. Move the plugin with the cf release that
+# matches it.

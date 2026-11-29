@@ -1,0 +1,38 @@
+# Dependencies
+node_modules
+
+# Local env files (real values). .env.example is the committed mirror.
+.env
+.env.local
+.env.*.local
+.dev.vars*
+
+# Build output
+dist
+.output
+.tanstack
+
+# cf build output and generated binding types (`cf workers types`, every
+# vite build/dev)
+.cloudflare/
+.wrangler/
+worker-configuration.d.ts
+
+# Paraglide output, compiled by `pnpm i18n` and the Vite plugin
+src/paraglide/
+
+# Test and audit output
+coverage
+playwright-report
+test-results
+.lighthouseci
+
+# Misc
+.DS_Store
+*.pem
+*.tsbuildinfo
+CLAUDE.local.md
+.vscode
+
+# inlang plugin cache (fetched on compile)
+project.inlang/cache/

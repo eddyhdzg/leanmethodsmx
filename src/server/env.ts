@@ -1,0 +1,55 @@
+import { z } from "zod";
+
+/**
+ * The Worker's runtime env, validated. The generated `Env` type is static (it
+ * reads cloudflare.config.ts's type, not the flags), so a binding behind a flag
+ * (EMAIL, TURNSTILE_SECRET_KEY, the lead inboxes) is missing from it. This
+ * schema types those as optional and checks the values at runtime.
+ */
+function isD1(value: unknown): value is D1Database {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "prepare" in value &&
+    typeof value.prepare === "function"
+  );
+}
+
+function isSendEmail(value: unknown): value is SendEmail {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "send" in value &&
+    typeof value.send === "function"
+  );
+}
+
+const ServerEnvSchema = z.object({
+  DEPLOY_ENV: z.enum(["production", "preview"]),
+  DB: z.custom<D1Database>(isD1, "DB must be a D1 binding"),
+  CF_VERSION_METADATA: z
+    .object({ id: z.string(), tag: z.string() })
+    .partial()
+    .optional(),
+  TURNSTILE_SECRET_KEY: z.string().min(1).optional(),
+  // Cloudflare Email Sending, only with CF_SEND_EMAIL=1.
+  EMAIL: z
+    .custom<SendEmail>(isSendEmail, "EMAIL must be a send_email binding")
+    .optional(),
+  // Lead inboxes: production only (src/server/lead-mail.ts).
+  LEAD_RECIPIENT: z.email().optional(),
+  LEAD_BCC: z.email().optional(),
+  // The only inbox a preview may mail.
+  LEAD_TEST_RECIPIENT: z.email().optional(),
+});
+
+export type ServerEnv = z.infer<typeof ServerEnvSchema>;
+
+export function parseServerEnv(source: unknown): ServerEnv {
+  return ServerEnvSchema.parse(source);
+}
+
+/** The same check, as a result: a caller that must answer anyway. */
+export function safeParseServerEnv(source: unknown) {
+  return ServerEnvSchema.safeParse(source);
+}

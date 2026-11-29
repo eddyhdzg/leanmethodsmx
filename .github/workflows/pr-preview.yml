@@ -1,0 +1,285 @@
+name: PR preview
+
+# Every PR gets its OWN preview Worker, leanmethodsmx-pr-<n>, served at
+# https://leanmethodsmx-pr-<n>.eddyhdzg.workers.dev, deployed on each push and
+# deleted when the PR closes. Runbook: docs/sop/deploy.md#previews.
+#
+# It cannot touch production: the build is named leanmethodsmx-pr-<n> and runs
+# as DEPLOY_ENV=preview (cloudflare.config.ts), and the config declares no
+# routes. It DOES bind the production D1: a preview is a new URL, never a new
+# database.
+#
+# Until the CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID repository secrets
+# exist, every job here ends green with a notice and deploys nothing. Fork PRs
+# get no secrets, so they skip the same way.
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, closed]
+
+# Keyed by PR number, not github.ref: on `closed`, github.ref is the base
+# branch, and a shared group let one PR's merge cancel another's teardown
+# (eddyhdzg, 2026-08-25).
+concurrency:
+  group: pr-preview-${{ github.event.number }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  # No telemetry from the CLIs, and no runtime fetch of cf.json by Miniflare.
+  DO_NOT_TRACK: "1"
+  CLOUDFLARE_CF_FETCH_ENABLED: "false"
+  WORKER: leanmethodsmx-pr-${{ github.event.number }}
+  PREVIEW_URL: https://leanmethodsmx-pr-${{ github.event.number }}.eddyhdzg.workers.dev
+
+jobs:
+  preview:
+    if: github.event.action != 'closed'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      # The sticky comment goes through the REST issue-comment endpoints.
+      issues: write
+      pull-requests: write
+    outputs:
+      url: ${{ steps.deploy.outputs.url }}
+    # Secrets reach only the steps that call Cloudflare, never install or
+    # build, which run third-party code.
+    steps:
+      - name: Check Cloudflare credentials
+        id: creds
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -n "$CLOUDFLARE_API_TOKEN" ] && [ -n "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice title=Preview skipped::CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID are not set (or this is a fork). Nothing was deployed. Setup: docs/sop/deploy.md#one-time-setup"
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.creds.outputs.ready == 'true'
+        with:
+          persist-credentials: false
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        if: steps.creds.outputs.ready == 'true'
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        if: steps.creds.outputs.ready == 'true'
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - if: steps.creds.outputs.ready == 'true'
+        run: pnpm install --frozen-lockfile
+
+      # PR_NUMBER makes cloudflare.config.ts build leanmethodsmx-pr-<n>:
+      # DEPLOY_ENV=preview, no declared secrets. LEAD_RECIPIENT and LEAD_BCC
+      # are never passed here: a preview may only mail LEAD_TEST_RECIPIENT,
+      # and without it only logs leads.
+      - name: Build
+        if: steps.creds.outputs.ready == 'true'
+        env:
+          PR_NUMBER: ${{ github.event.number }}
+          VITE_TURNSTILE_SITE_KEY: ${{ vars.TURNSTILE_SITE_KEY }}
+          CF_SEND_EMAIL: ${{ vars.CF_SEND_EMAIL }}
+          FEATURE_EN: ${{ vars.FEATURE_EN }}
+          LEAD_TEST_RECIPIENT: ${{ vars.LEAD_TEST_RECIPIENT }}
+        run: pnpm build
+
+      - name: Deploy the preview Worker
+        id: deploy
+        if: steps.creds.outputs.ready == 'true'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          PR_NUMBER: ${{ github.event.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          # --worker refuses a build not named leanmethodsmx-pr-<n>, so a
+          # naming slip can never deploy a PR over production.
+          # --no-provision: bind only what the config names; never create a
+          # resource (a second D1, say) from CI.
+          pnpm exec cf deploy --prebuilt --no-provision --worker "$WORKER" \
+            --tag "$HEAD_SHA" --message "PR #${PR_NUMBER} ${HEAD_SHA}"
+          echo "url=${PREVIEW_URL}" >> "$GITHUB_OUTPUT"
+
+      # A deploy keeps only the secrets the config declares, and a preview
+      # declares none, so they go back on after every deploy. Empty values are
+      # skipped: a no-op until the repository secrets exist.
+      - name: Push preview secrets
+        if: steps.creds.outputs.ready == 'true'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          TURNSTILE_SECRET_KEY: ${{ secrets.TURNSTILE_SECRET_KEY }}
+          BETTER_AUTH_SECRET: ${{ secrets.BETTER_AUTH_SECRET }}
+          CF_ANALYTICS_API_TOKEN: ${{ secrets.CF_ANALYTICS_API_TOKEN }}
+        run: node scripts/push-secrets.mjs "$WORKER"
+
+      - name: Smoke the preview
+        if: steps.creds.outputs.ready == 'true'
+        timeout-minutes: 5
+        env:
+          SMOKE_DEPLOY_ENV: preview
+          SMOKE_FEATURE_EN: ${{ vars.FEATURE_EN }}
+        run: node scripts/smoke.mjs "$PREVIEW_URL"
+
+      # One comment per PR, found by its marker and edited in place. Never
+      # `gh pr comment --edit-last`: that edits whatever this token posted
+      # last.
+      - name: Comment the preview
+        if: ${{ !cancelled() && github.event.pull_request.head.repo.full_name == github.repository }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          READY: ${{ steps.creds.outputs.ready }}
+          DEPLOYED: ${{ steps.deploy.outcome }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          MARKER: "<!-- pr-preview -->"
+        run: |
+          if [ "$READY" != "true" ]; then
+            status="Not deployed: the \`CLOUDFLARE_API_TOKEN\` and \`CLOUDFLARE_ACCOUNT_ID\` repository secrets are not set yet ([setup](https://github.com/${REPO}/blob/main/docs/sop/deploy.md#one-time-setup))."
+          elif [ "$DEPLOYED" = "success" ]; then
+            status="Preview: ${PREVIEW_URL}"
+          else
+            status="Preview deploy failed: ${RUN_URL}"
+          fi
+          {
+            echo "$MARKER"
+            echo "$status"
+            echo
+            echo "Built from \`${HEAD_SHA}\`. Worker \`${WORKER}\`, deleted when this PR closes. Shares the production D1."
+          } > preview-comment.md
+          ids=$(gh api "repos/${REPO}/issues/${PR_NUMBER}/comments" --paginate \
+            --jq '.[] | select(.user.login == "github-actions[bot]")
+              | select(.body | startswith(env.MARKER)) | .id')
+          comment_id=${ids%%$'\n'*}
+          if [ -n "$comment_id" ]; then
+            gh api -X PATCH "repos/${REPO}/issues/comments/${comment_id}" \
+              -F body=@preview-comment.md --jq .html_url
+          else
+            gh api -X POST "repos/${REPO}/issues/${PR_NUMBER}/comments" \
+              -F body=@preview-comment.md --jq .html_url
+          fi
+
+  # Lighthouse (mobile, at least 95 in every category) and Playwright + axe,
+  # against the deployed preview.
+  quality:
+    needs: preview
+    if: needs.preview.outputs.url != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      BASE_URL: ${{ needs.preview.outputs.url }}
+      FEATURE_EN: ${{ vars.FEATURE_EN }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Cache Playwright browsers
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+
+      - run: pnpm exec playwright install --with-deps chromium
+
+      - name: Playwright + axe
+        run: pnpm e2e
+
+      - name: Lighthouse (mobile)
+        run: pnpm exec lhci autorun --collect.url="$BASE_URL/"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: preview-reports
+          path: |
+            playwright-report
+            .lighthouseci
+          # .lighthouseci starts with a dot: skipped unless this is set.
+          include-hidden-files: true
+          if-no-files-found: ignore
+
+  teardown:
+    if: github.event.action == 'closed'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # The sweep asks `gh pr view` whether each preview's PR is still open; a
+    # failed lookup keeps the Worker.
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - name: Check Cloudflare credentials
+        id: creds
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -n "$CLOUDFLARE_API_TOKEN" ] && [ -n "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice title=Teardown skipped::No Cloudflare credentials, so no preview Worker was ever deployed."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.creds.outputs.ready == 'true'
+        with:
+          persist-credentials: false
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        if: steps.creds.outputs.ready == 'true'
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        if: steps.creds.outputs.ready == 'true'
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - if: steps.creds.outputs.ready == 'true'
+        run: pnpm install --frozen-lockfile
+
+      # A PR whose preview never deployed has nothing to delete, so the
+      # delete may fail; the Worker still existing afterwards may not.
+      - name: Delete the preview Worker
+        if: steps.creds.outputs.ready == 'true'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          pnpm exec cf workers delete "$WORKER" --force || true
+          if pnpm exec cf workers get "$WORKER" > /dev/null 2>&1; then
+            echo "::error::$WORKER still exists after delete"
+            exit 1
+          fi
+          echo "$WORKER is gone"
+
+      # Every close also removes any preview whose PR is no longer open.
+      - name: Sweep orphaned previews
+        if: steps.creds.outputs.ready == 'true'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/sweep-preview-workers.mjs
