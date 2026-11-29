@@ -5,9 +5,21 @@ import tailwindcss from "@tailwindcss/vite";
 import { tanstackStart } from "@tanstack/react-start/plugin/vite";
 import viteReact from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
+import { readContent } from "./src/content/read-content.ts";
+import { englishPath } from "./src/i18n/url-patterns.ts";
 import { parseBuildEnv } from "./src/lib/build-env.ts";
 
 const buildEnv = parseBuildEnv(process.env);
+
+// Invalid content stops every build, dev server and preview here, with the
+// file and field of each problem (src/content/load.ts).
+const content = readContent();
+// Exactly the public pages: Spanish always, English with FEATURE_EN. Never
+// /admin, /api or a crawled variant of a page.
+const spanishPages = content.sources.pages.map((page) => page.path);
+const englishPages = buildEnv.FEATURE_EN
+  ? spanishPages.flatMap((path) => englishPath(path) ?? [])
+  : [];
 
 // TanStack Start on Cloudflare Workers. Plugin order matters: Paraglide
 // compiles the catalog, then Tailwind, cloudflare() wraps the SSR environment,
@@ -18,14 +30,19 @@ export default defineConfig({
   },
   // A bare global, not import.meta.env: vitest turns import.meta.env defines
   // into strings ("false" is truthy), while a global keeps the boolean.
-  define: { __FEATURE_EN__: JSON.stringify(buildEnv.FEATURE_EN) },
+  define: {
+    __FEATURE_EN__: JSON.stringify(buildEnv.FEATURE_EN),
+    // The public contact block (src/content/contact.ts), never in the repo.
+    __CONTACT__: JSON.stringify(buildEnv.PUBLIC_CONTACT),
+  },
   plugins: [
     paraglideVitePlugin({
       project: "./project.inlang",
       outdir: "./src/paraglide",
       // Same options as `pnpm i18n` (package.json): both write the same
       // physical files to src/paraglide, so tsc and vitest can read whichever
-      // ran last. Locale from the URL only: no cookie, no header.
+      // ran last. Locale from the URL only: no cookie, no header. Both also
+      // read project.inlang/paraglide.config.ts (the localized URLs).
       strategy: ["url", "baseLocale"],
       outputStructure: "message-modules",
       emitTsDeclarations: true,
@@ -33,13 +50,15 @@ export default defineConfig({
     tailwindcss(),
     cloudflare({ viteEnvironment: { name: "ssr" } }),
     tanstackStart({
+      pages: [...spanishPages, ...englishPages].map((path) => ({ path })),
       // `/entrenamiento.html`, not `/entrenamiento/index.html`: the asset
       // router then serves `/entrenamiento` directly and 307s the slashed
       // form to it, matching the router's canonical (no trailing slash).
       // The default layout 307s every page to `/entrenamiento/` instead.
       prerender: {
         enabled: true,
-        crawlLinks: true,
+        autoStaticPathsDiscovery: false,
+        crawlLinks: false,
         autoSubfolderIndex: false,
       },
     }),

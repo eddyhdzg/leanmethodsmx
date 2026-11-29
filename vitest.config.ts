@@ -4,7 +4,8 @@ import { defineConfig } from "vitest/config";
 
 const alias = { "@": fileURLToPath(new URL("./src", import.meta.url)) };
 // Every build today has English off (vite.config.ts defines the same global).
-const define = { __FEATURE_EN__: "false" };
+// No contact block: tests pass their own example contact.
+const define = { __FEATURE_EN__: "false", __CONTACT__: "null" };
 
 // The migrations the release applies to production, applied here to a local
 // D1 (test/apply-migrations.ts), so a test exercises the DDL that ships.

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { ContactSchema } from "../content/schema.ts";
 
 /**
  * Build-time flags and values, read by vite.config.ts and cloudflare.config.ts
@@ -20,6 +21,23 @@ const optional = <T extends z.ZodType<string, string>>(schema: T) =>
     .default("")
     .transform((value) => value || null);
 
+/** JSON in an env var: unset is `null`, malformed JSON fails the build. */
+const json = z
+  .string()
+  .trim()
+  .default("")
+  .transform((value, ctx): unknown => {
+    if (!value) {
+      return null;
+    }
+    try {
+      return JSON.parse(value);
+    } catch {
+      ctx.addIssue("must be JSON");
+      return z.NEVER;
+    }
+  });
+
 const BuildEnvSchema = z.object({
   /** English routes, switch and sitemap entries (M3). */
   FEATURE_EN: flag,
@@ -37,6 +55,8 @@ const BuildEnvSchema = z.object({
   LEAD_BCC: optional(z.email()),
   /** The only inbox a preview may send leads to. Unset, previews only log. */
   LEAD_TEST_RECIPIENT: optional(z.email()),
+  /** Public contact details (ContactSchema) as JSON. Repository variable only. */
+  PUBLIC_CONTACT: json.pipe(ContactSchema.nullable()),
 });
 
 export type BuildEnv = z.infer<typeof BuildEnvSchema>;

@@ -1,34 +1,20 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { ContentPage } from "@/components/content/content-page";
+import { Testimonials } from "@/components/content/testimonials";
 import { Logo } from "@/components/logo";
-import { buttonVariants } from "@/components/ui/button";
-import { m } from "@/paraglide/messages.js";
+import { loadPage, pageHead } from "@/content/page-data";
 
 export const Route = createFileRoute("/")({
-  head: () => ({
-    meta: [
-      { title: m.home_title() },
-      { name: "description", content: m.home_description() },
-    ],
-  }),
+  loader: () => loadPage("inicio"),
+  head: ({ loaderData }) => pageHead(loaderData),
   component: Home,
 });
 
 function Home() {
+  const data = Route.useLoaderData();
   return (
-    <main className="mx-auto flex min-h-dvh max-w-2xl flex-col justify-center gap-8 px-6 py-16">
-      <Logo className="h-14 w-auto self-start" />
-      <h1 className="font-display text-primary text-4xl italic sm:text-5xl">
-        {m.home_tagline()}
-      </h1>
-      <p className="text-muted-foreground text-lg">{m.home_description()}</p>
-      <p>{m.home_status()}</p>
-      {/* It navigates, so it stays an <a>, styled as a button. */}
-      <a
-        className={buttonVariants({ size: "lg", className: "self-start" })}
-        href="https://leanmethods.com.mx"
-      >
-        {m.home_current_site()}
-      </a>
-    </main>
+    <ContentPage data={data} logo={<Logo className="mb-8 h-14 w-auto" />}>
+      <Testimonials items={data.testimonials} limit={3} more />
+    </ContentPage>
   );
 }
