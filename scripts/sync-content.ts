@@ -12,8 +12,15 @@
  * Without the secret it prints a notice and exits 0, writing nothing.
  * .github/workflows/sync-content.yml runs it and opens the pull request.
  */
-import { createSign } from "node:crypto";
-import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
+import { createHash, createSign } from "node:crypto";
+import {
+  appendFileSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { z } from "zod";
 import { calendarDate } from "../src/content/cohort.ts";
 import type { ContentFiles } from "../src/content/load.ts";
@@ -43,6 +50,7 @@ const PHOTO_TYPES: Record<string, string> = {
   "image/webp": "webp",
 };
 const MAX_PHOTO_BYTES = 1_500_000;
+const PHOTOS = "public/testimonios";
 const UPDATED = /^updated: (?<day>\S+)$/mu;
 const FILE_END = /[: ]/u;
 
@@ -128,6 +136,18 @@ async function readSheet(token: string, sheetId: string) {
   };
 }
 
+/**
+ * `ana-lopez-1a2b3c4d.jpg`: the name for people, plus a hash of the URL so
+ * two people with one name never share a file.
+ */
+function photoName(testimonial: SheetTestimonial, extension: string): string {
+  const hash = createHash("sha256")
+    .update(testimonial.photoUrl ?? "")
+    .digest("hex")
+    .slice(0, 8);
+  return `${slugify(testimonial.name)}-${hash}.${extension}`;
+}
+
 /** Stores a testimonial photo in public/testimonios; `null` if it cannot. */
 async function storePhoto(testimonial: SheetTestimonial, warnings: string[]) {
   if (!testimonial.photoUrl) {
@@ -143,8 +163,8 @@ async function storePhoto(testimonial: SheetTestimonial, warnings: string[]) {
     if (!(response.ok && extension) || bytes.length > MAX_PHOTO_BYTES) {
       throw new Error("not a direct link to a JPEG, PNG or WebP under 1.5 MB");
     }
-    const path = `/testimonios/${slugify(testimonial.name)}.${extension}`;
-    mkdirSync("public/testimonios", { recursive: true });
+    const path = `/testimonios/${photoName(testimonial, extension)}`;
+    mkdirSync(PHOTOS, { recursive: true });
     writeFileSync(`public${path}`, bytes);
     return path;
   } catch (error) {
@@ -153,6 +173,28 @@ async function storePhoto(testimonial: SheetTestimonial, warnings: string[]) {
     );
     return null;
   }
+}
+
+/**
+ * Deletes every stored photo that no approved testimonial shows any more:
+ * a withdrawn permission or a changed foto_url takes the file off the site.
+ */
+function prunePhotos(stored: Testimonial[]): string[] {
+  if (!existsSync(PHOTOS)) {
+    return [];
+  }
+  const kept = new Set(
+    stored.flatMap((testimonial) =>
+      testimonial.photo ? [`public${testimonial.photo}`] : []
+    )
+  );
+  const removed = readdirSync(PHOTOS)
+    .map((file) => `${PHOTOS}/${file}`)
+    .filter((file) => !kept.has(file));
+  for (const file of removed) {
+    rmSync(file);
+  }
+  return removed;
 }
 
 const docUrl = (id: string) => `https://docs.google.com/document/d/${id}/edit`;
@@ -257,15 +299,17 @@ async function sync(serviceAccount: string) {
     report(problems, "Content sync failed: fix these in the Docs or the Sheet");
     process.exit(1);
   }
+  const removed = prunePhotos(stored);
   const changed = Object.keys(next).filter(
     (file) => next[file] !== files[file]
   );
   for (const file of changed) {
     writeFileSync(file, next[file] ?? "");
   }
+  const touched = [...changed, ...removed];
   console.log(
-    changed.length > 0
-      ? `Updated: ${changed.join(", ")}`
+    touched.length > 0
+      ? `Updated: ${touched.join(", ")}`
       : "content/ already matches the Docs and the Sheet"
   );
 }

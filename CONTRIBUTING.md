@@ -26,6 +26,8 @@ an email address or phone number in any page or testimonial.
    pulls them, validates the result and opens a pull request
    "📝 sincronizar textos" with a preview link. Eddy checks the preview and
    merges; the release ships it. A newer sync closes the older pull request.
+   GitHub pauses scheduled workflows after 60 days without activity in the
+   repository: re-enable Sync content in Actions if the nightly run stops.
 2. **Email to the bot.** Alberto emails the change ("en Green Belt cambia
    las horas a 60"). The bot makes it in the Doc or the Sheet, so they stay
    the source of truth, and runs the sync. When the change cannot wait for
@@ -64,7 +66,7 @@ Spanish. The first row of each tab holds the column names.
 | --- | --- | --- |
 | **Programas** | `slug, programa, horas, modalidades, módulos, resumen` (`fuente` is ignored) | `horas` and `módulos` whole numbers; `modalidades` "En línea", "Presencial" or "Híbrido", several joined by "o" or commas |
 | **Fechas** | `programa, horas, formato, inicio, fin, ciudad, modalidad, estado` (`notas` is ignored) | `programa` a name or slug from Programas; `inicio` and `fin` Sheet dates or `YYYY-MM-DD`; `estado` "pasada" or "cancelada" hides the row; `ciudad` empty for online |
-| **Testimonios** | `nombre, puesto, empresa, texto, foto_url, permiso` | Only `permiso = sí` rows are published; the others never leave the Sheet. `foto_url` must be a direct link to a JPEG, PNG or WebP under 1.5 MB (it is copied to `public/testimonios`); without it the initials show |
+| **Testimonios** | `nombre, puesto, empresa, texto, foto_url, permiso` | Only `permiso = sí` rows are published; the others never leave the Sheet. `foto_url` must be a direct link to a JPEG, PNG or WebP under 1.5 MB (it is copied to `public/testimonios`); without it the initials show. A withdrawn permission removes the text and the photo at the next sync, but a photo once published stays in the public repo's git history |
 
 ## What fails a sync or a build
 

@@ -283,6 +283,15 @@ function checkReferences(
   }
 }
 
+/** A row with an email or phone anywhere in it is a problem. */
+function checkRows(file: string, rows: readonly object[], problems: string[]) {
+  for (const [index, row] of rows.entries()) {
+    if (hasContactData(JSON.stringify(row))) {
+      problems.push(`${file} [${index}]: ${PRIVATE_DATA}`);
+    }
+  }
+}
+
 /** Throws a ContentError listing every problem, or returns the content. */
 export function loadContent(files: ContentFiles): Content {
   const problems: string[] = [];
@@ -312,11 +321,10 @@ export function loadContent(files: ContentFiles): Content {
       problems
     ) ?? [];
   const pages = sources ? parsePages(files, sources, problems) : [];
-  for (const [index, testimonial] of testimonials.entries()) {
-    if (hasContactData(JSON.stringify(testimonial))) {
-      problems.push(`content/testimonials.json [${index}]: ${PRIVATE_DATA}`);
-    }
-  }
+  // The Sheet's free text too: a pasted number would be committed.
+  checkRows("content/testimonials.json", testimonials, problems);
+  checkRows("content/programs.json", programs ?? [], problems);
+  checkRows("content/cohorts.json", cohorts ?? [], problems);
   // Cross-file checks only between files that parsed: one broken file is
   // one problem, not one per row that points at it.
   if (programs && cohorts) {

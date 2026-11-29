@@ -147,6 +147,24 @@ describe("contact details stay out of the public repo", () => {
     }
   });
 
+  it("fails a Sheet row that has one", () => {
+    const problems = problemsWith((files) => {
+      const programs: Record<string, unknown>[] = JSON.parse(
+        text(files, "content/programs.json")
+      );
+      files["content/programs.json"] = JSON.stringify(
+        programs.map((program, index) =>
+          index === 0
+            ? { ...program, summary: "Informes al +52 81 0000 0000" }
+            : program
+        )
+      );
+    });
+    expect(problems).toEqual([
+      "content/programs.json [0]: an email address or phone number: the site shows contact details from PUBLIC_CONTACT, never from the text",
+    ]);
+  });
+
   it("fails a page that has one, naming the line", () => {
     const problems = problemsWith((files) => {
       files["content/es/contacto.md"] =

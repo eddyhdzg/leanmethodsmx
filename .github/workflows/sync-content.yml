@@ -52,12 +52,13 @@ jobs:
             echo "ready=false" >> "$GITHUB_OUTPUT"
           fi
 
+      # No token left in .git/config: install and the sync script never see
+      # it. Only the last step pushes, with the token in its own env.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: steps.creds.outputs.ready == 'true'
         with:
           ref: main
-          # Pushes the sync branch.
-          token: ${{ secrets.SYNC_PR_TOKEN || github.token }}
+          persist-credentials: false
 
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         if: steps.creds.outputs.ready == 'true'
@@ -89,8 +90,15 @@ jobs:
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           set -euo pipefail
+          previous=$(gh pr list --repo "$REPO" --state open --json number,headRefName \
+            --jq '.[] | select(.headRefName | startswith("sync/content-")) | .number')
           if [ -z "$(git status --porcelain -- content public/testimonios)" ]; then
             echo "content/ already matches the Docs and the Sheet." >> "$GITHUB_STEP_SUMMARY"
+            # An older sync PR now holds text the Docs no longer have.
+            for number in $previous; do
+              gh pr close "$number" --repo "$REPO" --delete-branch \
+                --comment "Los textos ya coinciden con main: no hay nada que sincronizar."
+            done
             exit 0
           fi
           branch="sync/content-$(date -u +%Y%m%d-%H%M%S)"
@@ -99,9 +107,7 @@ jobs:
           git switch -c "$branch"
           git add -- content public/testimonios
           git commit -m "📝 sincronizar textos"
-          git push origin "$branch"
-          previous=$(gh pr list --repo "$REPO" --state open --json number,headRefName \
-            --jq '.[] | select(.headRefName | startswith("sync/content-")) | .number')
+          git push "https://x-access-token:${GH_TOKEN}@github.com/${REPO}.git" "$branch"
           {
             echo "Textos del sitio actualizados desde los Google Docs y la hoja \"Programas y fechas\"."
             echo

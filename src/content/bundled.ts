@@ -1,4 +1,5 @@
 import "@tanstack/react-start/server-only";
+import { notFound } from "@tanstack/react-router";
 import { upcomingCohorts } from "./cohort";
 import type { Content, PageContent } from "./load";
 import { loadContent } from "./load";
@@ -40,7 +41,8 @@ export function pageData(id: string, locale: Locale, now: Date): PageData {
     content.pages.find((p) => p.id === id && p.locale === locale) ??
     content.pages.find((p) => p.id === id && p.locale === "es");
   if (!page) {
-    throw new Error(`No content/es/${id}.md for this route`);
+    // An id no route uses (anyone can call the server function): a 404.
+    throw notFound();
   }
   return {
     page,
