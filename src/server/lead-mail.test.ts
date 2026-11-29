@@ -46,7 +46,6 @@ const LEAD: Lead = {
   locale: "es",
   country: "MX",
   deployEnv: "production",
-  ipHash: "abc",
   notified: false,
   attempts: 0,
 };

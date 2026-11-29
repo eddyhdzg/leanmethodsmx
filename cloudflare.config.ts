@@ -64,18 +64,19 @@ const EMAIL = flags.CF_SEND_EMAIL
   : NONE;
 
 /**
- * The lead form's rate limiter. A namespace id is unique across the ACCOUNT,
- * not the Worker: eddyhdzg, on the same account, uses 1 and 2; this repo
- * holds 1001 (here), 5001 and 5002 (auth and pageviews, below).
- * The binding counts per minute at most (period 10 or 60); the 10-minute
- * window on leads is a D1 count (src/server/leads.ts).
+ * /api/lead's first gate (src/server/rate-limit.ts). A namespace id is unique
+ * across the ACCOUNT, not the Worker, so these are picked to collide with
+ * nothing: 74012 here, 74011 for auth, 5002 for pageviews (eddyhdzg holds 1
+ * and 2; 1001 is the docs' example). The binding is approximate and counts a
+ * minute at most (period 10 or 60); the strict 5 per 10 minutes is a D1 count
+ * behind it.
  */
 const LEAD_RATE_LIMITER = bindings.rateLimit({
-  namespace: "1001",
+  namespace: "74012",
   simple: { limit: 5, period: 60 },
 });
 
-/** Retries unsent leads every 15 minutes (src/server/leads.ts). */
+/** Every 15 minutes: retries unsent leads, sweeps ended rate-limit windows. */
 const LEAD_RETRY = triggers.scheduled({ schedule: "*/15 * * * *" });
 
 /** Each lead inbox that has a value, as a text binding. */
@@ -130,7 +131,8 @@ export default defineConfig((ctx) => {
         // Magic-link requests and redeems: 10 a minute per IP. Namespaces
         // are account-wide, and eddyhdzg already holds 1 and 2.
         AUTH_RATE_LIMITER: bindings.rateLimit({
-          namespace: "5001",
+          // 74011, not 5001: QA asked for ids no other Worker could share.
+          namespace: "74011",
           simple: { limit: 10, period: 60 },
         }),
         // Pageview rows: 60 a minute per IP, so a loop cannot fill the

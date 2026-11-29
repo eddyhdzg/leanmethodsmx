@@ -123,9 +123,9 @@ function checkHealthExpectations(add, body) {
 }
 
 // The lead form is served, and its endpoint answers. An empty body is refused
-// before Turnstile or D1: nothing is stored or sent. The limiter counts first,
-// so a smoke that retries more than 5 times a minute gets 429, which proves
-// the endpoint answers just as well.
+// before Turnstile: no lead is stored or sent (the limiter counts the request
+// first, in its own short-lived row). A smoke that retries past the limit
+// gets 429, which proves the endpoint answers just as well.
 async function checkLeads(add) {
   const contact = await get("/contacto");
   const html = contact.status === 200 ? await contact.text() : "";

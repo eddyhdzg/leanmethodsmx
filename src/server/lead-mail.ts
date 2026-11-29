@@ -170,11 +170,42 @@ function errorCode(error: unknown): string | null {
   return error instanceof Error && "code" in error ? String(error.code) : null;
 }
 
+const SUMMARY_FIELDS = [
+  "name",
+  "email",
+  "phone",
+  "company",
+  "role",
+  "city",
+  "message",
+] satisfies (keyof Lead)[];
+
+/**
+ * A lead as the logs may show it: its id, how long each field is (0 when
+ * empty) and a SHA-256 prefix of the email, to match two log lines. Never a
+ * name, address, phone or message: Workers Logs are not where leads live.
+ */
+export async function leadSummary(lead: Lead) {
+  const digest = await crypto.subtle.digest(
+    "SHA-256",
+    new TextEncoder().encode(lead.email.toLowerCase())
+  );
+  const emailHash = Array.from(new Uint8Array(digest), (byte) =>
+    byte.toString(16).padStart(2, "0")
+  )
+    .join("")
+    .slice(0, 16);
+  const lengths = Object.fromEntries(
+    SUMMARY_FIELDS.map((field) => [field, lead[field]?.length ?? 0])
+  );
+  return { id: lead.id, lengths, emailHash };
+}
+
 /**
  * Sends a lead where `leadDelivery` says, never anywhere else, with Reply-To
- * set to the visitor so answering the email answers them. A logged lead goes
- * to the Worker logs whole on a preview, so QA can read it there; production
- * logs only its id, since the row holds the rest.
+ * set to the visitor so answering the email answers them. A lead that is only
+ * logged (a preview without a test inbox, or no inbox or binding) logs its
+ * summary, never its content.
  */
 export async function sendLead(
   env: LeadMailEnv,
@@ -182,12 +213,11 @@ export async function sendLead(
 ): Promise<SendOutcome> {
   const delivery = leadDelivery(env);
   if (delivery.mode === "log") {
-    const logged = env.DEPLOY_ENV === "production" ? { id: lead.id } : lead;
     console.log(
       JSON.stringify({
         event: "lead.logged",
         reason: delivery.reason,
-        lead: logged,
+        lead: await leadSummary(lead),
       })
     );
     return "logged";
@@ -204,12 +234,13 @@ export async function sendLead(
     });
     return "sent";
   } catch (error) {
+    // The code says what failed; the message could quote an address.
     console.error(
       JSON.stringify({
         event: "lead.mail_failed",
         id: lead.id,
         code: errorCode(error),
-        error: error instanceof Error ? error.message : String(error),
+        error: error instanceof Error ? error.name : "unknown",
       })
     );
     return "failed";

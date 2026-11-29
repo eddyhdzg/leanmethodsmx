@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "0f11fd45-2e7c-4144-8071-55d1542b8087",
+  "id": "dd35282c-37ad-43a1-b085-03e8685f7a73",
   "prevId": "60357441-2ab8-4e6b-9ab9-f21c80869aa4",
   "tables": {
     "account": {
@@ -228,13 +228,6 @@
           "notNull": true,
           "autoincrement": false
         },
-        "ip_hash": {
-          "name": "ip_hash",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
         "notified": {
           "name": "notified",
           "type": "integer",
@@ -259,14 +252,6 @@
             "deploy_env",
             "notified",
             "attempts"
-          ],
-          "isUnique": false
-        },
-        "leads_by_ip": {
-          "name": "leads_by_ip",
-          "columns": [
-            "ip_hash",
-            "ts"
           ],
           "isUnique": false
         },
@@ -349,6 +334,45 @@
           "name": "pageviews_by_ts",
           "columns": [
             "ts"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "rate_limits": {
+      "name": "rate_limits",
+      "columns": {
+        "key": {
+          "name": "key",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "count": {
+          "name": "count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "expires_at": {
+          "name": "expires_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "rate_limits_by_expiry": {
+          "name": "rate_limits_by_expiry",
+          "columns": [
+            "expires_at"
           ],
           "isUnique": false
         }

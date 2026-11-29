@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { getDb } from "./db";
 import { parseServerEnv } from "./env";
 import { handleLeadRequest, retryPendingLeads } from "./leads";
-import { leads } from "./schema";
+import { leads, rateLimits } from "./schema";
 
 // Against the local D1 with the shipped migrations (test/apply-migrations.ts).
 // Email, the rate limiter and siteverify are stand-ins, so no test sends mail
@@ -16,7 +16,6 @@ const db = getDb(base.DB);
 const NOW = new Date("2026-11-29T16:00:00.000Z");
 const LATER = new Date(NOW.getTime() + 2 * 60 * 1000);
 const HOST = "leanmethodsmx.eddyhdzg.workers.dev";
-const SHA256_HEX = /^[0-9a-f]{64}$/u;
 
 const VALID = {
   name: "Ana López",
@@ -50,8 +49,9 @@ function fakeMailer(fail = false) {
   return { mailer, sent };
 }
 
+// A binding that lets everything through, so the strict D1 count is the one
+// that decides. Never one that always refuses: limits are tested for real.
 const allow = { limit: () => Promise.resolve({ success: true }) };
-const deny = { limit: () => Promise.resolve({ success: false }) };
 
 /** Siteverify that accepts the widget's token for this host and action. */
 const siteverifyPass: typeof fetch = () =>
@@ -109,22 +109,24 @@ async function rows() {
 
 beforeEach(async () => {
   await base.DB.prepare("DELETE FROM leads").run();
+  await base.DB.prepare("DELETE FROM rate_limits").run();
 });
 
 afterEach(() => {
   vi.restoreAllMocks();
 });
 
-/** Six leads one after another (each count must see the rows before it). */
+/** Leads one after another (each count must see the ones before it). */
 async function sixLeads(
   addresses: string[],
   prod: ReturnType<typeof production>,
-  options = OPTIONS
+  options = OPTIONS,
+  body: unknown = VALID
 ): Promise<number[]> {
   return await addresses.reduce<Promise<number[]>>(async (previous, ip) => {
     const done = await previous;
     const response = await handleLeadRequest(
-      post(VALID, { "cf-connecting-ip": ip }),
+      post(body, { "cf-connecting-ip": ip }),
       prod,
       options
     );
@@ -132,23 +134,22 @@ async function sixLeads(
   }, Promise.resolve([]));
 }
 
-/** The binding's count per key, without its wall-clock minute. */
-function countingLimiter(limit: number) {
-  const counts = new Map<string, number>();
-  return {
-    counts,
-    limit({ key }: RateLimitOptions) {
-      const seen = (counts.get(key) ?? 0) + 1;
-      counts.set(key, seen);
-      return Promise.resolve({ success: seen <= limit });
-    },
+/** Siteverify that refuses every token, and counts how often it was asked. */
+function countedSiteverify() {
+  const calls = { count: 0 };
+  const fetcher: typeof fetch = (input, init) => {
+    calls.count += 1;
+    return siteverifyFail(input, init);
   };
+  return { calls, fetcher };
 }
 
-/** An IPv6 /64 no other test (or earlier run) has used. */
-function freshNetwork(): string {
-  const [a = 0, b = 0] = crypto.getRandomValues(new Uint16Array(2));
-  return `2001:db8:${a.toString(16)}:${b.toString(16)}::1`;
+/** The real binding counts in wall-clock minutes: start clear of a boundary. */
+async function clearOfMinuteBoundary() {
+  const intoMinute = Date.now() % 60_000;
+  if (intoMinute > 50_000) {
+    await new Promise((resolve) => setTimeout(resolve, 60_100 - intoMinute));
+  }
 }
 
 const ELEVEN_FAILED_TOKENS_THEN_LIMITED = [
@@ -177,7 +178,6 @@ describe("POST /api/lead", () => {
       notified: true,
       attempts: 1,
     });
-    expect(row?.ipHash).toMatch(SHA256_HEX);
     expect(sent).toHaveLength(1);
     expect(sent[0]).toMatchObject({
       to: "inbox@example.com",
@@ -226,53 +226,46 @@ describe("POST /api/lead", () => {
     expect(sent).toEqual([]);
   });
 
-  it("limits first: the 11th request in a minute is a 429 even with a bad token", async () => {
+  it("limits first: over the limit a bad token gets 429, and Turnstile is never asked", async () => {
+    // Through the real path: the binding cloudflare.config.ts declares, then
+    // the D1 count.
+    await clearOfMinuteBoundary();
     const { mailer, sent } = fakeMailer();
-    const limiter = countingLimiter(5);
-    const ip = "203.0.113.77";
+    const siteverify = countedSiteverify();
     const statuses = await sixLeads(
-      Array.from({ length: 11 }, () => ip),
-      production(mailer, { LEAD_RATE_LIMITER: limiter }),
-      { ...OPTIONS, fetcher: siteverifyFail }
+      Array.from({ length: 11 }, () => "203.0.113.77"),
+      production(mailer, { LEAD_RATE_LIMITER: base.LEAD_RATE_LIMITER }),
+      { ...OPTIONS, fetcher: siteverify.fetcher }
     );
-    // Five failed Turnstile checks, then the limiter, before Turnstile.
     expect(statuses).toEqual(ELEVEN_FAILED_TOKENS_THEN_LIMITED);
-    expect([...limiter.counts.keys()]).toEqual([`/api/lead:${ip}`]);
+    expect(siteverify.calls.count).toBe(5);
     expect(sent).toEqual([]);
     expect(await rows()).toEqual([]);
-  });
-
-  it("does the same with the real binding from cloudflare.config.ts", async () => {
-    // The binding counts in wall-clock minutes: start clear of a boundary.
-    const intoMinute = Date.now() % 60_000;
-    if (intoMinute > 50_000) {
-      await new Promise((resolve) => setTimeout(resolve, 60_100 - intoMinute));
-    }
-    const { mailer } = fakeMailer();
-    const statuses = await sixLeads(
-      Array.from({ length: 11 }, () => freshNetwork()),
-      production(mailer, { LEAD_RATE_LIMITER: base.LEAD_RATE_LIMITER }),
-      { ...OPTIONS, fetcher: siteverifyFail }
-    );
-    // Every request from its own /64: none is limited.
-    expect(statuses).toEqual(Array.from({ length: 11 }, () => 403));
-    const network = freshNetwork();
-    const same = await sixLeads(
-      Array.from({ length: 11 }, () => network),
-      production(mailer, { LEAD_RATE_LIMITER: base.LEAD_RATE_LIMITER }),
-      { ...OPTIONS, fetcher: siteverifyFail }
-    );
-    expect(same).toEqual(ELEVEN_FAILED_TOKENS_THEN_LIMITED);
   }, 20_000);
 
-  it("limits before reading the body: a limited flood never sees a 400", async () => {
+  it("backs the binding with a strict D1 count: a 6th request in 10 minutes is a 429 even when the binding lets it by", async () => {
     const { mailer } = fakeMailer();
-    const response = await handleLeadRequest(
-      post("not json"),
-      production(mailer, { LEAD_RATE_LIMITER: deny }),
-      OPTIONS
+    const siteverify = countedSiteverify();
+    const statuses = await sixLeads(
+      Array.from({ length: 6 }, () => "203.0.113.78"),
+      production(mailer),
+      { ...OPTIONS, fetcher: siteverify.fetcher }
     );
-    expect(response.status).toBe(429);
+    expect(statuses).toEqual([403, 403, 403, 403, 403, 429]);
+    expect(siteverify.calls.count).toBe(5);
+    const [counter] = await db.select().from(rateLimits);
+    expect(counter?.count).toBe(6);
+  });
+
+  it("limits before reading the body: junk counts too, then gets 429, not 400", async () => {
+    const { mailer } = fakeMailer();
+    const statuses = await sixLeads(
+      Array.from({ length: 6 }, () => "203.0.113.79"),
+      production(mailer),
+      OPTIONS,
+      "not json"
+    );
+    expect(statuses).toEqual([400, 400, 400, 400, 400, 429]);
   });
 
   it("refuses in production without the binding, and goes on in a preview", async () => {
@@ -293,18 +286,6 @@ describe("POST /api/lead", () => {
       OPTIONS
     );
     expect(preview.status).toBe(200);
-  });
-
-  it("answers 429 when the rate limiter says no", async () => {
-    const { mailer, sent } = fakeMailer();
-    const response = await handleLeadRequest(
-      post(VALID),
-      production(mailer, { LEAD_RATE_LIMITER: deny }),
-      OPTIONS
-    );
-    expect(response.status).toBe(429);
-    expect(await rows()).toEqual([]);
-    expect(sent).toEqual([]);
   });
 
   it("answers 403 to a failed or missing Turnstile token: no row, no email", async () => {
@@ -447,40 +428,86 @@ describe("POST /api/lead", () => {
     expect(sent).toHaveLength(1);
   });
 
-  it("stores a request without an address with no hash, not a placeholder", async () => {
-    const { mailer } = fakeMailer();
-    const request = post(VALID);
-    request.headers.delete("cf-connecting-ip");
-    const response = await handleLeadRequest(
-      request,
-      production(mailer),
-      OPTIONS
-    );
-    expect(response.status).toBe(200);
-    const [row] = await rows();
-    expect(row?.ipHash).toBeNull();
-  });
-
-  it("keeps the visitor's data out of a D1 failure's log line", async () => {
-    const logged: string[] = [];
-    vi.spyOn(console, "log").mockImplementation((line: unknown) => {
-      logged.push(String(line));
-    });
+  it("never writes a name, email, phone or message to any log", async () => {
+    const lines: string[] = [];
+    const methods: ("log" | "info" | "warn" | "error" | "debug")[] = [
+      "log",
+      "info",
+      "warn",
+      "error",
+      "debug",
+    ];
+    for (const method of methods) {
+      vi.spyOn(console, method).mockImplementation((...args: unknown[]) => {
+        lines.push(
+          args
+            .map((arg) => (typeof arg === "string" ? arg : JSON.stringify(arg)))
+            .join(" ")
+        );
+      });
+    }
     const broken = {
       prepare() {
         throw new Error("D1 is down");
       },
     };
-    const { mailer } = fakeMailer();
-    await handleLeadRequest(
-      post(VALID),
-      production(mailer, { DB: broken }),
-      OPTIONS
+    const working = fakeMailer().mailer;
+    const failing = fakeMailer(true).mailer;
+    const scenarios = [
+      production(working),
+      production(failing),
+      production(failing, { DB: broken }),
+      production(working, { DB: broken, LEAD_RECIPIENT: undefined }),
+      production(working, { DEPLOY_ENV: "preview" }),
+      production(working, {
+        DEPLOY_ENV: "preview",
+        LEAD_TEST_RECIPIENT: "qa@example.com",
+      }),
+      production(working, { EMAIL: undefined }),
+    ];
+    const statuses = await scenarios.reduce<Promise<number[]>>(
+      async (previous, scenario) => {
+        const done = await previous;
+        const response = await handleLeadRequest(
+          post(VALID),
+          scenario,
+          OPTIONS
+        );
+        return [...done, response.status];
+      },
+      Promise.resolve([])
     );
-    const failure = logged.find((line) => line.includes("lead.insert_failed"));
-    expect(failure).toBeDefined();
-    expect(failure).not.toContain("ana@example.com");
-    expect(failure).not.toContain("Ana López");
+    // Sent, kept for the cron, lost (500), lost (500), logged, test inbox,
+    // logged without the binding (stored, so 200).
+    expect(statuses).toEqual([200, 200, 500, 500, 200, 200, 200]);
+    const everything = lines.join("\n");
+    expect(lines.length).toBeGreaterThan(0);
+    for (const secret of [
+      VALID.name,
+      VALID.email,
+      VALID.phone,
+      VALID.message,
+      VALID.company,
+      VALID.role,
+    ]) {
+      expect(everything).not.toContain(secret);
+    }
+    expect(everything).not.toContain("198.51.100.");
+  });
+
+  it("sends a preview's lead only to the test inbox, even with the real inboxes bound by mistake", async () => {
+    const { mailer, sent } = fakeMailer();
+    const preview = production(mailer, {
+      DEPLOY_ENV: "preview",
+      LEAD_TEST_RECIPIENT: "qa@example.com",
+    });
+    const response = await handleLeadRequest(post(VALID), preview, OPTIONS);
+    expect(response.status).toBe(200);
+    expect(sent).toHaveLength(1);
+    expect(sent[0]?.to).toBe("qa@example.com");
+    expect(sent[0]).not.toHaveProperty("bcc");
+    const [row] = await rows();
+    expect(row).toMatchObject({ deployEnv: "preview", notified: true });
   });
 
   it("only logs a preview's lead, even with the real inboxes bound by mistake", async () => {

@@ -1,4 +1,4 @@
-import { and, asc, count, eq, gt, lt, sql } from "drizzle-orm";
+import { and, asc, eq, lt, sql } from "drizzle-orm";
 import type { LeadRequest } from "@/lib/lead-schema";
 import {
   HONEYPOT_FIELD,
@@ -8,15 +8,17 @@ import {
 import { getDb } from "./db";
 import type { ServerEnv } from "./env";
 import { safeParseServerEnv } from "./env";
-import { leadDelivery, sendLead } from "./lead-mail";
+import { leadDelivery, leadSummary, sendLead } from "./lead-mail";
+import { deleteExpiredRateLimits, limitFirst } from "./rate-limit";
 import type { Lead } from "./schema";
 import { leads } from "./schema";
 import { verifyTurnstile } from "./turnstile";
 
 type Db = ReturnType<typeof getDb>;
 
-/** Accepted leads per address in WINDOW_MS; the binding only counts a minute. */
-const WINDOW_LIMIT = 5;
+/** The brief's limit: 5 requests per address in 10 minutes, on this route. */
+const ROUTE = "/api/lead";
+const LIMIT = 5;
 const WINDOW_MS = 10 * 60 * 1000;
 /** The first send plus five retries. */
 const MAX_ATTEMPTS = 6;
@@ -33,10 +35,6 @@ type LeadError =
 
 const NO_STORE = { "cache-control": "no-store" };
 const COUNTRY = /^[A-Z]{2}$/u;
-/** The limiter's key for requests that carry no address (local runs only). */
-const NO_ADDRESS = "no-address";
-/** Part of the limiter's key, as the shared limiter helper will key it. */
-const ROUTE = "/api/lead";
 
 function reply(status: number, error?: LeadError, fields?: string[]): Response {
   const body = error
@@ -83,45 +81,10 @@ function foreignOrigin(request: Request): boolean {
   return origin !== null && origin !== new URL(request.url).origin;
 }
 
-/**
- * Who the limits count: an IPv4 address, or the /64 an IPv6 address sits in
- * (one subscriber gets a whole /64, so per-address keys would let a bot
- * rotate). Null when the request carries no address, as in a local run.
- */
-function addressKey(request: Request): string | null {
-  const ip = request.headers.get("cf-connecting-ip");
-  if (!ip?.includes(":") || ip.includes(".")) {
-    return ip;
-  }
-  const [head = "", tail] = ip.toLowerCase().split("::");
-  const left = head ? head.split(":") : [];
-  const right = tail ? tail.split(":") : [];
-  const zeros = tail === undefined ? 0 : 8 - left.length - right.length;
-  const groups = [
-    ...left,
-    ...Array.from({ length: zeros }, () => "0"),
-    ...right,
-  ];
-  const prefix = groups
-    .slice(0, 4)
-    .map((group) => Number.parseInt(group, 16).toString(16));
-  return `${prefix.join(":")}::/64`;
-}
-
 function countryOf(request: Request): string | null {
   const cf: unknown = request.cf;
   const country = isRecord(cf) ? cf.country : null;
   return typeof country === "string" && COUNTRY.test(country) ? country : null;
-}
-
-async function sha256(value: string): Promise<string> {
-  const digest = await crypto.subtle.digest(
-    "SHA-256",
-    new TextEncoder().encode(value)
-  );
-  return Array.from(new Uint8Array(digest), (byte) =>
-    byte.toString(16).padStart(2, "0")
-  ).join("");
 }
 
 export interface LeadRequestOptions {
@@ -169,53 +132,10 @@ async function passesTurnstile(
   return result.success;
 }
 
-/**
- * The first check, before the body is read or Turnstile asked: 5 requests a
- * minute per address (or IPv6 /64) on this route, so a flood gets 429, never
- * 400 or 403. Without the binding production refuses (503) instead of
- * running unlimited; a preview logs it and goes on.
- */
-async function limitFirst(
-  env: ServerEnv,
-  address: string | null
-): Promise<Response | null> {
-  const limiter = env.LEAD_RATE_LIMITER;
-  if (!limiter) {
-    log("lead.limiter_missing", { deployEnv: env.DEPLOY_ENV });
-    return env.DEPLOY_ENV === "production" ? reply(503, "unavailable") : null;
-  }
-  const key = `${ROUTE}:${address ?? NO_ADDRESS}`;
-  const { success } = await limiter.limit({ key });
-  return success ? null : reply(429, "rate_limited");
-}
-
-/**
- * Accepted leads from this address in the last 10 minutes, at most the limit.
- * Fails open: if D1 cannot answer, the insert decides what happens next.
- */
-async function overWindowLimit(
-  db: Db,
-  ipHash: string,
-  now: Date
-): Promise<boolean> {
-  try {
-    const since = new Date(now.getTime() - WINDOW_MS).toISOString();
-    const [row] = await db
-      .select({ n: count() })
-      .from(leads)
-      .where(and(eq(leads.ipHash, ipHash), gt(leads.ts, since)));
-    return (row?.n ?? 0) >= WINDOW_LIMIT;
-  } catch (error) {
-    log("lead.window_unreadable", { error: dbError(error) });
-    return false;
-  }
-}
-
 function newLead(
   data: LeadRequest,
   request: Request,
   env: ServerEnv,
-  ipHash: string | null,
   now: Date
 ): Lead {
   return {
@@ -233,7 +153,6 @@ function newLead(
     locale: data.locale,
     country: countryOf(request),
     deployEnv: env.DEPLOY_ENV,
-    ipHash,
     notified: false,
     attempts: 0,
   };
@@ -264,9 +183,8 @@ async function recordAttempt(db: Db, id: string, sent: boolean): Promise<void> {
 /**
  * The row and the email at once, then the row's outcome. Either one keeps
  * the lead: a failed send leaves `notified` false for the cron, a failed
- * insert still sends. A preview's logged lead counts as kept (its log line
- * holds it whole, by design). Anything else the visitor hears about, and the
- * lead is logged whole so it can be recovered.
+ * insert still sends. A preview that only logs counts as done (its leads are
+ * tests). Anything else the visitor hears about.
  */
 async function storeAndSend(
   db: Db,
@@ -282,7 +200,14 @@ async function storeAndSend(
   }
   const logged = outcome === "logged" && env.DEPLOY_ENV !== "production";
   if (!(stored || outcome === "sent" || logged)) {
-    console.error(JSON.stringify({ event: "lead.unsaved", outcome, lead }));
+    // Not kept anywhere: the logs get the summary, never the lead itself.
+    console.error(
+      JSON.stringify({
+        event: "lead.unsaved",
+        outcome,
+        lead: await leadSummary(lead),
+      })
+    );
     return reply(500, "unavailable");
   }
   log("lead.received", { id: lead.id, stored, outcome });
@@ -290,21 +215,33 @@ async function storeAndSend(
 }
 
 /**
- * POST /api/lead, in order: rate limit binding, 5 a minute per address or
- * IPv6 /64 (429; 503 in production without it) → JSON (400) → honeypot
- * (200, dropped) → another site's Origin (403) → schema (400) → Turnstile
- * (403) → 5 stored leads per address in 10 minutes (429) → D1 row and email
- * at once (kept alive with `waitUntil`) → `notified`.
+ * POST /api/lead, in order: `limitFirst`, the binding then a strict D1
+ * count, 5 requests per address (IPv6: its /64) in 10 minutes (429; 503 when
+ * production cannot count) → JSON (400) → honeypot (200, dropped) → another
+ * site's Origin (403) → schema (400) → Turnstile (403) → D1 row and email at
+ * once (kept alive with `waitUntil`) → `notified`.
  */
 export async function handleLeadRequest(
   request: Request,
   env: ServerEnv,
   options: LeadRequestOptions
 ): Promise<Response> {
-  const address = addressKey(request);
-  const limited = await limitFirst(env, address);
-  if (limited) {
-    return limited;
+  const now = options.now ?? new Date();
+  const verdict = await limitFirst(
+    env,
+    request,
+    {
+      route: ROUTE,
+      binding: env.LEAD_RATE_LIMITER,
+      limit: LIMIT,
+      windowMs: WINDOW_MS,
+    },
+    now
+  );
+  if (verdict !== "allowed") {
+    return verdict === "limited"
+      ? reply(429, "rate_limited")
+      : reply(503, "unavailable");
   }
   const body = await readJson(request);
   if (!isRecord(body)) {
@@ -326,16 +263,10 @@ export async function handleLeadRequest(
   if (!(await passesTurnstile(request, env, options, token))) {
     return reply(403, "verification");
   }
-  const db = getDb(env.DB);
-  const now = options.now ?? new Date();
-  const ipHash = address ? await sha256(address) : null;
-  if (ipHash && (await overWindowLimit(db, ipHash, now))) {
-    return reply(429, "rate_limited");
-  }
   const work = storeAndSend(
-    db,
+    getDb(env.DB),
     env,
-    newLead(parsed.data, request, env, ipHash, now)
+    newLead(parsed.data, request, env, now)
   );
   options.waitUntil?.(work);
   return await work;
@@ -392,7 +323,8 @@ export async function retryPendingLeads(
   return { due: due.length, sent, skipped: null };
 }
 
-/** The Worker's `scheduled` handler (src/server.ts). */
+/** The Worker's `scheduled` handler (src/server.ts): retries, then sweeps
+ * the rate limiter's ended windows. */
 export async function runScheduledRetry(source: unknown): Promise<void> {
   const parsed = safeParseServerEnv(source);
   if (!parsed.success) {
@@ -404,5 +336,9 @@ export async function runScheduledRetry(source: unknown): Promise<void> {
     );
     return;
   }
+  if (parsed.data.DEPLOY_ENV !== "production") {
+    return;
+  }
   await retryPendingLeads(parsed.data);
+  await deleteExpiredRateLimits(parsed.data.DB, new Date());
 }

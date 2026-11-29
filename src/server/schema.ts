@@ -122,10 +122,8 @@ export const pageviews = sqliteTable(
  * `deploy_env` is where the lead came from. Production and every PR preview
  * share this database, and the cron retries production rows only, so a
  * preview's test lead can never reach the real inbox (and /admin counts
- * production rows only). `ip_hash` backs the 10-minute per-address limit: a
- * SHA-256 of the IPv4 address or the IPv6 /64, not the address in clear. An
- * IPv4 hash can be reversed by brute force, so it is personal data like the
- * rest of the row.
+ * production rows only). Nothing here records the sender's address: the
+ * rate limits keep their own short-lived rows (`rate_limits`).
  */
 export const leads = sqliteTable(
   "leads",
@@ -149,18 +147,31 @@ export const leads = sqliteTable(
     locale: text("locale").notNull(),
     country: text("country"),
     deployEnv: text("deploy_env").notNull(),
-    ipHash: text("ip_hash"),
     notified: integer("notified", { mode: "boolean" }).notNull().default(false),
     attempts: integer("attempts").notNull().default(0),
   },
   (t) => [
     // The cron: unsent production rows with attempts left.
     index("leads_pending").on(t.deployEnv, t.notified, t.attempts),
-    // The 10-minute window: one address's recent leads.
-    index("leads_by_ip").on(t.ipHash, t.ts),
     // /admin (brief 05): leads newest first, and counts per time range.
     index("leads_by_ts").on(t.ts),
   ]
 );
 
 export type Lead = typeof leads.$inferSelect;
+
+/**
+ * The strict counter behind `limitFirst` (src/server/rate-limit.ts): one row
+ * per route, hashed address and fixed window (`key`), counted up atomically.
+ * `expires_at` is when the window ends; the production cron deletes the rows
+ * past it, hence its index. The upsert itself goes by primary key.
+ */
+export const rateLimits = sqliteTable(
+  "rate_limits",
+  {
+    key: text("key").primaryKey(),
+    count: integer("count").notNull(),
+    expiresAt: text("expires_at").notNull(),
+  },
+  (t) => [index("rate_limits_by_expiry").on(t.expiresAt)]
+);

@@ -15,8 +15,8 @@ laptop runs a remote D1 command.
 
 Repository settings, Secrets and variables, Actions. Without the first two
 secrets, `pr-preview.yml` and `release.yml` end green with a notice and deploy
-nothing. All are set except `GOOGLE_SERVICE_ACCOUNT_JSON`,
-`LEAD_TEST_RECIPIENT` and `ADMIN_EMAILS` (new with brief 05). Production
+nothing. All are set except `GOOGLE_SERVICE_ACCOUNT_JSON` and
+`ADMIN_EMAILS` (new with brief 05). Production
 declares `BETTER_AUTH_SECRET`, `ADMIN_EMAILS` and `CF_ANALYTICS_API_TOKEN`, so
 a release refuses to upload until all three are set.
 
@@ -110,15 +110,31 @@ the dashboard.
 ## Lead mail
 
 `POST /api/lead` (brief 04, `src/server/leads.ts`) takes the contact form
-and, in order: counts the sender's address (IPv6: its /64) with the
-`LEAD_RATE_LIMITER` binding, 5 a minute, before anything else, so a flood
-gets 429 and never reaches the body or Turnstile (a production Worker without
-the binding answers 503); drops a filled honeypot with a 200; refuses another
-site's `Origin` (403); validates the body with the form's own schema (400);
-checks Turnstile when the build has a site key and the Worker the secret
-(403); allows 5 stored leads per address in 10 minutes (a D1 count, 429);
+and, in order: limits the sender before anything else (`limitFirst`,
+`src/server/rate-limit.ts`), so a flood gets 429 and never reaches the body
+or Turnstile; drops a filled honeypot with a 200; refuses another site's
+`Origin` (403); validates the body with the form's own schema (400); checks
+Turnstile when the build has a site key and the Worker the secret (403);
 then writes the D1 row and sends the email at once. The email goes from
 `leads@eddyhdzg.com`, Reply-To the visitor.
+
+`limitFirst` keys on the route and a SHA-256 of the address (IPv6: its
+/64), so no log line or row holds an address. Two gates:
+
+1. `LEAD_RATE_LIMITER` (namespace 74012), 5 a minute: cheap, but approximate
+   and counted per Cloudflare location, so on its own a burst can pass it.
+   Production without it answers 503 rather than run unlimited.
+2. A strict D1 count behind it: one `rate_limits` row per route, address and
+   10-minute window, counted up atomically; the 6th request is a 429. The
+   production cron deletes ended windows. If D1 cannot count, the request
+   goes on under the binding's limit. A D1 row, not a Durable Object: the
+   canary uploads versions (`cf workers versions create`), and a version
+   cannot carry a Durable Object class change.
+
+Logs never hold a lead's content: a lead that is only logged, or lost, logs
+its id, the length of each field and a SHA-256 prefix of the email. A test
+captures every console method and fails if a name, email, phone or message
+shows up.
 
 No lead is lost to a failed send: the row keeps `notified = false`, and the
 production cron (`*/15 * * * *`, `cloudflare.config.ts`) retries it until it
@@ -134,19 +150,20 @@ Previews never email `LEAD_RECIPIENT` or `LEAD_BCC`, twice over:
    pass the real ones to the build.
 2. At runtime, `leadDelivery` in `src/server/lead-mail.ts` (the only way the
    endpoint and the cron send) mails the real inbox only when
-   `DEPLOY_ENV=production`. A preview mails `LEAD_TEST_RECIPIENT`, or logs
-   the lead whole when that is unset; QA reads it in the Worker logs.
+   `DEPLOY_ENV=production`. A preview mails `LEAD_TEST_RECIPIENT` (set: QA's
+   inbox, without the BCC), or logs the lead's summary when that is unset.
 
 Tests cover both, and `/api/health` reports `leads: inbox | test-inbox | log`
 (never an address), which the preview smoke asserts is not `inbox`.
 
-Until the release creates `leads` (see [Previews](#previews)), a preview
-cannot store its leads: without `LEAD_TEST_RECIPIENT` it logs each one and
-answers 200; with it, a send that also fails answers 500.
+Until the release creates `leads` and `rate_limits` (see
+[Previews](#previews)), a preview cannot store its leads or count strictly:
+it mails `LEAD_TEST_RECIPIENT` (or logs) and answers 200, a send that also
+fails answers 500, and only the binding limits it.
 
 Rate limiter namespaces are unique across the Cloudflare account, not the
-Worker: eddyhdzg uses 1 and 2 on the same account; this repo holds 1001
-(leads), 5001 (auth) and 5002 (pageviews).
+Worker: eddyhdzg uses 1 and 2 on the same account, and 1001 is the docs'
+example. This repo holds 74012 (leads), 74011 (auth) and 5002 (pageviews).
 
 ## Migrations
 
@@ -165,8 +182,8 @@ home page is Spanish HTML with a title, its stylesheet holds compiled
 utilities and self-hosted fonts, `/api/health` reaches D1 and reports the
 expected `DEPLOY_ENV` and version (and, on a preview, that leads never route
 to the real inbox), `/contacto` serves the form and `/api/lead` refuses an
-empty body with a 400 (or a 429 once the limiter has counted 5 in a minute;
-nothing is stored or sent), a signed-out `/admin`
+empty body with a 400 (or a 429 once the limiter has counted 5; no lead is
+stored or sent), a signed-out `/admin`
 redirects to `/admin/entrar` (so it is never a static file) and that page is
 `noindex`, unknown paths are 404, and `/en/` follows `FEATURE_EN`. It retries
 while isolates settle.
