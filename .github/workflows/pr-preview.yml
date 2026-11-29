@@ -122,6 +122,7 @@ jobs:
           TURNSTILE_SECRET_KEY: ${{ secrets.TURNSTILE_SECRET_KEY }}
           BETTER_AUTH_SECRET: ${{ secrets.BETTER_AUTH_SECRET }}
           CF_ANALYTICS_API_TOKEN: ${{ secrets.CF_ANALYTICS_API_TOKEN }}
+          ADMIN_EMAILS: ${{ secrets.ADMIN_EMAILS }}
         run: node scripts/push-secrets.mjs "$WORKER"
 
       - name: Smoke the preview

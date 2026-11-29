@@ -6,6 +6,7 @@ import type { JsonLdObject } from "./jsonld";
 import { breadcrumbJsonLd, organizationJsonLd } from "./jsonld";
 import {
   absoluteUrl,
+  CONTACT,
   enabledLocales,
   localizedPath,
   markdownPath,
@@ -51,7 +52,7 @@ export interface PageHeadInput {
 const OG_LOCALE: Record<Locale, string> = { es: "es_MX", en: "en_US" };
 
 function documentTitle(title: string): string {
-  return title === SITE_NAME ? title : `${title} · ${SITE_NAME}`;
+  return title === SITE_NAME ? title : `${title} | ${SITE_NAME}`;
 }
 
 function alternateLinks(path: string, site: Site) {
@@ -120,9 +121,9 @@ export function pageHead(input: PageHeadInput, site: Site = SITE) {
 }
 
 /** Site-wide tags for the root route: the organization, noindex on previews. */
-export function siteHead(site: Site = SITE) {
+export function siteHead(site: Site = SITE, contact = CONTACT) {
   return {
     meta: site.indexable ? [] : [{ name: "robots", content: "noindex" }],
-    scripts: [jsonLdScript(organizationJsonLd(site))],
+    scripts: [jsonLdScript(organizationJsonLd(site, contact))],
   };
 }

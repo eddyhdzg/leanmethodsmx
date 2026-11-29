@@ -31,7 +31,7 @@ describe("pageHead", () => {
 
   it("titles pages after the site, home without repeating it", () => {
     expect(home.meta[0]).toEqual({ title: "Lean Methods México" });
-    expect(page.meta[0]).toEqual({ title: "Green Belt · Lean Methods México" });
+    expect(page.meta[0]).toEqual({ title: "Green Belt | Lean Methods México" });
   });
 
   it("links one canonical, the hreflang set and the Markdown twin", () => {

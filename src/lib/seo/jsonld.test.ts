@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import { greenBelt, greenBeltNov2024 } from "@/content/fixtures";
-import type { Cohort, Program } from "@/content/schema";
+import type { Cohort, Contact, Program } from "@/content/schema";
 import type { Site } from "@/lib/build-env";
 import {
   breadcrumbJsonLd,
@@ -11,23 +11,16 @@ import {
 } from "./jsonld";
 
 // Example values only. Never real contact data in this public repo.
-const SITE: Site = {
-  url: "https://example.test",
-  indexable: true,
-  contact: null,
-};
-const CONTACT_SITE: Site = {
-  ...SITE,
-  contact: {
-    email: "hola@example.com",
-    telephone: "+1-555-0100",
-    address: {
-      streetAddress: "1 Example St",
-      addressLocality: "Springfield",
-      addressRegion: "IL",
-      postalCode: "62701",
-      addressCountry: "US",
-    },
+const SITE: Site = { url: "https://example.test", indexable: true };
+const CONTACT: Contact = {
+  email: "hola@example.com",
+  telephone: "+1-555-0100",
+  address: {
+    streetAddress: "1 Example St",
+    addressLocality: "Springfield",
+    addressRegion: "IL",
+    postalCode: "62701",
+    addressCountry: "US",
   },
 };
 const NOW = new Date(Date.UTC(2026, 10, 29, 18));
@@ -196,7 +189,7 @@ describe("organizationJsonLd", () => {
         "@context": z.literal("https://schema.org"),
         "@graph": z.tuple([Organization.strict()]),
       })
-      .parse(organizationJsonLd(SITE));
+      .parse(organizationJsonLd(SITE, null));
     expect(ld["@graph"][0]).toEqual({
       "@type": "Organization",
       "@id": "https://example.test/#organization",
@@ -213,7 +206,7 @@ describe("organizationJsonLd", () => {
         "@context": z.literal("https://schema.org"),
         "@graph": z.tuple([OrganizationWithContact, ProfessionalService]),
       })
-      .parse(organizationJsonLd(CONTACT_SITE));
+      .parse(organizationJsonLd(SITE, CONTACT));
     const [org, business] = ld["@graph"];
     expect(org.contactPoint[0]?.url).toBe("https://wa.me/15550100");
     expect(business.address.addressCountry).toBe("US");

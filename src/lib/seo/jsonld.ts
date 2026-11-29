@@ -64,8 +64,14 @@ function contactFields(contact: Contact): JsonLdObject {
   };
 }
 
-export function organizationJsonLd(site: Site): JsonLdObject {
-  const { contact } = site;
+/**
+ * The organization on every page, and with the public contact (NAP) also the
+ * ProfessionalService (LocalBusiness requires an address).
+ */
+export function organizationJsonLd(
+  site: Site,
+  contact: Contact | null
+): JsonLdObject {
   const organization: JsonLdObject = {
     ...organizationRef(site),
     logo: absoluteUrl("/favicon.svg", site),

@@ -1,3 +1,4 @@
+import type { Contact } from "@/content/schema";
 import type { Site } from "@/lib/build-env";
 import { isLocaleEnabled } from "@/lib/i18n";
 import type { Locale } from "@/paraglide/runtime.js";
@@ -11,6 +12,9 @@ import { locales, localizeHref } from "@/paraglide/runtime.js";
 
 /** This build's site (vite.config.ts `define`). */
 export const SITE: Site = __SITE__;
+
+/** PUBLIC_CONTACT, or null while the repository variable is unset. */
+export const CONTACT: Contact | null = __CONTACT__;
 
 export const SITE_NAME = "Lean Methods México";
 

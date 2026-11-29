@@ -4,7 +4,11 @@ import {
   PRODUCTION_URL,
   parseBuildEnv,
   siteFor,
+  webAnalyticsToken,
 } from "./build-env";
+
+// Web Analytics' public beacon token (docs/sop/deploy.md).
+const BEACON_TOKEN = "d689373c557c4fa1958f3eaddde29620";
 
 // Example values only: the real contact lives in a repository variable.
 const CONTACT = {
@@ -36,6 +40,7 @@ describe("parseBuildEnv", () => {
       LEAD_BCC: null,
       LEAD_TEST_RECIPIENT: null,
       PUBLIC_CONTACT: null,
+      CF_WEB_ANALYTICS_TOKEN: null,
     });
   });
 
@@ -48,6 +53,7 @@ describe("parseBuildEnv", () => {
         PR_NUMBER: "12",
         ...INBOXES,
         PUBLIC_CONTACT: JSON.stringify(CONTACT),
+        CF_WEB_ANALYTICS_TOKEN: BEACON_TOKEN,
       })
     ).toEqual({
       FEATURE_EN: true,
@@ -56,6 +62,7 @@ describe("parseBuildEnv", () => {
       PR_NUMBER: "12",
       ...INBOXES,
       PUBLIC_CONTACT: CONTACT,
+      CF_WEB_ANALYTICS_TOKEN: BEACON_TOKEN,
     });
   });
 
@@ -82,6 +89,9 @@ describe("parseBuildEnv", () => {
         PUBLIC_CONTACT: JSON.stringify({ ...CONTACT, telephone: "5550100" }),
       })
     ).toThrow();
+    expect(() =>
+      parseBuildEnv({ CF_WEB_ANALYTICS_TOKEN: "not-a-token" })
+    ).toThrow();
   });
 });
 
@@ -90,20 +100,30 @@ describe("siteFor", () => {
     expect(siteFor(parseBuildEnv({}))).toEqual({
       url: PRODUCTION_URL,
       indexable: true,
-      contact: null,
     });
   });
 
   it("points a preview at its own host and keeps it out of search", () => {
-    const env = parseBuildEnv({
-      PR_NUMBER: "12",
-      PUBLIC_CONTACT: JSON.stringify(CONTACT),
-    });
+    const env = parseBuildEnv({ PR_NUMBER: "12" });
     expect(siteFor(env)).toEqual({
       url: "https://leanmethodsmx-pr-12.eddyhdzg.workers.dev",
       indexable: false,
-      contact: CONTACT,
     });
+  });
+});
+
+describe("webAnalyticsToken", () => {
+  it("puts the beacon in production builds", () => {
+    const env = parseBuildEnv({ CF_WEB_ANALYTICS_TOKEN: BEACON_TOKEN });
+    expect(webAnalyticsToken(env)).toBe(BEACON_TOKEN);
+  });
+
+  it("never puts it in a preview, whose visits are testing", () => {
+    const env = parseBuildEnv({
+      CF_WEB_ANALYTICS_TOKEN: BEACON_TOKEN,
+      PR_NUMBER: "12",
+    });
+    expect(webAnalyticsToken(env)).toBeNull();
   });
 });
 

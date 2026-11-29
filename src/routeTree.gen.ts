@@ -10,11 +10,46 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as AvisoDePrivacidadRouteImport } from './routes/aviso-de-privacidad'
+import { Route as ContactoRouteImport } from './routes/contacto'
+import { Route as QuienesSomosRouteImport } from './routes/quienes-somos'
+import { Route as AdminIndexRouteImport } from './routes/admin/index'
+import { Route as AdminEntrarRouteImport } from './routes/admin/entrar'
 import { Route as ApiHealthRouteImport } from './routes/api/health'
+import { Route as ApiLeadRouteImport } from './routes/api/lead'
+import { Route as ApiPvRouteImport } from './routes/api/pv'
+import { Route as ConsultoriaIndexRouteImport } from './routes/consultoria/index'
+import { Route as EntrenamientoIndexRouteImport } from './routes/entrenamiento/index'
+import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AvisoDePrivacidadRoute = AvisoDePrivacidadRouteImport.update({
+  id: '/aviso-de-privacidad',
+  path: '/aviso-de-privacidad',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ContactoRoute = ContactoRouteImport.update({
+  id: '/contacto',
+  path: '/contacto',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const QuienesSomosRoute = QuienesSomosRouteImport.update({
+  id: '/quienes-somos',
+  path: '/quienes-somos',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminIndexRoute = AdminIndexRouteImport.update({
+  id: '/admin/',
+  path: '/admin/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminEntrarRoute = AdminEntrarRouteImport.update({
+  id: '/admin/entrar',
+  path: '/admin/entrar',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiHealthRoute = ApiHealthRouteImport.update({
@@ -22,31 +57,133 @@ const ApiHealthRoute = ApiHealthRouteImport.update({
   path: '/api/health',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiLeadRoute = ApiLeadRouteImport.update({
+  id: '/api/lead',
+  path: '/api/lead',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPvRoute = ApiPvRouteImport.update({
+  id: '/api/pv',
+  path: '/api/pv',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ConsultoriaIndexRoute = ConsultoriaIndexRouteImport.update({
+  id: '/consultoria/',
+  path: '/consultoria/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const EntrenamientoIndexRoute = EntrenamientoIndexRouteImport.update({
+  id: '/entrenamiento/',
+  path: '/entrenamiento/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
+  id: '/api/auth/$',
+  path: '/api/auth/$',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/aviso-de-privacidad': typeof AvisoDePrivacidadRoute
+  '/contacto': typeof ContactoRoute
+  '/quienes-somos': typeof QuienesSomosRoute
+  '/admin/entrar': typeof AdminEntrarRoute
   '/api/health': typeof ApiHealthRoute
+  '/api/lead': typeof ApiLeadRoute
+  '/api/pv': typeof ApiPvRoute
+  '/admin/': typeof AdminIndexRoute
+  '/consultoria/': typeof ConsultoriaIndexRoute
+  '/entrenamiento/': typeof EntrenamientoIndexRoute
+  '/api/auth/$': typeof ApiAuthSplatRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/aviso-de-privacidad': typeof AvisoDePrivacidadRoute
+  '/contacto': typeof ContactoRoute
+  '/quienes-somos': typeof QuienesSomosRoute
+  '/admin/entrar': typeof AdminEntrarRoute
   '/api/health': typeof ApiHealthRoute
+  '/api/lead': typeof ApiLeadRoute
+  '/api/pv': typeof ApiPvRoute
+  '/admin': typeof AdminIndexRoute
+  '/consultoria': typeof ConsultoriaIndexRoute
+  '/entrenamiento': typeof EntrenamientoIndexRoute
+  '/api/auth/$': typeof ApiAuthSplatRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/aviso-de-privacidad': typeof AvisoDePrivacidadRoute
+  '/contacto': typeof ContactoRoute
+  '/quienes-somos': typeof QuienesSomosRoute
+  '/admin/entrar': typeof AdminEntrarRoute
   '/api/health': typeof ApiHealthRoute
+  '/api/lead': typeof ApiLeadRoute
+  '/api/pv': typeof ApiPvRoute
+  '/admin/': typeof AdminIndexRoute
+  '/consultoria/': typeof ConsultoriaIndexRoute
+  '/entrenamiento/': typeof EntrenamientoIndexRoute
+  '/api/auth/$': typeof ApiAuthSplatRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/api/health'
+  fullPaths:
+    | '/'
+    | '/aviso-de-privacidad'
+    | '/contacto'
+    | '/quienes-somos'
+    | '/admin/entrar'
+    | '/api/health'
+    | '/api/lead'
+    | '/api/pv'
+    | '/admin/'
+    | '/consultoria/'
+    | '/entrenamiento/'
+    | '/api/auth/$'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/api/health'
-  id: '__root__' | '/' | '/api/health'
+  to:
+    | '/'
+    | '/aviso-de-privacidad'
+    | '/contacto'
+    | '/quienes-somos'
+    | '/admin/entrar'
+    | '/api/health'
+    | '/api/lead'
+    | '/api/pv'
+    | '/admin'
+    | '/consultoria'
+    | '/entrenamiento'
+    | '/api/auth/$'
+  id:
+    | '__root__'
+    | '/'
+    | '/aviso-de-privacidad'
+    | '/contacto'
+    | '/quienes-somos'
+    | '/admin/entrar'
+    | '/api/health'
+    | '/api/lead'
+    | '/api/pv'
+    | '/admin/'
+    | '/consultoria/'
+    | '/entrenamiento/'
+    | '/api/auth/$'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  AvisoDePrivacidadRoute: typeof AvisoDePrivacidadRoute
+  ContactoRoute: typeof ContactoRoute
+  QuienesSomosRoute: typeof QuienesSomosRoute
+  AdminEntrarRoute: typeof AdminEntrarRoute
   ApiHealthRoute: typeof ApiHealthRoute
+  ApiLeadRoute: typeof ApiLeadRoute
+  ApiPvRoute: typeof ApiPvRoute
+  AdminIndexRoute: typeof AdminIndexRoute
+  ConsultoriaIndexRoute: typeof ConsultoriaIndexRoute
+  EntrenamientoIndexRoute: typeof EntrenamientoIndexRoute
+  ApiAuthSplatRoute: typeof ApiAuthSplatRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -58,6 +195,41 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/aviso-de-privacidad': {
+      id: '/aviso-de-privacidad'
+      path: '/aviso-de-privacidad'
+      fullPath: '/aviso-de-privacidad'
+      preLoaderRoute: typeof AvisoDePrivacidadRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/contacto': {
+      id: '/contacto'
+      path: '/contacto'
+      fullPath: '/contacto'
+      preLoaderRoute: typeof ContactoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/quienes-somos': {
+      id: '/quienes-somos'
+      path: '/quienes-somos'
+      fullPath: '/quienes-somos'
+      preLoaderRoute: typeof QuienesSomosRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin/': {
+      id: '/admin/'
+      path: '/admin'
+      fullPath: '/admin/'
+      preLoaderRoute: typeof AdminIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin/entrar': {
+      id: '/admin/entrar'
+      path: '/admin/entrar'
+      fullPath: '/admin/entrar'
+      preLoaderRoute: typeof AdminEntrarRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/health': {
       id: '/api/health'
       path: '/api/health'
@@ -65,12 +237,57 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiHealthRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/lead': {
+      id: '/api/lead'
+      path: '/api/lead'
+      fullPath: '/api/lead'
+      preLoaderRoute: typeof ApiLeadRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/pv': {
+      id: '/api/pv'
+      path: '/api/pv'
+      fullPath: '/api/pv'
+      preLoaderRoute: typeof ApiPvRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/consultoria/': {
+      id: '/consultoria/'
+      path: '/consultoria'
+      fullPath: '/consultoria/'
+      preLoaderRoute: typeof ConsultoriaIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/entrenamiento/': {
+      id: '/entrenamiento/'
+      path: '/entrenamiento'
+      fullPath: '/entrenamiento/'
+      preLoaderRoute: typeof EntrenamientoIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/auth/$': {
+      id: '/api/auth/$'
+      path: '/api/auth/$'
+      fullPath: '/api/auth/$'
+      preLoaderRoute: typeof ApiAuthSplatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  AvisoDePrivacidadRoute: AvisoDePrivacidadRoute,
+  ContactoRoute: ContactoRoute,
+  QuienesSomosRoute: QuienesSomosRoute,
+  AdminEntrarRoute: AdminEntrarRoute,
   ApiHealthRoute: ApiHealthRoute,
+  ApiLeadRoute: ApiLeadRoute,
+  ApiPvRoute: ApiPvRoute,
+  AdminIndexRoute: AdminIndexRoute,
+  ConsultoriaIndexRoute: ConsultoriaIndexRoute,
+  EntrenamientoIndexRoute: EntrenamientoIndexRoute,
+  ApiAuthSplatRoute: ApiAuthSplatRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

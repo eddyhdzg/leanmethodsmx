@@ -20,10 +20,11 @@ their installed sources or docs before framework work, never guess an API.
 | Path                      | Holds                                                                                   |
 | ------------------------- | --------------------------------------------------------------------------------------- |
 | `src/routes/`             | One thin file per route. `api/` holds server routes. `routeTree.gen.ts` is generated   |
-| `src/components/`         | React components; `ui/` is shadcn on Base UI (`components.json`)                        |
+| `src/components/`         | React components; `ui/` is shadcn on Base UI (`components.json`), `layout/` the site shell (header, mobile menu, footer, theme) and page blocks |
 | `src/content/`            | Zod schemas for Page, Program, Cohort, the seeded fixtures, and the cohort date rules  |
 | `src/server/`             | Worker-only code: env, D1 + Drizzle, handlers. Tested inside workerd                    |
-| `src/lib/`                | Shared helpers: `cn`, public env, locale helpers. `seo/`: head tags, JSON-LD, agent files |
+| `src/lib/`                | Shared helpers: `cn`, public env, locale helpers, the admin roles and pageview rules. `seo/`: head tags, JSON-LD, agent files |
+| `src/hooks/`              | React hooks: the pageview beacon, the lazy Turnstile widget of the lead form            |
 | `src/styles/app.css`      | Tailwind 4 theme: the brand and shadcn tokens, light first                              |
 | `messages/`, `project.inlang/` | Paraglide catalog, one JSON per locale. `src/paraglide/` is generated, not committed |
 | `migrations/`             | D1 migrations from `pnpm db:generate`. The release applies them                         |
@@ -127,10 +128,27 @@ Git and PRs:
   turn that off.
 - Drizzle's `db.transaction()` fails on D1 ("Failed query: begin"); use
   `db.batch([...])`.
+- A preview shares production's D1, so it cannot use a table its own PR adds
+  until the release migrates it after the merge.
+- The /admin allowlist is the `ADMIN_EMAILS` secret, read only by
+  `roleForEmail` (`src/lib/roles.ts`). Never commit an address.
+- Better Auth reads `NODE_ENV` at runtime, which workerd leaves empty, so
+  `src/server/auth.ts` sets secure cookies itself. Its session cookie is
+  `__Secure-better-auth.session_token` on deployed Workers and
+  `better-auth.session_token` on `pnpm dev`.
+- A rate limiter's `namespace` is unique across the Cloudflare account, and
+  eddyhdzg uses 1 and 2 on this one (1001 is the docs' example). This repo
+  holds 74012 (leads), 74011 (auth) and 5002 (pageviews); a new limiter
+  takes an unused number (`cloudflare.config.ts`). The binding is
+  approximate: a strict limit is `limitStrictly`'s D1 count
+  (`src/server/rate-limit.ts`).
 - URLs have no trailing slash. Prerender writes `page.html`
   (`autoSubfolderIndex: false` in vite.config.ts) so the asset router serves
   `/page` and 307s `/page/` to it; the default `page/index.html` would do the
   opposite of the router. The English home is the one exception: `/en/`.
+  An index route (`consultoria/index.tsx`) is discovered as `/consultoria/`,
+  so the prerender `filter` drops slashed paths (homes aside) and keeps the
+  crawled, unslashed link.
 - Canonicals, OG cards, the sitemap and llms.txt use the build's own origin
   (`siteFor` in `src/lib/build-env.ts`): a preview points at itself and is
   noindex. Public contact details come only from `PUBLIC_CONTACT`; this repo is

@@ -129,7 +129,9 @@ test("noindex appears exactly when the site is not indexable", async ({
 
 test("the 404 page offers the site search", async ({ page }) => {
   await page.goto("/no-existe-esta-pagina");
-  const trigger = page.locator("button[data-command-trigger]");
+  const trigger = page
+    .getByRole("main")
+    .locator("button[data-command-trigger]");
   await expect(trigger).toBeVisible();
-  await expect(trigger).toHaveAccessibleName("Buscar en el sitio");
+  await expect(trigger).toHaveAccessibleName("Buscar");
 });

@@ -27,7 +27,12 @@
   "formatter": { "indentStyle": "space", "indentWidth": 2, "lineWidth": 80 },
   "javascript": {
     // vite.config.ts `define` (declared in src/vite-env.d.ts).
-    "globals": ["__FEATURE_EN__", "__SITE__"],
+    "globals": [
+      "__FEATURE_EN__",
+      "__CONTACT__",
+      "__CF_WEB_ANALYTICS_TOKEN__",
+      "__SITE__"
+    ],
     "formatter": {
       "quoteStyle": "double",
       "semicolons": "always",
@@ -43,6 +48,24 @@
       // cancelled when the response ends.
       "includes": ["src/server/**", "src/server.ts", "src/routes/api/**"],
       "linter": { "rules": { "nursery": { "noFloatingPromises": "error" } } }
+    },
+    {
+      // shadcn's components, kept close to what the CLI writes so a
+      // `shadcn add` update stays a small diff. These rules misread generic
+      // wrappers: a <label> whose htmlFor arrives through props, role="group"
+      // on a div, and the input group's click-to-focus padding (the input
+      // itself stays keyboard reachable).
+      "includes": ["src/components/ui/**"],
+      "linter": {
+        "rules": {
+          "a11y": {
+            "noLabelWithoutControl": "off",
+            "noNoninteractiveElementInteractions": "off",
+            "useKeyWithClickEvents": "off",
+            "useSemanticElements": "off"
+          }
+        }
+      }
     },
     {
       // Sequential on purpose: smoke retries, one secret PUT at a time, one

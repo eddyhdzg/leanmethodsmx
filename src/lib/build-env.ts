@@ -1,5 +1,4 @@
 import { z } from "zod";
-import type { Contact } from "../content/schema.ts";
 import { ContactSchema } from "../content/schema.ts";
 
 /**
@@ -58,6 +57,10 @@ const BuildEnvSchema = z.object({
   LEAD_TEST_RECIPIENT: optional(z.email()),
   /** Public contact details (ContactSchema) as JSON. Repository variable only. */
   PUBLIC_CONTACT: json.pipe(ContactSchema.nullable()),
+  /** Cloudflare Web Analytics beacon token, public (brief 05). */
+  CF_WEB_ANALYTICS_TOKEN: optional(
+    z.string().regex(/^[0-9a-f]{32}$/u, "CF_WEB_ANALYTICS_TOKEN is 32 hex")
+  ),
 });
 
 export type BuildEnv = z.infer<typeof BuildEnvSchema>;
@@ -72,6 +75,14 @@ export interface LeadMailVars {
   LEAD_BCC: string | null;
   LEAD_RECIPIENT: string | null;
   LEAD_TEST_RECIPIENT: string | null;
+}
+
+/**
+ * The Web Analytics token a build puts in its pages. Production only: a
+ * preview's visits would land in production's numbers.
+ */
+export function webAnalyticsToken(env: BuildEnv): string | null {
+  return env.PR_NUMBER ? null : env.CF_WEB_ANALYTICS_TOKEN;
 }
 
 /**
@@ -100,7 +111,6 @@ export const PRODUCTION_URL = "https://leanmethodsmx.eddyhdzg.workers.dev";
 
 /** What a build knows about the site it serves (vite.config.ts `__SITE__`). */
 export interface Site {
-  contact: Contact | null;
   /** Off on PR previews: noindex header and meta, disallow-all robots.txt. */
   indexable: boolean;
   /** Origin of every canonical, og:url, sitemap and llms.txt link. No slash. */
@@ -116,8 +126,7 @@ export function siteFor(env: BuildEnv): Site {
     return {
       url: `https://leanmethodsmx-pr-${env.PR_NUMBER}.eddyhdzg.workers.dev`,
       indexable: false,
-      contact: env.PUBLIC_CONTACT,
     };
   }
-  return { url: PRODUCTION_URL, indexable: true, contact: env.PUBLIC_CONTACT };
+  return { url: PRODUCTION_URL, indexable: true };
 }

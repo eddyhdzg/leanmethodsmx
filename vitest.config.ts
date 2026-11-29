@@ -5,9 +5,10 @@ import { parseBuildEnv, siteFor } from "./src/lib/build-env.ts";
 
 const alias = { "@": fileURLToPath(new URL("./src", import.meta.url)) };
 // Every build today has English off (vite.config.ts defines the same global).
+// No contact block: tests pass their own example contact. A production site.
 const define = {
   __FEATURE_EN__: "false",
-  // A production build with no contact set (vite.config.ts defines the same).
+  __CONTACT__: "null",
   __SITE__: JSON.stringify(siteFor(parseBuildEnv({}))),
 };
 

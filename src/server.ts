@@ -2,6 +2,7 @@ import handler from "@tanstack/react-start/server-entry";
 import { englishOffPath } from "./lib/i18n";
 import { agentResponse, withIndexing } from "./lib/seo/agent-files";
 import { paraglideMiddleware } from "./paraglide/server.js";
+import { runScheduledRetry } from "./server/leads";
 
 /**
  * The Worker entry (cloudflare.config.ts `entrypoint`). Paraglide reads the
@@ -15,6 +16,9 @@ import { paraglideMiddleware } from "./paraglide/server.js";
  * Agent files (robots.txt, sitemap.xml, llms*.txt, `.md` twins) answer before
  * the router. On a preview every response also carries `X-Robots-Tag:
  * noindex`; static assets get it from the build's `_headers`.
+ *
+ * `scheduled` is the lead retry cron, declared for production only
+ * (cloudflare.config.ts); it also exits unless DEPLOY_ENV is production.
  */
 function route(request: Request): Promise<Response> {
   const url = new URL(request.url);
@@ -29,5 +33,8 @@ function route(request: Request): Promise<Response> {
 export default {
   async fetch(request: Request): Promise<Response> {
     return withIndexing(agentResponse(request) ?? (await route(request)));
+  },
+  scheduled(_controller: ScheduledController, env: Env, ctx: ExecutionContext) {
+    ctx.waitUntil(runScheduledRetry(env));
   },
 };

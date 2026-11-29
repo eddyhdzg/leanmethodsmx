@@ -1,10 +1,10 @@
 import { Link } from "@tanstack/react-router";
-import { buttonVariants } from "@/components/ui/button";
+import { SearchButton } from "@/components/layout/search-button";
 import { m } from "@/paraglide/messages.js";
 
 export function NotFound() {
   return (
-    <main className="mx-auto flex min-h-dvh max-w-2xl flex-col justify-center gap-6 px-6 py-16">
+    <div className="mx-auto flex max-w-2xl flex-col gap-6 px-4 py-16 md:px-6">
       <h1 className="font-display text-primary text-4xl italic">
         {m.not_found_title()}
       </h1>
@@ -16,16 +16,8 @@ export function NotFound() {
         >
           {m.not_found_home()}
         </Link>
-        {/* Opens the search palette (brief 03 listens on data-command-trigger). */}
-        {/* A native button: the Base UI one would add its runtime to every page. */}
-        <button
-          className={buttonVariants({ variant: "outline", size: "lg" })}
-          data-command-trigger=""
-          type="button"
-        >
-          {m.not_found_search()}
-        </button>
+        <SearchButton withLabel />
       </div>
-    </main>
+    </div>
   );
 }

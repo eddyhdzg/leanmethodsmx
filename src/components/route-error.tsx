@@ -6,7 +6,7 @@ import { m } from "@/paraglide/messages.js";
  */
 export function RouteError() {
   return (
-    <main className="mx-auto flex min-h-dvh max-w-2xl flex-col justify-center gap-6 px-6 py-16">
+    <div className="mx-auto flex max-w-2xl flex-col gap-6 px-4 py-16 md:px-6">
       <h1 className="font-display text-primary text-4xl italic">
         {m.error_title()}
       </h1>
@@ -14,6 +14,6 @@ export function RouteError() {
       <a className="font-ui text-primary underline underline-offset-4" href="/">
         {m.error_home()}
       </a>
-    </main>
+    </div>
   );
 }
