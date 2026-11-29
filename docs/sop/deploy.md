@@ -175,8 +175,9 @@ Optional features stay off until their flag is set at build time
 - **Email Sending**: `CF_SEND_EMAIL=1` adds the `EMAIL` binding, allowed to
   send only from `leads@eddyhdzg.com` and `noreply@eddyhdzg.com` (sending is
   enabled on `eddyhdzg.com`).
-- **English**: `FEATURE_EN=true` serves `/en/`; off, every `/en` path,
-  `/en/api` included, is the Spanish 404 (`src/server.ts`).
+- **English**: `FEATURE_EN=true` serves `/en` and every page under its
+  translated slug (`src/i18n/url-patterns.ts`); off, Paraglide compiles no
+  English URL, so every `/en` path, `/en/api` included, is the Spanish 404.
 - **At M4** (domain move): set `workersDev` and `previewUrls` to `false` and
   add the domain in `cloudflare.config.ts`; the next release applies them
   (step 6 above). Add the domain to `AUTH_ALLOWED_HOSTS`
