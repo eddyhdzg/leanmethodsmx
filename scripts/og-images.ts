@@ -213,7 +213,7 @@ export function ogImages(site: Site): Plugin {
         if (!site.indexable) {
           await writeFile(
             path.join(outDir, "_headers"),
-            "/*\n  X-Robots-Tag: noindex\n"
+            "/*\n  X-Robots-Tag: noindex, nofollow\n"
           );
         }
         const pages: { image: URL; title: string; host: string }[] = [];

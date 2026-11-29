@@ -114,7 +114,9 @@ test("noindex appears exactly when the site is not indexable", async ({
   const responses = await Promise.all(paths.map((path) => request.get(path)));
   for (const [index, response] of responses.entries()) {
     const header = response.headers()["x-robots-tag"] ?? "";
-    expect(header.includes("noindex"), paths[index]).toBe(!site.indexable);
+    expect(header, paths[index]).toBe(
+      site.indexable ? "" : "noindex, nofollow"
+    );
   }
   await page.goto("/");
   const robots = await page

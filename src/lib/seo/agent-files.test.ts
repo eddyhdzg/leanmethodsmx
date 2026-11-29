@@ -45,7 +45,7 @@ describe("robots.txt", () => {
   it("lets production be crawled and points at the absolute sitemap", () => {
     const robots = robotsTxt(production);
     expect(robots).toContain("User-agent: *\nAllow: /\n");
-    expect(robots).toContain("Disallow: /admin\n");
+    expect(robots).toContain("Disallow: /admin\nDisallow: /api\n");
     expect(robots).not.toMatch(DISALLOW_ALL);
     expect(robots).toContain(`Sitemap: ${PRODUCTION_URL}/sitemap.xml\n`);
   });
@@ -189,16 +189,15 @@ describe("withIndexing", () => {
   it("marks every preview response noindex and leaves production alone", () => {
     const page = () =>
       new Response("ok", { headers: { "content-type": "text/html" } });
-    expect(withIndexing(page(), preview).headers.get("x-robots-tag")).toBe(
-      "noindex"
+    expect(withIndexing(page(), true).headers.get("x-robots-tag")).toBe(
+      "noindex, nofollow"
     );
-    expect(
-      withIndexing(page(), production).headers.get("x-robots-tag")
-    ).toBeNull();
+    expect(withIndexing(page(), false).headers.get("x-robots-tag")).toBeNull();
+    // Redirects carry immutable headers; the copy still gets the header.
     const redirect = withIndexing(
       Response.redirect(`${PREVIEW_URL}/`, 307),
-      preview
+      true
     );
-    expect(redirect.headers.get("x-robots-tag")).toBe("noindex");
+    expect(redirect.headers.get("x-robots-tag")).toBe("noindex, nofollow");
   });
 });

@@ -163,7 +163,7 @@ export function robotsTxt(site: Site = SITE): string {
         "User-agent: *",
         "Allow: /",
         "Disallow: /admin",
-        "Disallow: /api/",
+        "Disallow: /api",
       ]
     : [
         "# Vista previa de un PR: no la indexes.",
@@ -250,12 +250,15 @@ export function agentResponse(
   return markdownResponse(path, pages, site);
 }
 
-/** Previews ask every crawler to stay out, whatever the Worker answered. */
-export function withIndexing(response: Response, site: Site = SITE): Response {
-  if (site.indexable) {
+/** The header a preview sends on every response (`_headers` for assets). */
+const PREVIEW_ROBOTS = "noindex, nofollow";
+
+/** On a preview, ask every crawler to stay out, whatever the Worker answered. */
+export function withIndexing(response: Response, preview: boolean): Response {
+  if (!preview) {
     return response;
   }
   const copy = new Response(response.body, response);
-  copy.headers.set("x-robots-tag", "noindex");
+  copy.headers.set("x-robots-tag", PREVIEW_ROBOTS);
   return copy;
 }

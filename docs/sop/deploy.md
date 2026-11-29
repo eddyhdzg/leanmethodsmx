@@ -76,8 +76,9 @@ Empty values are skipped. Nothing pushes secrets from a laptop.
 A preview never gets indexed: its build (`PR_NUMBER` set) points every
 canonical, OG card, sitemap and llms.txt link at its own host, ships a
 disallow-all `robots.txt`, a `<meta name="robots" content="noindex">` and a
-`_headers` file that sends `X-Robots-Tag: noindex` on static assets, and the
-Worker adds the same header to everything it answers (`withIndexing`,
+`_headers` file that sends `X-Robots-Tag: noindex, nofollow` on static
+assets, and the Worker adds the same header to everything it answers whenever
+the build is a preview or it runs as `DEPLOY_ENV=preview` (`withIndexing`,
 `src/lib/seo/agent-files.ts`). Production stays indexable.
 
 Closing the PR deletes the Worker and sweeps any other `leanmethodsmx-pr-*`
