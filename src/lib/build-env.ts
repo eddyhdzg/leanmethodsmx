@@ -85,3 +85,28 @@ export function leadMailVars(env: BuildEnv, preview: boolean): LeadMailVars {
     LEAD_TEST_RECIPIENT: null,
   };
 }
+
+/** Production's origin until the domain moves (M4: https://leanmethods.com.mx). */
+export const PRODUCTION_URL = "https://leanmethodsmx.eddyhdzg.workers.dev";
+
+/** What a build knows about the site it serves (vite.config.ts `__SITE__`). */
+export interface Site {
+  /** Off on PR previews: noindex header and meta, disallow-all robots.txt. */
+  indexable: boolean;
+  /** Origin of every canonical, og:url, sitemap and llms.txt link. No slash. */
+  url: string;
+}
+
+/**
+ * A preview build points at its own host, so its links, OG images and `.md`
+ * twins resolve on the preview, and it asks not to be indexed.
+ */
+export function siteFor(env: BuildEnv): Site {
+  if (env.PR_NUMBER) {
+    return {
+      url: `https://leanmethodsmx-pr-${env.PR_NUMBER}.eddyhdzg.workers.dev`,
+      indexable: false,
+    };
+  }
+  return { url: PRODUCTION_URL, indexable: true };
+}

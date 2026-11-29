@@ -6,7 +6,12 @@ import { tanstackStart } from "@tanstack/react-start/plugin/vite";
 import viteReact from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 import { imagetools } from "vite-imagetools";
-import { parseBuildEnv, webAnalyticsToken } from "./src/lib/build-env.ts";
+import { searchIndex } from "./scripts/build-search-index.ts";
+import {
+  parseBuildEnv,
+  siteFor,
+  webAnalyticsToken,
+} from "./src/lib/build-env.ts";
 
 const buildEnv = parseBuildEnv(process.env);
 const HOME_PATH = /^\/(?:[a-z]{2}\/)?$/u;
@@ -20,13 +25,22 @@ const ADMIN_PATH = /^\/admin(?:\/|$)/u;
 // then Start, then React.
 export default defineConfig({
   resolve: {
-    alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) },
+    alias: {
+      "@": fileURLToPath(new URL("./src", import.meta.url)),
+      // cmdk bundles Radix's Dialog for a Command.Dialog the palette never
+      // renders (it sits in Base UI's): a stub keeps Radix out of the chunk.
+      "@radix-ui/react-dialog": fileURLToPath(
+        new URL("./src/lib/radix-dialog-stub.ts", import.meta.url)
+      ),
+    },
   },
   // A bare global, not import.meta.env: vitest turns import.meta.env defines
   // into strings ("false" is truthy), while a global keeps the boolean.
   define: {
     __FEATURE_EN__: JSON.stringify(buildEnv.FEATURE_EN),
     __CF_WEB_ANALYTICS_TOKEN__: JSON.stringify(webAnalyticsToken(buildEnv)),
+    // This build's origin: the `agent:endpoint` in every prerendered head.
+    __SITE__: JSON.stringify(siteFor(buildEnv)),
   },
   plugins: [
     paraglideVitePlugin({
@@ -48,6 +62,10 @@ export default defineConfig({
           ? new URLSearchParams({ format: "avif;webp", as: "picture" })
           : new URLSearchParams(),
     }),
+    // /search/<locale>.json for the palette and `virtual:search-index` for
+    // /.well-known/search; before cloudflare(), so `vite dev` serves the
+    // JSON ahead of the Worker.
+    searchIndex({ english: buildEnv.FEATURE_EN }),
     cloudflare({ viteEnvironment: { name: "ssr" } }),
     tanstackStart({
       // `/entrenamiento.html`, not `/entrenamiento/index.html`: the asset

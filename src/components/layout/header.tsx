@@ -1,7 +1,9 @@
 import { Link, useRouterState } from "@tanstack/react-router";
 import { MenuIcon } from "lucide-react";
 import { lazy, Suspense, useCallback, useRef, useState } from "react";
+import { SearchLauncher } from "@/components/search/search-launcher";
 import { buttonVariants } from "@/components/ui/button";
+import { reloadIntoCurrentBuild } from "@/lib/chunk-reload";
 import { m } from "@/paraglide/messages.js";
 import { Container } from "./container";
 import { LanguageSwitch } from "./language-switch";
@@ -11,9 +13,7 @@ import { SearchButton } from "./search-button";
 import { ThemeToggle } from "./theme-toggle";
 
 // Its own chunk: the Sheet (Base UI Dialog) is fetched on the first tap of
-// the hamburger, never on page load. A tab opened before a deploy asks for a
-// chunk that no longer exists; the shell sits outside every route's error
-// boundary, so reload into the current build instead of throwing.
+// the hamburger, never on page load (chunk-reload.ts after a deploy).
 const MobileNav = lazy(async () => {
   try {
     const module = await import("./mobile-nav");
@@ -22,14 +22,6 @@ const MobileNav = lazy(async () => {
     return await reloadIntoCurrentBuild();
   }
 });
-
-/** Only ever called after a tap, in the browser. Never settles. */
-function reloadIntoCurrentBuild(): Promise<never> {
-  window.location.reload();
-  return new Promise<never>(() => {
-    // The page is reloading.
-  });
-}
 
 export function Header() {
   return (
@@ -56,6 +48,9 @@ export function Header() {
           </ul>
         </nav>
         <SearchButton />
+        {/* ponytail: no public email until brief 02 wires PUBLIC_CONTACT
+            (src/content/contact.ts); then pass it, as the footer gets it. */}
+        <SearchLauncher email={null} />
         {__FEATURE_EN__ ? (
           <LanguageSwitch className="hidden md:inline-flex" />
         ) : null}

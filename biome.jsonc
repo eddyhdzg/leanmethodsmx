@@ -27,7 +27,7 @@
   "formatter": { "indentStyle": "space", "indentWidth": 2, "lineWidth": 80 },
   "javascript": {
     // vite.config.ts `define` (declared in src/vite-env.d.ts).
-    "globals": ["__FEATURE_EN__", "__CF_WEB_ANALYTICS_TOKEN__"],
+    "globals": ["__FEATURE_EN__", "__CF_WEB_ANALYTICS_TOKEN__", "__SITE__"],
     "formatter": {
       "quoteStyle": "double",
       "semicolons": "always",

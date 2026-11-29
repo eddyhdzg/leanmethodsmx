@@ -6,6 +6,9 @@ declare const __FEATURE_EN__: boolean;
 /** Web Analytics beacon token, production builds only (webAnalyticsToken). */
 declare const __CF_WEB_ANALYTICS_TOKEN__: string | null;
 
+/** The site this build serves. vite.config.ts `define`, siteFor in build-env. */
+declare const __SITE__: import("./lib/build-env").Site;
+
 interface ImportMetaEnv {
   readonly VITE_TURNSTILE_SITE_KEY?: string;
 }
@@ -18,4 +21,13 @@ declare module "*?picture" {
 declare module "*&picture" {
   const picture: import("vite-imagetools").Picture;
   export default picture;
+}
+
+/** The search index per locale (scripts/build-search-index.ts), for the Worker. */
+declare module "virtual:search-index" {
+  type SearchIndex = import("./lib/search/score").SearchIndex;
+  export const searchIndexes: {
+    readonly en?: SearchIndex;
+    readonly es: SearchIndex;
+  };
 }

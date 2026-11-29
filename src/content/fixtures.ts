@@ -1,4 +1,5 @@
-import { CohortSchema, PageSchema, ProgramSchema } from "./schema";
+// With its extension: vite.config.ts loads this file (read-content.ts).
+import { CohortSchema, PageSchema, ProgramSchema } from "./schema.ts";
 
 /**
  * One record of each content type, parsed at import so an invalid fixture

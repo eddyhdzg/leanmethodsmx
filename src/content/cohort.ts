@@ -30,3 +30,17 @@ export function calendarDate(
 export function isUpcoming(cohort: Pick<Cohort, "end">, now: Date): boolean {
   return cohort.end >= calendarDate(now);
 }
+
+/**
+ * The cohorts a page or the search index lists on `now`: not ended in
+ * Monterrey, soonest first. Brief 02 adds the Sheet's `estado` (a cohort
+ * marked past or cancelled is hidden) behind this same signature.
+ */
+export function upcomingCohorts<T extends Pick<Cohort, "end" | "start">>(
+  cohorts: readonly T[],
+  now: Date
+): T[] {
+  return cohorts
+    .filter((cohort) => isUpcoming(cohort, now))
+    .sort((a, b) => a.start.localeCompare(b.start));
+}

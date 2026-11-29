@@ -4,15 +4,21 @@ import { cn } from "@/lib/utils";
 import { m } from "@/paraglide/messages.js";
 
 /**
- * Opens the search palette (brief 03), which finds every trigger by the
- * `data-command-trigger` attribute. Until it lands, the button does nothing.
+ * Opens the search palette: search-launcher.tsx listens for clicks on every
+ * `data-command-trigger`. `onClick` runs first, as the mobile menu closes.
  */
 export function SearchButton({
   className,
+  onClick,
   withLabel = false,
-}: Readonly<{ className?: string; withLabel?: boolean }>) {
+}: Readonly<{
+  className?: string;
+  onClick?: () => void;
+  withLabel?: boolean;
+}>) {
   return (
     <button
+      aria-haspopup="dialog"
       className={cn(
         buttonVariants({
           variant: "ghost",
@@ -21,6 +27,7 @@ export function SearchButton({
         className
       )}
       data-command-trigger=""
+      onClick={onClick}
       type="button"
     >
       <SearchIcon aria-hidden />
