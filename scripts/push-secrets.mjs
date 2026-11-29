@@ -22,6 +22,8 @@ const WORKER_SECRETS = [
   "TURNSTILE_SECRET_KEY",
   "BETTER_AUTH_SECRET",
   "CF_ANALYTICS_API_TOKEN",
+  // The /admin allowlist: a secret so no address reaches the repo or a log.
+  "ADMIN_EMAILS",
 ];
 
 const present = WORKER_SECRETS.filter((name) => process.env[name]);

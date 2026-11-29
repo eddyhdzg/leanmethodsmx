@@ -12,4 +12,5 @@ SQL for the `leanmethodsmx` D1 database (`588df4bb-5601-4580-9945-24190dc24e39`)
   shape is live.
 - Tests apply the same files to a local D1 (`readD1Migrations`).
 
-Empty until brief 04 (leads) and brief 05 (auth, pageviews) add tables.
+Brief 05 adds Better Auth's tables (`0000_auth`) and `pageviews`
+(`0001_pageviews`); brief 04 adds `leads`.
