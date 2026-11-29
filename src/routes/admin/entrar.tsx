@@ -29,8 +29,10 @@ export const Route = createFileRoute("/admin/entrar")({
     meta: [
       { title: m.admin_signin_head_title() },
       { name: "robots", content: "noindex, nofollow" },
-      // The token is in this page's address: never send it along.
-      { name: "referrer", content: "no-referrer" },
+      // The token is in this page's address: never send it to another site.
+      // Not `no-referrer`: then the Entrar POST carries `Origin: null` and
+      // the redeem's origin check refuses it.
+      { name: "referrer", content: "same-origin" },
     ],
   }),
   component: SignInPage,

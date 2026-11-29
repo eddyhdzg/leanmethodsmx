@@ -61,6 +61,13 @@ const ServerEnvSchema = z.object({
   AUTH_RATE_LIMITER: z
     .custom<RateLimit>(isRateLimit, "AUTH_RATE_LIMITER must be a rate limit")
     .optional(),
+  // Pageview rows, 60 a minute per IP (src/server/pageview.ts).
+  PAGEVIEW_RATE_LIMITER: z
+    .custom<RateLimit>(
+      isRateLimit,
+      "PAGEVIEW_RATE_LIMITER must be a rate limit"
+    )
+    .optional(),
 });
 
 export type ServerEnv = z.infer<typeof ServerEnvSchema>;

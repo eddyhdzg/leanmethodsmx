@@ -14,7 +14,12 @@ import { getDb } from "./db";
 import type { ServerEnv } from "./env";
 import { pageviews } from "./schema";
 
-type PageviewEnv = Pick<ServerEnv, "DEPLOY_ENV" | "DB">;
+type PageviewEnv = Pick<
+  ServerEnv,
+  "DEPLOY_ENV" | "DB" | "PAGEVIEW_RATE_LIMITER"
+>;
+
+type Row = typeof pageviews.$inferInsert;
 
 /** The beacon's body (src/hooks/use-pageview-beacon.ts). */
 const BeaconSchema = z.object({
@@ -41,6 +46,33 @@ function country(request: Request): string | null {
   return parsed.success ? parsed.data.country : null;
 }
 
+/** Over PAGEVIEW_RATE_LIMITER's 60 a minute for this IP. A limiter that is
+ * missing or errors lets the view through: losing analytics is worse. */
+async function overLimit(env: PageviewEnv, request: Request) {
+  if (!env.PAGEVIEW_RATE_LIMITER) {
+    return false;
+  }
+  try {
+    const key = request.headers.get("cf-connecting-ip") ?? "unknown";
+    return !(await env.PAGEVIEW_RATE_LIMITER.limit({ key })).success;
+  } catch {
+    return false;
+  }
+}
+
+/** The write, after the response. Best effort: a lost view is never worth a
+ * failed page. */
+async function record(env: PageviewEnv, request: Request, row: Row) {
+  try {
+    if (await overLimit(env, request)) {
+      return;
+    }
+    await getDb(env.DB).insert(pageviews).values(row);
+  } catch (error) {
+    console.error("pageview write failed", String(error));
+  }
+}
+
 async function readBeacon(request: Request) {
   try {
     return BeaconSchema.safeParse(JSON.parse(await request.text()));
@@ -54,9 +86,10 @@ async function readBeacon(request: Request) {
  * visit but cannot tell the owners' own testing apart; this row can.
  *
  * Production only: previews and local dev are testing by definition, and
- * previews share production's D1. Bots and /admin are dropped. Always 204,
- * so a failing write is invisible to the page, and the write runs after the
- * response (`waitUntil`).
+ * previews share production's D1. Bots and /admin are dropped, and an IP
+ * past 60 views a minute writes nothing. Always 204, so a failing write is
+ * invisible to the page, and the write runs after the response
+ * (`waitUntil`).
  */
 export async function handlePageview(
   request: Request,
@@ -94,14 +127,6 @@ export async function handlePageview(
     visitor: await hashVisitor(id),
     isOwner: readCookie(cookies, OWNER_COOKIE) === "1",
   };
-  waitUntil(
-    getDb(env.DB)
-      .insert(pageviews)
-      .values(row)
-      .catch((error: unknown) => {
-        // Best effort: a lost view is never worth a failed page.
-        console.error("pageview write failed", String(error));
-      })
-  );
+  waitUntil(record(env, request, row));
   return done;
 }

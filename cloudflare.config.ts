@@ -112,6 +112,12 @@ export default defineConfig((ctx) => {
           namespace: "5001",
           simple: { limit: 10, period: 60 },
         }),
+        // Pageview rows: 60 a minute per IP, so a loop cannot fill the
+        // shared D1 (src/server/pageview.ts).
+        PAGEVIEW_RATE_LIMITER: bindings.rateLimit({
+          namespace: "5002",
+          simple: { limit: 60, period: 60 },
+        }),
         ...EMAIL,
         // A preview never gets the real lead inboxes, only
         // LEAD_TEST_RECIPIENT (leadMailVars in src/lib/build-env.ts).

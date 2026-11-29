@@ -8,7 +8,7 @@
 set -uo pipefail
 cd "$(dirname "$0")/.."
 
-WANT_WORKER=53  # vitest project "worker": workerd + local D1
+WANT_WORKER=55  # vitest project "worker": workerd + local D1
 WANT_UNIT=54    # vitest project "unit", in EACH of the three time zones
 WANT_PAGES=1    # prerendered HTML pages today
 TARGET_PAGES=13 # the 13 public Spanish pages, once brief 02 lands

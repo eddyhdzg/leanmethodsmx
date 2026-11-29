@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   ADMIN,
   authEnv,
+  authRequest,
   browserHeaders,
   cookieHeader,
   freshIp,
@@ -52,6 +53,29 @@ describe("asking for a magic link", () => {
       "SELECT identifier FROM verification"
     ).all<{ identifier: string }>();
     expect(results.some((row) => row.identifier.includes(token))).toBe(false);
+  });
+
+  it("answers before an allowlisted link is written or mailed", async () => {
+    const { env: serverEnv, sent } = authEnv();
+    const pending: Promise<unknown>[] = [];
+    const response = await handleAuthRequest(
+      new Request(`${ORIGIN}/api/auth/sign-in/magic-link`, {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          "cf-connecting-ip": freshIp(),
+        },
+        body: JSON.stringify({ email: ADMIN }),
+      }),
+      serverEnv,
+      { turnstile: false, waitUntil: (promise) => pending.push(promise) }
+    );
+    expect(await response.json()).toEqual({ status: true });
+    // Same answer, same moment as any other address: the work comes after.
+    expect(sent).toHaveLength(0);
+    expect(pending).toHaveLength(1);
+    await Promise.all(pending);
+    expect(sent).toHaveLength(1);
   });
 
   it("answers any other address the same way, writing and sending nothing", async () => {
@@ -149,10 +173,9 @@ describe("redeeming a magic link", () => {
     const { env: serverEnv, sent } = authEnv();
     await requestLink(serverEnv, ADMIN);
     const token = tokenFrom(sent);
-    const scanner = await handleAuthRequest(
-      new Request(`${ORIGIN}/api/auth/magic-link/verify?token=${token}`),
+    const scanner = await authRequest(
       serverEnv,
-      { turnstile: false }
+      new Request(`${ORIGIN}/api/auth/magic-link/verify?token=${token}`)
     );
     expect(scanner.status).toBe(405);
     expect(scanner.headers.getSetCookie()).toEqual([]);
@@ -205,23 +228,14 @@ describe("redeeming a magic link", () => {
     );
   });
 
-  it("refuses a redeem posted from another site", async () => {
+  it("refuses a redeem posted from another site, or with Origin: null", async () => {
     const { env: serverEnv } = authEnv();
-    const form = new FormData();
-    form.append("token", "whatever");
-    const response = await handleAuthRequest(
-      new Request(`${ORIGIN}/api/auth/magic-link/verify`, {
-        method: "POST",
-        headers: {
-          origin: "https://evil.example",
-          "cf-connecting-ip": freshIp(),
-        },
-        body: form,
-      }),
-      serverEnv,
-      { turnstile: false }
-    );
-    expect(response.status).toBe(403);
+    const evil = await redeem(serverEnv, "whatever", "https://evil.example");
+    expect(evil.status).toBe(403);
+    // What a browser sends under `no-referrer`: why /admin/entrar's
+    // referrer policy is same-origin (e2e checks the real header).
+    const opaque = await redeem(serverEnv, "whatever", "null");
+    expect(opaque.status).toBe(403);
   });
 });
 
@@ -280,7 +294,8 @@ describe("the front door", () => {
     ];
     const statuses = await Promise.all(
       paths.map(async (path) => {
-        const response = await handleAuthRequest(
+        const response = await authRequest(
+          serverEnv,
           new Request(`${ORIGIN}${path}`, {
             method: "POST",
             headers: {
@@ -289,8 +304,7 @@ describe("the front door", () => {
             },
             body: JSON.stringify({ email: ADMIN, password: "x".repeat(12) }),
           }),
-          serverEnv,
-          { turnstile: true }
+          true
         );
         return response.status;
       })
@@ -311,7 +325,8 @@ describe("the front door", () => {
       return results[0]?.n ?? 0;
     };
     const before = await sessions();
-    const response = await handleAuthRequest(
+    const response = await authRequest(
+      serverEnv,
       new Request(`${ORIGIN}/api/auth/sign-out`, {
         method: "POST",
         headers: {
@@ -320,9 +335,7 @@ describe("the front door", () => {
           "content-type": "application/json",
         },
         body: "{}",
-      }),
-      serverEnv,
-      { turnstile: false }
+      })
     );
     expect(response.status).toBe(200);
     expect(await sessions()).toBe(before - 1);

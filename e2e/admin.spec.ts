@@ -36,6 +36,23 @@ test("opening a magic link signs no one in until Entrar", async ({ page }) => {
   expect(await axeViolations(page)).toEqual([]);
 });
 
+// The redeem refuses a foreign or `null` Origin, and a `no-referrer` page
+// makes the browser send `null`: every real sign-in would fail.
+test("Entrar posts the token with this page's own Origin", async ({
+  page,
+  baseURL,
+}) => {
+  await page.goto("/admin/entrar?token=abcdefghijklmnopqrstuvwxyzABCDEF");
+  const posted = page.waitForRequest(
+    (request) =>
+      request.method() === "POST" &&
+      request.url().endsWith("/api/auth/magic-link/verify")
+  );
+  await page.getByRole("button", { name: "Entrar" }).click();
+  const origin = await (await posted).headerValue("origin");
+  expect(origin).toBe(new URL(baseURL ?? "http://localhost").origin);
+});
+
 test("a GET on the verify endpoint never redeems", async ({ request }) => {
   const response = await request.get(
     "/api/auth/magic-link/verify?token=abcdefghijklmnopqrstuvwxyzABCDEF"

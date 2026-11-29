@@ -1,4 +1,4 @@
-import { env } from "cloudflare:workers";
+import { env, waitUntil } from "cloudflare:workers";
 import { createFileRoute } from "@tanstack/react-router";
 import { handleAuthRequest } from "@/server/auth";
 import { safeParseServerEnv } from "@/server/env";
@@ -12,7 +12,10 @@ async function serve(request: Request): Promise<Response> {
   if (!parsed.success) {
     return Response.json({ error: "env-invalid" }, { status: 503 });
   }
-  return await handleAuthRequest(request, parsed.data, { turnstile });
+  return await handleAuthRequest(request, parsed.data, {
+    turnstile,
+    waitUntil,
+  });
 }
 
 // Better Auth's catch-all, same origin as every page. src/server/auth.ts

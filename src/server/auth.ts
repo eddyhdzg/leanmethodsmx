@@ -231,38 +231,58 @@ async function readEmail(request: Request): Promise<string | null> {
   }
 }
 
+/** What the route hands the front door besides the request and env. */
+interface AuthOptions {
+  /** The build has a Turnstile site key, so the widget renders. */
+  turnstile: boolean;
+  /** Work that runs after the response (`waitUntil` from cloudflare:workers). */
+  waitUntil: (promise: Promise<unknown>) => void;
+}
+
 /**
  * POST /api/auth/sign-in/magic-link: limit, Turnstile, then the allowlist,
- * all before Better Auth runs. Any other address gets Better Auth's own
- * success answer with nothing written and nothing sent, so the response never
- * tells whether an address has access.
+ * all before Better Auth runs. Every address gets the same answer at the
+ * same moment: an allowlisted one has its link written and mailed after the
+ * response, so neither the body nor the timing tells whether an address has
+ * access. Any other address gets nothing written and nothing sent.
  */
 async function requestMagicLink(
   request: Request,
   env: AuthEnv,
   auth: Auth,
-  turnstile: boolean
+  options: AuthOptions
 ): Promise<Response> {
   if (await overLimit(env, request)) {
     return tooMany();
   }
-  if (turnstile && !(await passesTurnstile(env, request))) {
+  if (options.turnstile && !(await passesTurnstile(env, request))) {
     return Response.json({ error: "turnstile" }, { status: 403 });
   }
   const email = await readEmail(request);
   if (!email) {
     return Response.json({ error: "invalid-email" }, { status: 400 });
   }
-  if (roleForEmail(email, env) !== "admin") {
-    return Response.json({ status: true });
+  if (roleForEmail(email, env) === "admin") {
+    const link = auth.handler(
+      new Request(request.url, {
+        method: "POST",
+        headers: forwardHeaders(request, "application/json"),
+        body: JSON.stringify({ email }),
+      })
+    );
+    options.waitUntil(
+      link
+        .then((response) => {
+          if (!response.ok) {
+            console.error("magic link not issued", response.status);
+          }
+        })
+        .catch((error: unknown) => {
+          console.error("magic link not issued", String(error));
+        })
+    );
   }
-  return await auth.handler(
-    new Request(request.url, {
-      method: "POST",
-      headers: forwardHeaders(request, "application/json"),
-      body: JSON.stringify({ email }),
-    })
-  );
+  return Response.json({ status: true });
 }
 
 async function readToken(request: Request): Promise<string> {
@@ -326,7 +346,7 @@ const ROUTES: ReadonlyMap<string, Route> = new Map<string, Route>([
 export async function handleAuthRequest(
   request: Request,
   env: ServerEnv,
-  options: { turnstile: boolean }
+  options: AuthOptions
 ): Promise<Response> {
   const { pathname } = new URL(request.url);
   if (pathname === VERIFY_PATH && request.method !== "POST") {
@@ -344,7 +364,7 @@ export async function handleAuthRequest(
   const authEnv = { ...env, BETTER_AUTH_SECRET: secret };
   const auth = createAuth(authEnv);
   if (route === "sign-in") {
-    return await requestMagicLink(request, authEnv, auth, options.turnstile);
+    return await requestMagicLink(request, authEnv, auth, options);
   }
   if (route === "redeem") {
     return await redeemMagicLink(request, authEnv, auth);

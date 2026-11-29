@@ -44,13 +44,32 @@ export const freshIp = () => {
   return `203.0.113.${ip}`;
 };
 
+/**
+ * Runs the front door and then, as the runtime would, the work it handed to
+ * `waitUntil` (an allowlisted address's link is issued after the response).
+ */
+export async function authRequest(
+  serverEnv: ServerEnv,
+  request: Request,
+  turnstile = false
+): Promise<Response> {
+  const pending: Promise<unknown>[] = [];
+  const response = await handleAuthRequest(request, serverEnv, {
+    turnstile,
+    waitUntil: (promise) => pending.push(promise),
+  });
+  await Promise.all(pending);
+  return response;
+}
+
 export function requestLink(
   serverEnv: ServerEnv,
   email: string,
   headers: Record<string, string> = {},
   turnstile = false
 ) {
-  return handleAuthRequest(
+  return authRequest(
+    serverEnv,
     new Request(`${ORIGIN}/api/auth/sign-in/magic-link`, {
       method: "POST",
       headers: {
@@ -60,22 +79,25 @@ export function requestLink(
       },
       body: JSON.stringify({ email }),
     }),
-    serverEnv,
-    { turnstile }
+    turnstile
   );
 }
 
-export function redeem(serverEnv: ServerEnv, token: string) {
+/** The Entrar button's form POST, with the Origin a browser sends. */
+export function redeem(
+  serverEnv: ServerEnv,
+  token: string,
+  origin: string = ORIGIN
+) {
   const form = new FormData();
   form.append("token", token);
-  return handleAuthRequest(
+  return authRequest(
+    serverEnv,
     new Request(`${ORIGIN}/api/auth/magic-link/verify`, {
       method: "POST",
-      headers: { "cf-connecting-ip": freshIp() },
+      headers: { origin, "cf-connecting-ip": freshIp() },
       body: form,
-    }),
-    serverEnv,
-    { turnstile: false }
+    })
   );
 }
 

@@ -8,7 +8,9 @@ const CHROME =
 const VISITOR = "3f1c2b9e-1d2a-4c7e-9a8b-5e6f7a8b9c0d";
 const HASH = /^[0-9a-f]{32}$/u;
 
-const production: Pick<ServerEnv, "DEPLOY_ENV" | "DB"> = {
+type BeaconEnv = Pick<ServerEnv, "DEPLOY_ENV" | "DB" | "PAGEVIEW_RATE_LIMITER">;
+
+const production: BeaconEnv = {
   DEPLOY_ENV: "production",
   DB: env.DB,
 };
@@ -39,7 +41,7 @@ async function beacon(
   }: {
     agent?: string;
     cookie?: string;
-    serverEnv?: Pick<ServerEnv, "DEPLOY_ENV" | "DB"> | null;
+    serverEnv?: BeaconEnv | null;
   } = {}
 ) {
   const pending: Promise<unknown>[] = [];
@@ -104,6 +106,18 @@ describe("POST /api/pv", () => {
       { cookie: `pv_vid=${VISITOR}; pv_owner=1` }
     );
     expect((await rows())[0]?.is_owner).toBe(1);
+  });
+
+  it("writes nothing for an IP past its 60 views a minute", async () => {
+    const refusing = {
+      ...production,
+      PAGEVIEW_RATE_LIMITER: {
+        limit: () => Promise.resolve({ success: false }),
+      },
+    };
+    const response = await beacon({ path: "/" }, { serverEnv: refusing });
+    expect(response.status).toBe(204);
+    expect(await rows()).toEqual([]);
   });
 
   it("drops /admin, bots, previews and garbage, and still answers 204", async () => {
