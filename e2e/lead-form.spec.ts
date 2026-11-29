@@ -87,7 +87,8 @@ test("the form labels every field in Spanish", async ({ page }) => {
     )
   );
   await expect(
-    page.getByRole("link", { name: "aviso de privacidad" })
+    // The form's own link; the footer links the notice too.
+    page.locator("form").getByRole("link", { name: "aviso de privacidad" })
   ).toHaveAttribute("href", "/aviso-de-privacidad");
   // The honeypot is not in the accessibility tree.
   await expect(
@@ -194,6 +195,8 @@ test("a failed send shows an inline error and retries without a reload", async (
 
 test("the contact page has no axe violations", async ({ page }) => {
   await page.goto("/contacto");
+  // Hydrated: the send button is on.
+  await expect(page.getByRole("button", { name: "Enviar" })).toBeEnabled();
   expect(await axeViolations(page)).toEqual([]);
 });
 

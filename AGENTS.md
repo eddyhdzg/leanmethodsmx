@@ -20,7 +20,7 @@ their installed sources or docs before framework work, never guess an API.
 | Path                      | Holds                                                                                   |
 | ------------------------- | --------------------------------------------------------------------------------------- |
 | `src/routes/`             | One thin file per route. `api/` holds server routes. `routeTree.gen.ts` is generated   |
-| `src/components/`         | React components; `ui/` is shadcn on Base UI (`components.json`)                        |
+| `src/components/`         | React components; `ui/` is shadcn on Base UI (`components.json`), `layout/` the site shell (header, mobile menu, footer, theme) and page blocks |
 | `src/content/`            | Zod schemas for Page, Program, Cohort, the seeded fixtures, and the cohort date rules  |
 | `src/server/`             | Worker-only code: env, D1 + Drizzle, handlers. Tested inside workerd                    |
 | `src/lib/`                | Shared helpers: `cn`, public env, locale helpers, the admin roles and pageview rules    |
@@ -143,6 +143,9 @@ Git and PRs:
   (`autoSubfolderIndex: false` in vite.config.ts) so the asset router serves
   `/page` and 307s `/page/` to it; the default `page/index.html` would do the
   opposite of the router. The English home is the one exception: `/en/`.
+  An index route (`consultoria/index.tsx`) is discovered as `/consultoria/`,
+  so the prerender `filter` drops slashed paths (homes aside) and keeps the
+  crawled, unslashed link.
 - `src/paraglide/` and `.cloudflare/` are generated (`pnpm i18n`,
   `cf workers types`) and gitignored; `src/routeTree.gen.ts` is generated and
   committed.

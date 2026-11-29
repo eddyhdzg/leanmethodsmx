@@ -1,4 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { Container, Section } from "@/components/layout/container";
+import { Hero } from "@/components/layout/hero";
 import { LeadForm } from "@/components/lead-form";
 import { m } from "@/paraglide/messages.js";
 
@@ -16,14 +18,18 @@ export const Route = createFileRoute("/contacto")({
 
 function Contact() {
   return (
-    <main className="mx-auto flex max-w-2xl flex-col gap-8 px-6 py-16">
-      <div className="grid gap-3">
-        <h1 className="font-display text-primary text-4xl italic sm:text-5xl">
-          {m.contact_title()}
-        </h1>
-        <p className="text-muted-foreground text-lg">{m.contact_intro()}</p>
-      </div>
-      <LeadForm />
-    </main>
+    <>
+      <Hero className="pb-0 md:pb-0" title={m.contact_title()}>
+        <p>{m.contact_intro()}</p>
+      </Hero>
+      <Section>
+        {/* Lined up with the hero's column. */}
+        <Container>
+          <div className="max-w-2xl">
+            <LeadForm />
+          </div>
+        </Container>
+      </Section>
+    </>
   );
 }

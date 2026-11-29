@@ -468,7 +468,9 @@ export function LeadForm({ program }: LeadFormProps) {
         </div>
       ) : null}
       <Button
-        className="h-11 w-full px-6 sm:w-auto sm:justify-self-start"
+        // No opacity fade: it would pass through a low-contrast color when
+        // the button comes on at hydration.
+        className="h-11 w-full px-6 transition-colors sm:w-auto sm:justify-self-start"
         disabled={sending || !hydrated}
         type="submit"
       >
