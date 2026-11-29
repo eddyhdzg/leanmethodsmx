@@ -1,0 +1,121 @@
+name: Sync content
+
+# Pulls the page Docs and the "Programas y fechas" Sheet into content/ and,
+# when anything changed, opens a pull request "📝 sincronizar textos" with a
+# preview (pr-preview.yml). Nightly, or by hand: Actions, Sync content, Run
+# workflow. How Alberto edits, and what each error means: CONTRIBUTING.md.
+#
+# Until the GOOGLE_SERVICE_ACCOUNT_JSON secret exists it ends green with a
+# notice. A content problem (a Doc without a required heading, a bad date in
+# the Sheet) fails the run with the Doc and heading, or the tab and row, in
+# the job summary, and opens nothing.
+#
+# Each run starts from main and opens a new pull request, closing the
+# previous sync pull request: no force push, no merge conflicts. Pull
+# requests opened with the default token start no workflows, so CI and the
+# preview need the SYNC_PR_TOKEN secret (a fine-grained token: contents and
+# pull requests, read and write, on this repository).
+
+on:
+  workflow_dispatch:
+  schedule:
+    # 02:15 in Monterrey (UTC-6 all year).
+    - cron: "15 8 * * *"
+
+concurrency:
+  group: sync-content
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  DO_NOT_TRACK: "1"
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - name: Check the Google credentials
+        id: creds
+        env:
+          GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
+        run: |
+          if [ -n "$GOOGLE_SERVICE_ACCOUNT_JSON" ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice title=Sync skipped::GOOGLE_SERVICE_ACCOUNT_JSON is not set. Nothing was synced. Setup: CONTRIBUTING.md#setup"
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.creds.outputs.ready == 'true'
+        with:
+          ref: main
+          # Pushes the sync branch.
+          token: ${{ secrets.SYNC_PR_TOKEN || github.token }}
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        if: steps.creds.outputs.ready == 'true'
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        if: steps.creds.outputs.ready == 'true'
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - if: steps.creds.outputs.ready == 'true'
+        run: pnpm install --frozen-lockfile
+
+      # Validates exactly like the build (src/content/load.ts) and writes
+      # only what changed. Problems go to the job summary.
+      - name: Pull the Docs and the Sheet
+        if: steps.creds.outputs.ready == 'true'
+        env:
+          GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
+        run: |
+          node scripts/sync-content.ts
+          pnpm exec biome format --write content
+
+      - name: Open the pull request
+        if: steps.creds.outputs.ready == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.SYNC_PR_TOKEN || github.token }}
+          REPO: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          if [ -z "$(git status --porcelain -- content public/testimonios)" ]; then
+            echo "content/ already matches the Docs and the Sheet." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          branch="sync/content-$(date -u +%Y%m%d-%H%M%S)"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "$branch"
+          git add -- content public/testimonios
+          git commit -m "📝 sincronizar textos"
+          git push origin "$branch"
+          previous=$(gh pr list --repo "$REPO" --state open --json number,headRefName \
+            --jq '.[] | select(.headRefName | startswith("sync/content-")) | .number')
+          {
+            echo "Textos del sitio actualizados desde los Google Docs y la hoja \"Programas y fechas\"."
+            echo
+            echo "| Cambio | Antes | Después |"
+            echo "| ------ | ----- | ------- |"
+            git diff --name-only HEAD~1 -- content public/testimonios |
+              sed 's/.*/| `&` | main | Docs y hoja |/'
+            echo
+            echo "Vista previa: el comentario de pr-preview en este pull request. Sincronización: ${RUN_URL}"
+          } > sync-pr.md
+          url=$(gh pr create --repo "$REPO" --base main --head "$branch" \
+            --title "📝 sincronizar textos" --body-file sync-pr.md)
+          echo "Opened ${url}" >> "$GITHUB_STEP_SUMMARY"
+          for number in $previous; do
+            gh pr close "$number" --repo "$REPO" --delete-branch \
+              --comment "Reemplazado por ${url}"
+          done
