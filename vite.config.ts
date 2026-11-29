@@ -5,9 +5,11 @@ import tailwindcss from "@tailwindcss/vite";
 import { tanstackStart } from "@tanstack/react-start/plugin/vite";
 import viteReact from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
+import { imagetools } from "vite-imagetools";
 import { parseBuildEnv } from "./src/lib/build-env.ts";
 
 const buildEnv = parseBuildEnv(process.env);
+const HOME_PATH = /^\/(?:[a-z]{2}\/)?$/u;
 
 // TanStack Start on Cloudflare Workers. Plugin order matters: Paraglide
 // compiles the catalog, then Tailwind, cloudflare() wraps the SSR environment,
@@ -31,6 +33,14 @@ export default defineConfig({
       emitTsDeclarations: true,
     }),
     tailwindcss(),
+    // `import photo from "./photo.jpg?w=640;1280&picture"`: AVIF and WebP at
+    // build time, for <ResponsiveImage> (src/components/layout).
+    imagetools({
+      defaultDirectives: (url) =>
+        url.searchParams.has("picture")
+          ? new URLSearchParams({ format: "avif;webp", as: "picture" })
+          : new URLSearchParams(),
+    }),
     cloudflare({ viteEnvironment: { name: "ssr" } }),
     tanstackStart({
       // `/entrenamiento.html`, not `/entrenamiento/index.html`: the asset
@@ -41,6 +51,11 @@ export default defineConfig({
         enabled: true,
         crawlLinks: true,
         autoSubfolderIndex: false,
+        // An index route (`consultoria/index.tsx`) is discovered as
+        // `/consultoria/` and would also write consultoria/index.html, a twin
+        // the asset router serves at the slashed URL. Its links have no
+        // slash and are crawled, so keep only the homes (`/`, `/en/`).
+        filter: ({ path }) => HOME_PATH.test(path) || !path.endsWith("/"),
       },
     }),
     viteReact(),

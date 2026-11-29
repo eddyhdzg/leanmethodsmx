@@ -28,10 +28,11 @@ account, `109e7b284e1891b3a16c1a649f5f3143`, pinned in the config.
 | ------------------ | ------------------------------------------------------------------------------------------------ | ---------------------------------- |
 | **React 19**       | UI                                                                                               | [docs](https://react.dev)          |
 | **TanStack Start** | SSR framework, file routes, prerender                                                            | [docs](https://tanstack.com/start) |
-| **shadcn/ui**      | Components on Base UI (`src/components/ui`, `components.json`)                                   | [docs](https://ui.shadcn.com)      |
+| **shadcn/ui**      | Components on Base UI (`src/components/ui`, `components.json`), with lucide-react icons, tw-animate-css and cmdk (Command) | [docs](https://ui.shadcn.com)      |
 | **Tailwind 4**     | Styling, semantic tokens in `src/styles/app.css`                                                 | [docs](https://tailwindcss.com)    |
 | **Paraglide JS**   | i18n: `es` at `/`, `en` at `/en` behind `FEATURE_EN`                                             | [docs](https://inlang.com/m/gerre34r/library-inlang-paraglideJs) |
-| **Fontsource**     | Self-hosted Montserrat (UI), Nunito Sans (body), Newsreader italic (display)                     | [docs](https://fontsource.org)     |
+| **Fontsource**     | Self-hosted Montserrat (UI), Nunito Sans (body), Newsreader italic (display), latin and latin-ext only | [docs](https://fontsource.org)     |
+| **vite-imagetools** | AVIF and WebP at build time for `?picture` image imports (sharp underneath), shown by `ResponsiveImage` | [docs](https://github.com/JonasKruckenberg/imagetools) |
 
 Briefs add only what they need: TanStack Query and Form (05, 04), the Command
 palette (03), Better Auth (05).
