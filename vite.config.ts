@@ -45,6 +45,21 @@ export default defineConfig({
       ),
     },
   },
+  environments: {
+    client: {
+      build: {
+        rolldownOptions: {
+          output: {
+            // What a page loads before it hydrates, in one chunk. Without the
+            // group, Rolldown files every module the entry and a lazy chunk
+            // share on its own (each route's definition, the shell's
+            // pieces), and every page preloaded about 30 of them.
+            codeSplitting: { groups: [{ name: "app", tags: ["$initial"] }] },
+          },
+        },
+      },
+    },
+  },
   // A bare global, not import.meta.env: vitest turns import.meta.env defines
   // into strings ("false" is truthy), while a global keeps the boolean.
   define: {

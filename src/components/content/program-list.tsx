@@ -1,5 +1,5 @@
 import { ProgramCard } from "@/components/layout/program-card";
-import { buttonVariants } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button-variants";
 import type { Program } from "@/content/schema";
 import { m } from "@/paraglide/messages.js";
 import { localizeHref } from "@/paraglide/runtime.js";

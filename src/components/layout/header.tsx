@@ -2,7 +2,7 @@ import { Link, useRouterState } from "@tanstack/react-router";
 import { MenuIcon } from "lucide-react";
 import { lazy, Suspense, useCallback, useRef, useState } from "react";
 import { SearchLauncher } from "@/components/search/search-launcher";
-import { buttonVariants } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button-variants";
 import { reloadIntoCurrentBuild } from "@/lib/chunk-reload";
 import { m } from "@/paraglide/messages.js";
 import { Container } from "./container";

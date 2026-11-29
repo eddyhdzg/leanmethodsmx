@@ -15,12 +15,12 @@ import { parseBuildEnv, siteFor } from "../src/lib/build-env.ts";
 
 /**
  * Gzipped JS per content page. The gate fails the build; the target is brief
- * 06's goal, logged beside each page's size. The gate sits about 7 KiB over
- * the largest page: 150 KiB when production served placeholders (133 to 143
- * KiB), 170 KiB once brief 02's 15 pages landed (150 to 163 KiB, the program
- * pages and /contacto with the lead form; Nov 29 2026).
+ * 06's goal, logged beside each page's size. Brief 02's 15 pages measured 150
+ * to 163 KiB; one initial chunk (vite.config.ts) and the lazy page fetch
+ * brought them to 136 to 148 KiB, the program pages with the lead form the
+ * largest (Nov 29 2026). The gate sits just over that, at 150 KiB.
  */
-const JS_GATE = 174_080;
+const JS_GATE = 153_600;
 const JS_TARGET = 122_880;
 
 /**

@@ -7,7 +7,9 @@ import {
   useSyncExternalStore,
 } from "react";
 import { z } from "zod/mini";
-import { Button } from "@/components/ui/button";
+// The variants, not Base UI's Button: native buttons keep Base UI out of the
+// chunk every program page and /contacto load up front.
+import { buttonVariants } from "@/components/ui/button-variants";
 import { useTurnstile } from "@/hooks/use-turnstile";
 import type { LeadField, LeadProgram } from "@/lib/lead-schema";
 import {
@@ -456,26 +458,31 @@ export function LeadForm({ program }: LeadFormProps) {
         >
           <p className="grow">{FAILURE_MESSAGES[status.failure]()}</p>
           {status.failure === "fields" ? null : (
-            <Button
-              className="h-11 px-4"
+            <button
+              className={buttonVariants({
+                variant: "outline",
+                className: "h-11 px-4",
+              })}
               onClick={retry}
               type="button"
-              variant="outline"
             >
               {m.lead_retry()}
-            </Button>
+            </button>
           )}
         </div>
       ) : null}
-      <Button
+      <button
         // No opacity fade: it would pass through a low-contrast color when
         // the button comes on at hydration.
-        className="h-11 w-full px-6 transition-colors sm:w-auto sm:justify-self-start"
+        className={buttonVariants({
+          className:
+            "h-11 w-full px-6 transition-colors sm:w-auto sm:justify-self-start",
+        })}
         disabled={sending || !hydrated}
         type="submit"
       >
         {sending ? m.lead_sending() : m.lead_submit()}
-      </Button>
+      </button>
     </form>
   );
 }

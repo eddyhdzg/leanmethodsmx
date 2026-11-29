@@ -1,5 +1,5 @@
 import { SearchIcon } from "lucide-react";
-import { buttonVariants } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button-variants";
 import { cn } from "@/lib/utils";
 import { m } from "@/paraglide/messages.js";
 
