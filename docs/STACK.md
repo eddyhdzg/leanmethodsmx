@@ -1,0 +1,75 @@
+# Stack
+
+One Cloudflare Worker serves the whole site: prerendered pages, the few
+server routes, and the static assets. Anything new that is not on this page
+needs Eddy's approval before it goes in. `package.json` holds the full
+dependency list and the versions.
+
+## Cloudflare
+
+[`cloudflare.config.ts`](../cloudflare.config.ts) is the source of truth for
+every binding, resource id, flag and secret name. Account: Eddy's personal
+account, `109e7b284e1891b3a16c1a649f5f3143`, pinned in the config.
+
+|                      |                                                                                                                         |                                                                                           |
+| -------------------- | ----------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| **Workers**          | The site. One Worker, `leanmethodsmx`, Smart Placement, served at `leanmethodsmx.eddyhdzg.workers.dev` until M4         | [docs](https://developers.cloudflare.com/workers/)                                        |
+| **Static Assets**    | Prerendered HTML, JS, CSS and the self-hosted fonts                                                                     | [docs](https://developers.cloudflare.com/workers/static-assets/)                          |
+| **D1**               | `leanmethodsmx` (`588df4bb-5601-4580-9945-24190dc24e39`), bound as `DB`, through Drizzle. Production and previews share it | [docs](https://developers.cloudflare.com/d1/)                                             |
+| **Observability**    | Logs for every request, traces for 10%                                                                                  | [docs](https://developers.cloudflare.com/workers/observability/)                          |
+| **Version Metadata** | The deployed version on `/api/health`, which the release smoke pins                                                     | [docs](https://developers.cloudflare.com/workers/runtime-apis/bindings/version-metadata/) |
+| **Optional**         | Turnstile (`VITE_TURNSTILE_SITE_KEY`) and Email Sending (`CF_SEND_EMAIL=1`), each off until its flag is set: [toggles](sop/deploy.md#toggles) |                                                                                           |
+| **Web Analytics**    | RUM beacon, separate from D1 (brief 05)                                                                                 | [docs](https://developers.cloudflare.com/web-analytics/)                                  |
+| **`cf` CLI**         | Deploys, versions, migrations, types                                                                                    | [docs](https://www.npmjs.com/package/cf)                                                  |
+
+## Frontend
+
+|                    |                                                                                                  |                                    |
+| ------------------ | ------------------------------------------------------------------------------------------------ | ---------------------------------- |
+| **React 19**       | UI                                                                                               | [docs](https://react.dev)          |
+| **TanStack Start** | SSR framework, file routes, prerender                                                            | [docs](https://tanstack.com/start) |
+| **shadcn/ui**      | Components on Base UI (`src/components/ui`, `components.json`)                                   | [docs](https://ui.shadcn.com)      |
+| **Tailwind 4**     | Styling, semantic tokens in `src/styles/app.css`                                                 | [docs](https://tailwindcss.com)    |
+| **Paraglide JS**   | i18n: `es` at `/`, `en` at `/en` behind `FEATURE_EN`                                             | [docs](https://inlang.com/m/gerre34r/library-inlang-paraglideJs) |
+| **Fontsource**     | Self-hosted Montserrat (UI), Nunito Sans (body), Newsreader italic (display)                     | [docs](https://fontsource.org)     |
+
+Briefs add only what they need: TanStack Query and Form (05, 04), the Command
+palette (03), Better Auth (05).
+
+## Backend
+
+|             |                                                   |                                  |
+| ----------- | ------------------------------------------------- | -------------------------------- |
+| **Drizzle** | ORM and `drizzle-kit generate` for `migrations/`  | [docs](https://orm.drizzle.team) |
+| **Zod**     | Content schemas, env, every request body          | [docs](https://zod.dev)          |
+
+## Tooling
+
+|                                   |                                                                                                   |                                                   |
+| --------------------------------- | ------------------------------------------------------------------------------------------------- | ------------------------------------------------- |
+| **pnpm 12**                       | Package manager, pinned by `packageManager`. One app, no Turborepo                               | [docs](https://pnpm.io)                           |
+| **Biome, Ultracite**              | Lint and format (`biome.jsonc`). `pnpm lint`, `pnpm check`, `pnpm fix`                            | [docs](https://www.ultracite.ai)                  |
+| **oxlint, @shadcn/lint**          | `pnpm lint:ox`: correctness rules, complexity cap 15, Tailwind class checks (`.oxlintrc.json`)    | [docs](https://oxc.rs)                            |
+| **knip**                          | Dead code and unused dependencies (`pnpm knip`)                                                   | [docs](https://knip.dev)                          |
+| **react-doctor**                  | React diagnostics, a CI gate that fails on warnings; no score upload, no supply-chain lookup     | [docs](https://www.npmjs.com/package/react-doctor) |
+| **TypeScript, Node**              | Types; scripts run on Node 24 directly (`.ts` through Node's type stripping), no runner package  | [docs](https://www.typescriptlang.org)            |
+| **vitest + @cloudflare/vitest-plugin** | Worker code runs its tests inside workerd against a local D1; pure code runs in Node under three time zones | [docs](https://developers.cloudflare.com/workers/testing/vitest-integration/) |
+| **@playwright/test + @axe-core/playwright** | End-to-end and accessibility checks. **Approved by Eddy on 2026-11-28 for e2e and axe only, never scraping** | [docs](https://playwright.dev) |
+| **Lighthouse CI**                 | Mobile scores, at least 95 in every category, on each PR preview. Approved by Eddy on 2026-11-28 | [docs](https://github.com/GoogleChrome/lighthouse-ci) |
+| **GitHub Actions**                | CI, one preview Worker per PR, the production canary on every push to `main`                     | [docs](https://docs.github.com/actions)           |
+
+## Not used
+
+| Don't use                                              | Use instead                                      |
+| ------------------------------------------------------ | ------------------------------------------------ |
+| `wrangler`                                             | `cf`                                             |
+| Turborepo, workspaces                                  | one flat app until a second package exists       |
+| ESLint, Prettier                                       | Biome, Ultracite, oxlint                         |
+| `playwright` (full package), `puppeteer`, `jsdom`, `cheerio` | `@playwright/test` for e2e and axe only    |
+| Radix as the shadcn primitive                          | Base UI                                          |
+| `axios`, `got`, `node-fetch`                           | native `fetch`                                   |
+| `ts-node`, `tsx`, `bun`                                | `node` (type stripping)                          |
+| Google Fonts CDN, any third-party font host            | Fontsource, self-hosted                          |
+| Google Analytics, third-party trackers                 | Cloudflare Web Analytics, first-party D1 beacon  |
+| Cloudflare Access for `/admin`                         | Better Auth magic link (brief 05)                |
+| Vercel, Astro, Next.js, Firebase                       | this stack                                       |

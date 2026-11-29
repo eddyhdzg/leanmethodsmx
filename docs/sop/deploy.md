@@ -1,0 +1,170 @@
+# Deploy
+
+One Worker, `leanmethodsmx`, on Eddy's personal Cloudflare account
+(`109e7b284e1891b3a16c1a649f5f3143`, pinned in `cloudflare.config.ts`).
+Everything deploys from GitHub Actions. Nothing deploys from a laptop, and no
+laptop runs a remote D1 command.
+
+| Where      | URL                                                  | Worker                 |
+| ---------- | ---------------------------------------------------- | ---------------------- |
+| Production | https://leanmethodsmx.eddyhdzg.workers.dev           | `leanmethodsmx`        |
+| PR preview | `https://leanmethodsmx-pr-<n>.eddyhdzg.workers.dev`  | `leanmethodsmx-pr-<n>` |
+| Local      | `pnpm dev`, or `pnpm build && pnpm preview`          | local workerd, local D1 |
+
+## One-time setup
+
+Repository settings, Secrets and variables, Actions. Without the first two
+secrets, `pr-preview.yml` and `release.yml` end green with a notice and deploy
+nothing. All are set except `GOOGLE_SERVICE_ACCOUNT_JSON` and
+`LEAD_TEST_RECIPIENT`.
+
+| Name                          | Kind     | What                                                                 | Read by |
+| ----------------------------- | -------- | -------------------------------------------------------------------- | ------- |
+| `CLOUDFLARE_API_TOKEN`        | secret   | Token for this account: Workers Scripts Edit, D1 Edit, Account Analytics Read | every deploy step |
+| `CLOUDFLARE_ACCOUNT_ID`       | secret   | `109e7b284e1891b3a16c1a649f5f3143`                                    | every deploy step |
+| `TURNSTILE_SECRET_KEY`        | secret   | The widget's secret, never in the repo                               | Worker secret |
+| `BETTER_AUTH_SECRET`          | secret   | Magic-link sessions (brief 05)                                       | Worker secret |
+| `CF_ANALYTICS_API_TOKEN`      | secret   | RUM numbers on /admin (brief 05)                                     | Worker secret |
+| `GOOGLE_SERVICE_ACCOUNT_JSON` | secret   | Docs and Sheet sync (brief 02). Not set yet; the sync skips without it | brief 02's workflow |
+| `TURNSTILE_SITE_KEY`          | variable | `0x4AAAAAAGX6EDQCuHjMIuyA`, becomes `VITE_TURNSTILE_SITE_KEY`        | builds |
+| `CF_SEND_EMAIL`               | variable | `1` adds the `EMAIL` binding                                         | builds |
+| `LEAD_RECIPIENT`, `LEAD_BCC`  | variable | Production's lead inbox and its backup copy                          | production builds only |
+| `LEAD_TEST_RECIPIENT`         | variable | The only inbox a preview may mail. Unset: previews only log leads    | preview builds only |
+| `CF_WEB_ANALYTICS_TOKEN`      | variable | Web Analytics beacon token (brief 05)                                | brief 05 |
+| `FEATURE_EN`                  | variable | `true` once English ships (M3)                                       | builds |
+
+The D1 database id is pinned in `cloudflare.config.ts` and `release.yml`, not
+read from a variable, so nothing can point a migration at another database.
+
+## Secrets
+
+`scripts/push-secrets.mjs` holds the list of Worker secrets
+(`TURNSTILE_SECRET_KEY`, `BETTER_AUTH_SECRET`, `CF_ANALYTICS_API_TOKEN`) and
+is the only path they take, in CI only:
+
+- **Production**: the release writes them to a `--secrets-file` (mode 0600,
+  removed after) and `cf deploy` or `cf workers versions create` uploads them
+  WITH the version, before any traffic moves. The first deploy that declares a
+  secret therefore already has it, and no 100% secret PUT bypasses the
+  canary. Only the names `cloudflare.config.ts` declares are uploaded, so a
+  brief that starts using one only declares it there.
+- **Previews** declare none (a first deploy is never refused) and get every
+  secret PUT right after each deploy, since a deploy drops undeclared ones.
+
+Empty values are skipped. Nothing pushes secrets from a laptop.
+
+## Previews
+
+`pr-preview.yml`, on every push to a PR:
+
+1. Builds with `PR_NUMBER` set, so `cloudflare.config.ts` names the Worker
+   `leanmethodsmx-pr-<n>`, sets `DEPLOY_ENV=preview` and declares no secrets
+   (a first deploy is never refused for a missing one).
+2. `cf deploy --prebuilt --no-provision` (never creates a resource), then
+   pushes the Worker secrets onto it ([Secrets](#secrets)).
+3. Smokes it (`scripts/smoke.mjs`), runs Playwright + axe and Lighthouse
+   (mobile, at least 95 in every category) against the preview URL.
+4. Writes the URL into one sticky PR comment (`<!-- pr-preview -->`).
+
+Closing the PR deletes the Worker and sweeps any other `leanmethodsmx-pr-*`
+Worker whose PR is closed (`scripts/sweep-preview-workers.mjs`). A PR whose
+state cannot be read keeps its preview.
+
+A preview binds the production D1. It is a new URL, never a new database.
+
+## Production
+
+`release.yml`, on every push to `main` (or by hand: Actions, Production
+release, Run workflow, to release `main` again):
+
+1. Waits for `ci.yml` to pass on the same commit.
+2. Builds, then reads the deployment serving traffic (the rollback target).
+   Only "no such Worker" counts as a first release; a list it cannot read
+   stops the release.
+3. `cf workers versions create` uploads the new version with its secrets
+   (`--secrets-file`, [Secrets](#secrets)), without serving it. A refused
+   upload stops here, before D1 is touched.
+4. Takes a D1 Time Travel bookmark, then applies pending migrations.
+5. Sends the version 10% of traffic, smokes it with every request pinned to
+   it (a version override header), then sends it 100%.
+6. Re-applies the script settings, which are not part of a version:
+   `cf workers triggers deploy` (workers.dev, preview URLs) and
+   `scripts/apply-observability.mjs` (observability, read back and checked).
+7. Any failure after the 10% shift puts the previous version back at 100%.
+
+The first release has no previous version: it migrates, runs
+`cf deploy --prebuilt` at 100%, smokes it and applies the settings.
+
+`versions create` is strict in CI: a change made in the dashboard (a binding,
+a variable that shadows a secret) makes it refuse until the dashboard and
+`cloudflare.config.ts` agree again. Change settings in the config, never in
+the dashboard.
+
+## Lead mail
+
+Previews never email `LEAD_RECIPIENT` or `LEAD_BCC`, twice over:
+
+1. Preview builds are never given them. `leadMailVars` in
+   `src/lib/build-env.ts` binds the real inboxes on production only and
+   `LEAD_TEST_RECIPIENT` on previews only, and `pr-preview.yml` does not even
+   pass the real ones to the build.
+2. At runtime, `leadDelivery` in `src/server/lead-mail.ts` (the only way the
+   lead endpoint sends, brief 04) mails the real inbox only when
+   `DEPLOY_ENV=production`. A preview mails `LEAD_TEST_RECIPIENT`, or logs
+   the lead when that is unset.
+
+Tests cover both, and `/api/health` reports `leads: inbox | test-inbox | log`
+(never an address), which the preview smoke asserts is not `inbox`.
+
+## Migrations
+
+`pnpm db:generate` writes SQL into `migrations/` from `src/server/schema.ts`.
+The release applies it before any traffic moves, after the bookmark. Because
+previews and production share the database and every push to `main` migrates
+it, a rename or a removal ships in its own later PR, after the code that
+stops reading the old shape is live. Tests apply the same files to a local D1.
+
+## Smoke
+
+`node scripts/smoke.mjs <url>` asks a running Worker what no build can: the
+home page is Spanish HTML with a title, its stylesheet holds compiled
+utilities and self-hosted fonts, `/api/health` reaches D1 and reports the
+expected `DEPLOY_ENV` and version (and, on a preview, that leads never route
+to the real inbox), unknown paths are 404, and `/en/` follows `FEATURE_EN`.
+It retries while isolates settle.
+
+## Rollback
+
+The release rolls back by itself. By hand (Eddy's call): Cloudflare
+dashboard, Workers, `leanmethodsmx`, Deployments, Rollback; or with an API
+token:
+
+```bash
+pnpm exec cf workers deployments list --worker leanmethodsmx
+pnpm exec cf workers deployments create --worker leanmethodsmx --strategy percentage \
+  --bypass-deployment-checks --versions '[{"version_id":"<previous id>","percentage":100}]'
+```
+
+A rollback never reverts D1. The release summary and the `d1-bookmark`
+artifact hold the bookmark taken before its migrations; restoring it is
+Eddy's call:
+`pnpm exec cf d1 time-travel restore 588df4bb-5601-4580-9945-24190dc24e39 --bookmark <bookmark> --force`.
+
+## Toggles
+
+Optional features stay off until their flag is set at build time
+(`src/lib/build-env.ts` validates them; a typo fails the build).
+
+- **Turnstile**: `TURNSTILE_SITE_KEY` set makes production declare
+  `TURNSTILE_SECRET_KEY`, and the release uploads it with the version. Keep
+  the secret set whenever the variable is: a release that declares a secret
+  refuses to upload without it. Previews never declare it; CI pushes it after
+  each preview deploy.
+- **Email Sending**: `CF_SEND_EMAIL=1` adds the `EMAIL` binding, allowed to
+  send only from `leads@eddyhdzg.com` and `noreply@eddyhdzg.com` (sending is
+  enabled on `eddyhdzg.com`).
+- **English**: `FEATURE_EN=true` serves `/en/`; off, every `/en` path,
+  `/en/api` included, is the Spanish 404 (`src/server.ts`).
+- **At M4** (domain move): set `workersDev` and `previewUrls` to `false` and
+  add the domain in `cloudflare.config.ts`; the next release applies them
+  (step 6 above).

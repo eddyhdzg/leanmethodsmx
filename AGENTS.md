@@ -1,0 +1,144 @@
+# Lean Methods México
+
+The rules every agent follows in this repo. Claude Code reads this file
+through `CLAUDE.md`.
+
+## Stack
+
+TanStack Start (React 19) on one Cloudflare Worker, `leanmethodsmx`,
+configured in [`cloudflare.config.ts`](cloudflare.config.ts) and deployed with
+the `cf` CLI. Pages are prerendered; the few server routes run in the Worker.
+D1 + Drizzle, Paraglide JS (Spanish at `/`, English at `/en` behind
+`FEATURE_EN`), Tailwind 4 + shadcn/ui on Base UI. What you may install, and
+what is banned: [`docs/STACK.md`](docs/STACK.md).
+
+TanStack Start, Paraglide 3 and the `cf` CLI postdate most training data: read
+their installed sources or docs before framework work, never guess an API.
+
+## Repo map
+
+| Path                      | Holds                                                                                   |
+| ------------------------- | --------------------------------------------------------------------------------------- |
+| `src/routes/`             | One thin file per route. `api/` holds server routes. `routeTree.gen.ts` is generated   |
+| `src/components/`         | React components; `ui/` is shadcn on Base UI (`components.json`)                        |
+| `src/content/`            | Zod schemas for Page, Program, Cohort, the seeded fixtures, and the cohort date rules  |
+| `src/server/`             | Worker-only code: env, D1 + Drizzle, handlers. Tested inside workerd                    |
+| `src/lib/`                | Shared helpers: `cn`, public env, locale helpers                                        |
+| `src/styles/app.css`      | Tailwind 4 theme: the brand and shadcn tokens, light first                              |
+| `messages/`, `project.inlang/` | Paraglide catalog, one JSON per locale. `src/paraglide/` is generated, not committed |
+| `migrations/`             | D1 migrations from `pnpm db:generate`. The release applies them                         |
+| `e2e/`                    | Playwright + axe                                                                        |
+| `test/`                   | Vitest's workerd setup: the stub Worker and the migration runner                        |
+| `scripts/`                | Smoke, secrets, observability, preview cleanup, the TZ matrix, `sop.sh` (Node, CI)     |
+| `docs/`                   | `STACK.md`, runbooks in `sop/`, the architecture drawing                               |
+
+## Rules
+
+Code:
+
+- No type assertions (`as`), no `any`, no non-null `!`, no `eslint-disable`,
+  `biome-ignore`, `@ts-ignore` or `@ts-expect-error`. Narrow with Zod or a type
+  guard.
+- Semantic design tokens only (`src/styles/app.css`), never a raw color in a
+  class. Breakpoints are mobile-first (min-width).
+- Conditional classes go through `cn()` (shadcn's `cn` package, re-exported by
+  `src/lib/utils.ts`), never a ternary.
+- Missing data is `null`, never a placeholder such as "Unknown".
+- New files are kebab-case. Exports are named, except where a framework needs
+  a default (the Worker entry, tool configs).
+- Every function stays at cyclomatic complexity 15 or lower; `pnpm lint:ox`
+  fails above it.
+- Content goes through the schemas in `src/content/schema.ts`; invalid content
+  fails `pnpm test` (and the build, once pages load it in brief 02).
+- Cohort dates are calendar days in Monterrey (`src/content/cohort.ts`). Never
+  read the host's day. Date code gets a test, and `pnpm test` runs it under
+  UTC, America/Chicago and Australia/Sydney.
+- Spanish (es-MX) is the base locale. UI text lives in `messages/*.json`; no
+  English string on a Spanish page.
+- D1 bills rows scanned: every new query gets an index or a stated reason it
+  needs none.
+- Dependencies stay on their latest release.
+
+Prose:
+
+- No em or en dashes in prose that ships: UI copy, `README.md`, docs, PR bodies
+  and commit messages. Use a period, comma, colon or parentheses.
+
+Git and PRs:
+
+- Branch off `main` as `<type>/<topic>` (`feat/`, `fix/`, `docs/`, `ci/`).
+  Never push to `main`.
+- Commit messages and PR titles use [gitmoji](https://gitmoji.dev/)
+  (`✨ add command palette`).
+- Stage explicit paths, never `git add -A`.
+- Merge commits only: `gh pr merge <n> --merge --delete-branch`. Update a
+  branch by merging `main` into it. Never rebase, squash or force-push.
+- PR bodies follow [`.github/pull_request_template.md`](.github/pull_request_template.md):
+  one line of what and why, a Change/Before/After table, a Gates table. No
+  emoji section headers and no generated-by footer.
+- Every PR: a preview URL, green CI, Lighthouse mobile 95 or more in all four
+  categories, 0 axe violations.
+- A PR that makes a doc wrong fixes the doc in the same PR.
+
+## Commands
+
+- `pnpm dev`, `pnpm build`, `pnpm preview` (the built Worker in local workerd).
+- CI blocks on `pnpm typecheck`, `lint`, `lint:ox`, `knip`, `react-doctor`
+  (fails on warnings, no network), `test` and `build`, then `pnpm e2e`
+  (Playwright + axe) and Lighthouse (mobile, 95 or more) on the built Worker.
+- `pnpm sop` runs the gates with asserted test counts and the prerendered page
+  count. Run it before saying anything is done.
+- `pnpm check` reports lint and format problems; `pnpm fix` applies the safe
+  fixes.
+- Never run a remote D1 command or a deploy from a laptop. Migrations ship
+  through the release; deploys through CI ([`docs/sop/deploy.md`](docs/sop/deploy.md)).
+
+## Environment
+
+- Two env files: `.env.local` (real values, gitignored) and `.env.example`, its
+  committed mirror with the same lines and empty values.
+- Bindings, flags and declared secret names live in `cloudflare.config.ts`.
+  The account id is pinned there: without it the CLI deploys to whatever
+  account the ambient credential belongs to.
+- Optional features stay off until their flag is set: Turnstile
+  (`VITE_TURNSTILE_SITE_KEY`), Email Sending (`CF_SEND_EMAIL=1`), English
+  (`FEATURE_EN=true`).
+- Node 24 or newer.
+
+## Landmines
+
+- A green build proves nothing about a deployed Worker: `scripts/smoke.mjs`
+  asks the running one.
+- Production and every PR preview bind the same D1. A preview is a new URL,
+  never a new database. Local dev and tests use a local D1.
+- A preview must never email `LEAD_RECIPIENT` or `LEAD_BCC`. Lead mail goes
+  through `leadDelivery` (`src/server/lead-mail.ts`) and nothing else; preview
+  builds are never given the real inboxes (`leadMailVars`).
+- Worker secrets travel only through `scripts/push-secrets.mjs` in CI: with
+  the version on production, PUT after each deploy on previews. Never from a
+  laptop.
+- Every push to `main` applies pending migrations before traffic moves, so a
+  rename or a removal ships in its own later PR.
+- Every binding names its resource (the D1 `id`): `cf workers versions
+  create` auto-provisions anything left unnamed, and only `cf deploy` can
+  turn that off.
+- Drizzle's `db.transaction()` fails on D1 ("Failed query: begin"); use
+  `db.batch([...])`.
+- URLs have no trailing slash. Prerender writes `page.html`
+  (`autoSubfolderIndex: false` in vite.config.ts) so the asset router serves
+  `/page` and 307s `/page/` to it; the default `page/index.html` would do the
+  opposite of the router. The English home is the one exception: `/en/`.
+- `src/paraglide/` and `.cloudflare/` are generated (`pnpm i18n`,
+  `cf workers types`) and gitignored; `src/routeTree.gen.ts` is generated and
+  committed.
+- workers.dev and preview URLs stay on until the domain moves (M4). Turn both
+  off in `cloudflare.config.ts` then.
+
+## Where things live
+
+| Topic                                                     | Home                                         |
+| --------------------------------------------------------- | -------------------------------------------- |
+| Approved and banned packages                              | [`docs/STACK.md`](docs/STACK.md)             |
+| Deploys, previews, secrets, migrations, smoke, rollback   | [`docs/sop/deploy.md`](docs/sop/deploy.md)   |
+| Turnstile, Email Sending, English, workers.dev at M4      | [`docs/sop/deploy.md#toggles`](docs/sop/deploy.md#toggles) |
+| How to run it, and the architecture drawing               | [`README.md`](README.md)                     |
