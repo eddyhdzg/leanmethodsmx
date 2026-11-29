@@ -70,9 +70,12 @@ function tooMany(retryAfterS: number): Response {
 
 /**
  * The cheap first gate: the Rate Limiting binding, approximate and counted
- * per Cloudflare location. Without a binding to ask (missing, or `limit()`
- * throwing) production answers 503 rather than run unlimited; a preview
- * logs it and goes on.
+ * per Cloudflare location.
+ * - No binding: production answers 503 rather than run unlimited (a config
+ *   mistake the release smoke catches); a preview logs it and goes on.
+ * - `limit()` throws: logged, and the request goes on everywhere, to
+ *   `limitStrictly`'s D1 count, which still limits it. A binding that throws
+ *   must not block every request, nor roll back every canary.
  */
 export async function limitFirst(
   binding: RateLimit | undefined,
@@ -81,26 +84,35 @@ export async function limitFirst(
   deployEnv: ServerEnv["DEPLOY_ENV"]
 ): Promise<Response | null> {
   const key = await limitKey(request, route);
-  try {
-    if (binding) {
-      const { success } = await binding.limit({ key });
-      logVerdict(key, "binding", success ? "allowed" : "limited");
-      return success ? null : tooMany(RETRY_AFTER_S);
-    }
-  } catch {
-    // Treated like a missing binding, below.
+  if (!binding) {
+    console.error(
+      JSON.stringify({
+        event: "rate_limit",
+        key,
+        gate: "binding",
+        verdict: "missing",
+      })
+    );
+    return deployEnv === "production"
+      ? Response.json({ error: "rate-limiter-unavailable" }, { status: 503 })
+      : null;
   }
-  console.error(
-    JSON.stringify({
-      event: "rate_limit",
-      key,
-      gate: "binding",
-      verdict: "unavailable",
-    })
-  );
-  return deployEnv === "production"
-    ? Response.json({ error: "rate-limiter-unavailable" }, { status: 503 })
-    : null;
+  try {
+    const { success } = await binding.limit({ key });
+    logVerdict(key, "binding", success ? "allowed" : "limited");
+    return success ? null : tooMany(RETRY_AFTER_S);
+  } catch (error) {
+    console.error(
+      JSON.stringify({
+        event: "rate_limit",
+        key,
+        gate: "binding",
+        verdict: "failed",
+        error: error instanceof Error ? error.name : "unknown",
+      })
+    );
+    return null;
+  }
 }
 
 export interface StrictLimit {

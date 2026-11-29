@@ -144,7 +144,8 @@ async function checkLeads(add) {
   const body = (await res.json().catch(() => null)) ?? {};
   const refused =
     (res.status === 400 && body.error === "invalid") ||
-    (res.status === 429 && body.error === "rate_limited");
+    // The limiter's own 429 body (src/server/rate-limit.ts).
+    (res.status === 429 && body.error === "rate-limited");
   add(
     "/api/lead refuses an empty body",
     refused,
