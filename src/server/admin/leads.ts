@@ -1,12 +1,13 @@
 import { z } from "zod";
 
 /**
- * The leads /admin shows. Brief 04 owns the `leads` table: until it merges
- * there is no table, and both reads answer null ("no disponible"), never an
- * error. Plain SQL on purpose, since the Drizzle table arrives with 04.
+ * The leads /admin shows, from brief 04's `leads` table (src/server/schema.ts).
+ * Production rows only: every PR preview writes its test leads to the same
+ * D1, marked `deploy_env = 'preview'`. A read that fails answers null ("no
+ * disponible"), never an error.
  *
- * Both read `ts` (ISO-8601, like `pageviews.ts`) by range or order, so they
- * rely on brief 04 indexing it.
+ * Both read `ts` (ISO-8601, like `pageviews.ts`) by order or range through
+ * the `leads_by_ts` index; `deploy_env` is checked on the rows it returns.
  */
 const LeadSchema = z.object({
   id: z.union([z.string(), z.number()]).transform(String),
@@ -25,7 +26,7 @@ export async function recentLeads(d1: D1Database): Promise<Lead[] | null> {
   try {
     const { results } = await d1
       .prepare(
-        "SELECT id, ts, name, email, program, notified FROM leads ORDER BY ts DESC LIMIT ?"
+        "SELECT id, ts, name, email, program, notified FROM leads WHERE deploy_env = 'production' ORDER BY ts DESC LIMIT ?"
       )
       .bind(RECENT)
       .all();
@@ -42,7 +43,9 @@ export async function countLeads(
 ): Promise<number | null> {
   try {
     const { results } = await d1
-      .prepare("SELECT count(*) AS n FROM leads WHERE ts >= ?")
+      .prepare(
+        "SELECT count(*) AS n FROM leads WHERE ts >= ? AND deploy_env = 'production'"
+      )
       .bind(since)
       .all();
     return z.tuple([z.object({ n: z.number() })]).parse(results)[0].n;

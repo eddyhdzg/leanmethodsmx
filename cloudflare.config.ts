@@ -1,4 +1,4 @@
-import { bindings, defineConfig } from "cf/config";
+import { bindings, defineConfig, triggers } from "cf/config";
 import { leadMailVars, parseBuildEnv } from "./src/lib/build-env.ts";
 import { OBSERVABILITY } from "./src/lib/observability.ts";
 // The module itself, not a path, so `cf workers types` knows its exports. The
@@ -23,6 +23,10 @@ import * as entrypoint from "./src/server" with { type: "cf-worker" };
  * Every binding names its resource (the D1 `id`): `cf workers versions
  * create` always auto-provisions what a binding leaves unnamed, and only
  * `cf deploy` can turn that off (`--no-provision`).
+ *
+ * Only production runs the cron (brief 04's lead retry). A preview shares
+ * production's D1, so a schedule there would be another writer running
+ * whatever its branch contains.
  */
 const ACCOUNT_ID = "109e7b284e1891b3a16c1a649f5f3143";
 
@@ -58,6 +62,22 @@ const EMAIL = flags.CF_SEND_EMAIL
       }),
     }
   : NONE;
+
+/**
+ * /api/lead's first gate (src/server/rate-limit.ts). A namespace id is unique
+ * across the ACCOUNT, not the Worker, so these are picked to collide with
+ * nothing: 74012 here, 74011 for auth, 5002 for pageviews (eddyhdzg holds 1
+ * and 2; 1001 is the docs' example). The binding is approximate and counts a
+ * minute at most (period 10 or 60); the strict 5 per 10 minutes is a D1 count
+ * behind it.
+ */
+const LEAD_RATE_LIMITER = bindings.rateLimit({
+  namespace: "74012",
+  simple: { limit: 5, period: 60 },
+});
+
+/** Every 15 minutes: retries unsent leads, sweeps ended rate-limit windows. */
+const LEAD_RETRY = triggers.scheduled({ schedule: "*/15 * * * *" });
 
 /** Each lead inbox that has a value, as a text binding. */
 function leadInboxes(preview: boolean) {
@@ -98,6 +118,7 @@ export default defineConfig((ctx) => {
       // deploy without the block turns observability off. Releases re-apply
       // it (src/lib/observability.ts).
       observability: OBSERVABILITY,
+      triggers: preview ? [] : [LEAD_RETRY],
       env: {
         DEPLOY_ENV: bindings.text(preview ? "preview" : "production"),
         DB: bindings.d1({
@@ -106,10 +127,12 @@ export default defineConfig((ctx) => {
         }),
         // The deployed version, reported by /api/health for the smoke.
         CF_VERSION_METADATA: bindings.versionMetadata(),
+        LEAD_RATE_LIMITER,
         // Magic-link requests and redeems: 10 a minute per IP. Namespaces
         // are account-wide, and eddyhdzg already holds 1 and 2.
         AUTH_RATE_LIMITER: bindings.rateLimit({
-          namespace: "5001",
+          // 74011, not 5001: QA asked for ids no other Worker could share.
+          namespace: "74011",
           simple: { limit: 10, period: 60 },
         }),
         // Pageview rows: 60 a minute per IP, so a loop cannot fill the

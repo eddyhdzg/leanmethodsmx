@@ -16,6 +16,7 @@ import { Route as QuienesSomosRouteImport } from './routes/quienes-somos'
 import { Route as AdminIndexRouteImport } from './routes/admin/index'
 import { Route as AdminEntrarRouteImport } from './routes/admin/entrar'
 import { Route as ApiHealthRouteImport } from './routes/api/health'
+import { Route as ApiLeadRouteImport } from './routes/api/lead'
 import { Route as ApiPvRouteImport } from './routes/api/pv'
 import { Route as ConsultoriaIndexRouteImport } from './routes/consultoria/index'
 import { Route as EntrenamientoIndexRouteImport } from './routes/entrenamiento/index'
@@ -56,6 +57,11 @@ const ApiHealthRoute = ApiHealthRouteImport.update({
   path: '/api/health',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiLeadRoute = ApiLeadRouteImport.update({
+  id: '/api/lead',
+  path: '/api/lead',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPvRoute = ApiPvRouteImport.update({
   id: '/api/pv',
   path: '/api/pv',
@@ -84,6 +90,7 @@ export interface FileRoutesByFullPath {
   '/quienes-somos': typeof QuienesSomosRoute
   '/admin/entrar': typeof AdminEntrarRoute
   '/api/health': typeof ApiHealthRoute
+  '/api/lead': typeof ApiLeadRoute
   '/api/pv': typeof ApiPvRoute
   '/admin/': typeof AdminIndexRoute
   '/consultoria/': typeof ConsultoriaIndexRoute
@@ -97,6 +104,7 @@ export interface FileRoutesByTo {
   '/quienes-somos': typeof QuienesSomosRoute
   '/admin/entrar': typeof AdminEntrarRoute
   '/api/health': typeof ApiHealthRoute
+  '/api/lead': typeof ApiLeadRoute
   '/api/pv': typeof ApiPvRoute
   '/admin': typeof AdminIndexRoute
   '/consultoria': typeof ConsultoriaIndexRoute
@@ -111,6 +119,7 @@ export interface FileRoutesById {
   '/quienes-somos': typeof QuienesSomosRoute
   '/admin/entrar': typeof AdminEntrarRoute
   '/api/health': typeof ApiHealthRoute
+  '/api/lead': typeof ApiLeadRoute
   '/api/pv': typeof ApiPvRoute
   '/admin/': typeof AdminIndexRoute
   '/consultoria/': typeof ConsultoriaIndexRoute
@@ -126,6 +135,7 @@ export interface FileRouteTypes {
     | '/quienes-somos'
     | '/admin/entrar'
     | '/api/health'
+    | '/api/lead'
     | '/api/pv'
     | '/admin/'
     | '/consultoria/'
@@ -139,6 +149,7 @@ export interface FileRouteTypes {
     | '/quienes-somos'
     | '/admin/entrar'
     | '/api/health'
+    | '/api/lead'
     | '/api/pv'
     | '/admin'
     | '/consultoria'
@@ -152,6 +163,7 @@ export interface FileRouteTypes {
     | '/quienes-somos'
     | '/admin/entrar'
     | '/api/health'
+    | '/api/lead'
     | '/api/pv'
     | '/admin/'
     | '/consultoria/'
@@ -166,6 +178,7 @@ export interface RootRouteChildren {
   QuienesSomosRoute: typeof QuienesSomosRoute
   AdminEntrarRoute: typeof AdminEntrarRoute
   ApiHealthRoute: typeof ApiHealthRoute
+  ApiLeadRoute: typeof ApiLeadRoute
   ApiPvRoute: typeof ApiPvRoute
   AdminIndexRoute: typeof AdminIndexRoute
   ConsultoriaIndexRoute: typeof ConsultoriaIndexRoute
@@ -224,6 +237,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiHealthRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/lead': {
+      id: '/api/lead'
+      path: '/api/lead'
+      fullPath: '/api/lead'
+      preLoaderRoute: typeof ApiLeadRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/pv': {
       id: '/api/pv'
       path: '/api/pv'
@@ -262,6 +282,7 @@ const rootRouteChildren: RootRouteChildren = {
   QuienesSomosRoute: QuienesSomosRoute,
   AdminEntrarRoute: AdminEntrarRoute,
   ApiHealthRoute: ApiHealthRoute,
+  ApiLeadRoute: ApiLeadRoute,
   ApiPvRoute: ApiPvRoute,
   AdminIndexRoute: AdminIndexRoute,
   ConsultoriaIndexRoute: ConsultoriaIndexRoute,

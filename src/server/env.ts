@@ -41,6 +41,12 @@ const ServerEnvSchema = z.object({
     .object({ id: z.string(), tag: z.string() })
     .partial()
     .optional(),
+  // /api/lead's first check, 5 a minute per address (src/server/leads.ts).
+  // cloudflare.config.ts always binds it. Optional like the others so a
+  // hand-built env parses; without it production answers 503, not unlimited.
+  LEAD_RATE_LIMITER: z
+    .custom<RateLimit>(isRateLimit, "LEAD_RATE_LIMITER must be a rate limit")
+    .optional(),
   TURNSTILE_SECRET_KEY: z.string().min(1).optional(),
   // Cloudflare Email Sending, only with CF_SEND_EMAIL=1.
   EMAIL: z

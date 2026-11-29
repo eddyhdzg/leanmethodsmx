@@ -1,18 +1,24 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { ComingSoon } from "@/components/coming-soon";
+import { Hero } from "@/components/layout/hero";
 import { m } from "@/paraglide/messages.js";
 
-// A placeholder until brief 02 writes this page.
+// ponytail: what the lead form's consent links to, until brief 02 writes the
+// full LFPDPPP notice; on that merge, keep 02's file.
 export const Route = createFileRoute("/aviso-de-privacidad")({
   head: () => ({
     meta: [
-      { title: `${m.footer_privacy()} | ${m.home_title()}` },
-      { name: "description", content: m.home_description() },
+      { title: `${m.privacy_title()} | ${m.home_title()}` },
+      { name: "description", content: m.privacy_description() },
     ],
   }),
-  component: AvisoDePrivacidad,
+  component: Privacy,
 });
 
-function AvisoDePrivacidad() {
-  return <ComingSoon title={m.footer_privacy()} />;
+function Privacy() {
+  return (
+    <Hero title={m.privacy_title()}>
+      <p>{m.privacy_description()}</p>
+      <p>{m.privacy_pending()}</p>
+    </Hero>
+  );
 }
