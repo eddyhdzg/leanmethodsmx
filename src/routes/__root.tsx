@@ -11,6 +11,7 @@ import {
 import type { ComponentProps, ReactNode } from "react";
 import { Footer } from "@/components/layout/footer";
 import { Header } from "@/components/layout/header";
+import { PreFooter } from "@/components/layout/pre-footer";
 import { NotFound } from "@/components/not-found";
 import { RouteError } from "@/components/route-error";
 import { publicContact } from "@/content/contact";
@@ -85,7 +86,8 @@ function RootComponent() {
 
 /**
  * Every page, the 404 and the error page included, in the site's shell (skip
- * link, header, main, footer); /admin draws its own page (brief 05).
+ * link, header, main closed by the navy call to action, footer); /admin
+ * draws its own page (brief 05).
  * `suppressHydrationWarning` on <html>: THEME_SCRIPT may add `.dark` before
  * React hydrates.
  */
@@ -127,8 +129,15 @@ function SiteShell({ children }: Readonly<{ children: ReactNode }>) {
       </a>
       <div className="flex min-h-dvh flex-col">
         <Header />
-        <main className="flex-1 outline-none" id="contenido" tabIndex={-1}>
+        {/* A column, so a short page's spare height opens above the call to
+            action, never between it and the footer. */}
+        <main
+          className="flex flex-1 flex-col outline-none"
+          id="contenido"
+          tabIndex={-1}
+        >
           {children}
+          <PreFooter />
         </main>
         {/* PUBLIC_CONTACT, never in the repo (src/content/contact.ts). */}
         <Footer contact={publicContact(HTML_LANG[getLocale()])} />
