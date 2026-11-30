@@ -16,6 +16,8 @@ const WHITESPACE = /\s+/gu;
 /** A page's hero photo, any set, any width. */
 const HERO_FILE =
   /\/assets\/hero-(?:quienes-somos|consultoria)-[\w-]+\.(?:avif|webp)$/u;
+/** The method icons' sprite (/consultoria). */
+const SPRITE_FILE = /\/assets\/method-icons-[\w-]+\.svg$/u;
 /** `--brand-navy` (#116498): a navy band on light. */
 const NAVY = "rgb(17, 100, 152)";
 // messages/es.json: the pre-footer, the clients and testimonials titles,
@@ -191,22 +193,31 @@ for (const { path, id } of PAGES) {
       isMobile: true,
     });
     const phone = await context.newPage();
+    const sprite =
+      path === "/consultoria" ? phone.waitForResponse(SPRITE_FILE) : null;
     await phone.goto(path);
-    // Every photo, lazy ones included: the most a visitor can download.
+    // Every photo, lazy ones included, and the icons' sprite, which loads
+    // as its row comes near: the most a visitor can download.
     await phone.evaluate(() => {
       for (const img of document.querySelectorAll("img")) {
         img.loading = "eager";
       }
     });
+    if (sprite) {
+      await phone.getByText(METHODS[0] ?? "").scrollIntoViewIfNeeded();
+      await (await sprite).finished();
+    }
     await phone.waitForLoadState("networkidle");
-    // The photos (<img> and <source> load as "img") and the icon sprite.
+    // The photos (<img> and <source> load as "img") and the icon sprite,
+    // which a <use> names with the symbol's #fragment.
     const bytes = await phone.evaluate(() =>
       performance
         .getEntriesByType("resource")
         .filter(
           (entry) =>
             entry instanceof PerformanceResourceTiming &&
-            (entry.initiatorType === "img" || entry.name.endsWith(".svg"))
+            (entry.initiatorType === "img" ||
+              new URL(entry.name).pathname.endsWith(".svg"))
         )
         .reduce(
           (sum, entry) =>
