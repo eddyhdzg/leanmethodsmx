@@ -40,7 +40,8 @@ account, `109e7b284e1891b3a16c1a649f5f3143`, pinned in the config.
 Briefs add only what they need: TanStack Query and Form (05, 04), the Command
 palette (03), Better Auth (05). The lead form (04) needed neither: native
 controls, the shared schema on `zod/mini` (the browser's copy of Zod) and
-Turnstile loaded from Cloudflare only when the form nears the viewport.
+Turnstile loaded from Cloudflare only when the form nears the viewport. The
+form's own code loads the same way (`src/components/lazy-lead-form.tsx`).
 
 ## Backend
 

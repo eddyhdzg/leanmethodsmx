@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { ContactDetails } from "@/components/content/contact-details";
 import { ContentPage } from "@/components/content/content-page";
-import { LeadForm } from "@/components/lead-form";
+import { LazyLeadForm } from "@/components/lazy-lead-form";
 import { publicContact } from "@/content/contact";
 import { loadPage, pageHead } from "@/content/page-data";
 import { HTML_LANG } from "@/lib/i18n";
@@ -20,7 +20,7 @@ function Contacto() {
     <ContentPage data={Route.useLoaderData()}>
       <div className="mt-10 grid gap-12 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
         <div className="max-w-2xl">
-          <LeadForm />
+          <LazyLeadForm />
         </div>
         {details ? <ContactDetails contact={details} /> : null}
       </div>

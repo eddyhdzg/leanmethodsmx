@@ -157,6 +157,7 @@
   "lead_error_verify": "We could not verify that you are a person. Please try again.",
   "lead_error_rate": "We received several messages from your connection. Wait a few minutes and try again.",
   "lead_error_server": "We could not send your message. Please try again in a moment.",
+  "lead_unavailable": "We could not load the form. Check your connection and reload the page.",
   "privacy_title": "Privacy notice",
   "privacy_description": "We use the details you send through the contact form only to answer your request for information.",
   "privacy_pending": "The full privacy notice will be published here soon.",

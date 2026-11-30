@@ -1,4 +1,4 @@
-import { LeadForm } from "@/components/lead-form";
+import { LazyLeadForm } from "@/components/lazy-lead-form";
 import type { LoadedPage } from "@/content/page-data";
 import type { LeadProgram } from "@/lib/lead-schema";
 import { m } from "@/paraglide/messages.js";
@@ -34,7 +34,7 @@ export function ProgramPage({
           {m.program_form_title()}
         </h2>
         <div className="mt-6 max-w-2xl">
-          <LeadForm program={slug} />
+          <LazyLeadForm program={slug} />
         </div>
       </section>
     </ContentPage>

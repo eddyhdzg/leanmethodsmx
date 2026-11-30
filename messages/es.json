@@ -157,6 +157,7 @@
   "lead_error_verify": "No pudimos verificar que eres una persona. Intenta de nuevo.",
   "lead_error_rate": "Recibimos varios mensajes desde tu conexión. Espera unos minutos e intenta de nuevo.",
   "lead_error_server": "No pudimos enviar tu mensaje. Intenta de nuevo en un momento.",
+  "lead_unavailable": "No pudimos cargar el formulario. Revisa tu conexión y recarga la página.",
   "privacy_title": "Aviso de privacidad",
   "privacy_description": "Usamos los datos que nos envías en el formulario de contacto solo para responder a tu solicitud de información.",
   "privacy_pending": "Pronto publicaremos aquí el aviso de privacidad completo.",
