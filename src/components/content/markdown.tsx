@@ -10,9 +10,10 @@ import { localizeHref } from "@/paraglide/runtime.js";
 export function Markdown({
   blocks,
   className,
-}: Readonly<{ blocks: Block[]; className?: string }>) {
+  lang,
+}: Readonly<{ blocks: Block[]; className?: string; lang?: string }>) {
   return (
-    <div className={cn("text-lg leading-relaxed", className)}>
+    <div className={cn("text-lg leading-relaxed", className)} lang={lang}>
       {blocks.map((block) => (
         <MarkdownBlock block={block} key={block.key} />
       ))}
@@ -75,7 +76,8 @@ function List({
   );
 }
 
-function Inlines({ nodes }: Readonly<{ nodes: Inline[] }>) {
+/** A paragraph's inline nodes alone, for a block that sets its own type. */
+export function Inlines({ nodes }: Readonly<{ nodes: Inline[] }>) {
   return nodes.map((node) => <InlineNode key={node.key} node={node} />);
 }
 

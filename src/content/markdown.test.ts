@@ -1,13 +1,17 @@
 import { describe, expect, it } from "vitest";
-
+import { isPagePath } from "@/i18n/url-patterns";
 import {
+  firstLink,
   linkTargets,
+  outline,
+  paragraphs,
   parseInline,
   parseMarkdown,
   plainText,
   sectionTitles,
   slugify,
 } from "./markdown";
+import { readContent } from "./read-content";
 
 /** The tree without its React keys, to compare shapes. */
 function shape(value: unknown): unknown {
@@ -170,5 +174,77 @@ describe("slugify", () => {
   it("strips accents and punctuation", () => {
     expect(slugify("¿Qué programa elegir?")).toBe("que-programa-elegir");
     expect(slugify("Casos de éxito")).toBe("casos-de-exito");
+  });
+});
+
+describe("outline", () => {
+  const source = [
+    "Uno.",
+    "",
+    "Dos.",
+    "",
+    "## Sección",
+    "",
+    "Antes de las partes.",
+    "",
+    "### Parte",
+    "",
+    "Cuerpo.",
+    "",
+    "#### Detalle",
+    "",
+    "[Ir](/contacto)",
+    "",
+    "## Otra",
+  ].join("\n");
+
+  it("splits the blocks at the ## and ### headings", () => {
+    const { intro, sections } = outline(parseMarkdown(source).blocks);
+    expect(paragraphs(intro).map(plainText)).toEqual(["Uno.", "Dos."]);
+    expect(sections.map((section) => section.heading.text)).toEqual([
+      "Sección",
+      "Otra",
+    ]);
+    const [first, second] = sections;
+    expect(paragraphs(first?.blocks ?? []).map(plainText)).toEqual([
+      "Antes de las partes.",
+    ]);
+    expect(first?.parts.map((part) => part.heading.text)).toEqual(["Parte"]);
+    // The #### stays inside its part, with the blocks after it.
+    expect(first?.parts[0]?.blocks.map((block) => block.type)).toEqual([
+      "paragraph",
+      "heading",
+      "paragraph",
+    ]);
+    expect(second?.parts).toEqual([]);
+  });
+
+  it("finds a part's first link, or null", () => {
+    const { sections } = outline(parseMarkdown(source).blocks);
+    const part = sections[0]?.parts[0];
+    expect(firstLink(part?.blocks ?? [])?.href).toBe("/contacto");
+    expect(firstLink(sections[0]?.blocks ?? [])).toBeNull();
+  });
+
+  // What the home page lays out (src/components/content/home-page.tsx): two
+  // intro lines (tagline, statement), three methods for the photo tiles,
+  // then a section per service card, each with a text and a page to link.
+  it("gives the home page the blocks its layout reads", () => {
+    const home = readContent().pages.find(
+      (page) => page.id === "inicio" && page.locale === "es"
+    );
+    const { intro, sections } = outline(home?.blocks ?? []);
+    expect(paragraphs(intro)).toHaveLength(2);
+    const [methods, ...services] = sections;
+    expect(methods?.parts).toHaveLength(3);
+    for (const part of methods?.parts ?? []) {
+      expect(paragraphs(part.blocks)[0]).toBeDefined();
+    }
+    expect(services).toHaveLength(2);
+    for (const service of services) {
+      const [part] = service.parts;
+      expect(paragraphs(part?.blocks ?? [])[0]).toBeDefined();
+      expect(isPagePath(firstLink(part?.blocks ?? [])?.href ?? "")).toBe(true);
+    }
   });
 });
