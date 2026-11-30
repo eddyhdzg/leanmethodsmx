@@ -413,18 +413,20 @@
 }
 
 /* Dark mode's one scrim over a photo (PhotoHero, Band): darkest where the
-   centered text sits, lighter toward the edges, so the photo is never
-   darkened whole; the photo itself is lifted a little (`dark:brightness`).
-   Measured at the lightest 2% of the pixels under each line (white text,
-   3:1 for large text): a phone's text fills most of its hero, so the
-   scrim reaches its edges there; from 768 px it hugs the text and clears.
+   centered text sits, lighter toward the edges, and the photo itself
+   lifted a little (`dark:brightness`). From 768 px it hugs the text and
+   clears before the edges. A phone's text fills its hero top to bottom,
+   so there it covers the whole photo, but lighter than the flat 70% veil
+   it replaced: 60% at the center, about 47% in the corners. Measured at
+   the lightest 2% of the pixels under each line, the text hidden: every
+   line 4.6:1 or more at 390 px (3:1 for large text, 4.5:1 for small).
    Light mode keeps its own veils. */
 @utility scrim-center {
   background-image: radial-gradient(
     ellipse 120% 95% at 50% 50%,
-    color-mix(in oklab, var(--overlay) 72%, transparent) 0%,
-    color-mix(in oklab, var(--overlay) 66%, transparent) 60%,
-    color-mix(in oklab, var(--overlay) 30%, transparent) 100%
+    color-mix(in oklab, var(--overlay) 60%, transparent) 0%,
+    color-mix(in oklab, var(--overlay) 52%, transparent) 60%,
+    color-mix(in oklab, var(--overlay) 24%, transparent) 100%
   );
   @media (width >= 48rem) {
     background-image: radial-gradient(

@@ -36,7 +36,7 @@ type BandProps = Omit<ComponentProps<"section">, "title"> & {
          * The veil under the band's text: navy at 60%, which keeps even
          * small white text at 4.55:1 over pure white, just past AA; on
          * dark, `scrim-center` (app.css), darkest under the centered text
-         * and clear at the edges. Off for a band with no text on it.
+         * and lighter toward the edges. Off for a band with no text on it.
          */
         overlay?: boolean;
       }
