@@ -48,6 +48,11 @@ const BELT_PHOTO =
  * content never shows.
  */
 const OUT_OF_ORDER = /<!--\$[?!]-->|\$R[CX]\(/u;
+/** The scripts a page's HTML loads at once: modulepreloads and scripts. */
+const FIRST_LOAD_JS =
+  /<(?:link[^>]*\srel="modulepreload"[^>]*\shref|script[^>]*\ssrc)="(?<src>\/assets\/[^"]+\.js)"/gu;
+/** A class only the program table's code carries (its upright headers). */
+const TABLE_ONLY = "vertical-rl";
 const WIDTH = /\s(?<width>\d+w)$/u;
 
 /** Every hero's phone set: 390 and 768 px. */
@@ -564,6 +569,39 @@ test("the ten pages are prerendered whole, no boundary left for a script to fill
   expect(
     pages.filter(({ html }) => OUT_OF_ORDER.test(html)).map(({ path }) => path)
   ).toEqual([]);
+});
+
+test("the program table's code stays off its pages' first load", async ({
+  request,
+}) => {
+  // Its block loads after the page's own (lazy-program-matrix.tsx); a
+  // `typeof` its static import once kept its chunk among the preloads.
+  const pages = await Promise.all(
+    ["/entrenamiento", "/entrenamiento/que-programa-elegir"].map(
+      async (path) => {
+        const html = await (await request.get(path)).text();
+        const sources = [
+          ...new Set(
+            [...html.matchAll(FIRST_LOAD_JS)].map(
+              (match) => match.groups?.src ?? ""
+            )
+          ),
+        ];
+        const code = await Promise.all(
+          sources.map(async (src) => (await request.get(src)).text())
+        );
+        return {
+          path,
+          sources,
+          withTable: sources.filter((_, i) => code[i]?.includes(TABLE_ONLY)),
+        };
+      }
+    )
+  );
+  for (const { path, sources, withTable } of pages) {
+    expect(sources.length, path).toBeGreaterThan(1);
+    expect(withTable, path).toEqual([]);
+  }
 });
 
 test.describe("with JavaScript off", () => {
