@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import {
   createMemoryHistory,
   createRootRoute,
@@ -260,24 +261,55 @@ describe("FlowSteps", () => {
     expect(out.startsWith("<ol")).toBe(true);
     expect(out.match(LIST_ITEM)).toHaveLength(3);
     expect(out.match(HIDDEN_SVG)).toHaveLength(2);
-    expect(out).toContain("Reto resuelto</h3>");
+    // Names, not headings: the list belongs to the section around it.
+    expect(out).toContain("Reto resuelto</p>");
+    expect(out).not.toContain("<h3");
   });
 });
 
 describe("method icons", () => {
+  const sprite = readFileSync("src/assets/icons/method-icons.svg", "utf8");
+  const steel = "[--method-disc:var(--brand-steel)]";
+  const navy = "[--method-disc:var(--brand-navy)]";
+
   it("are decorative and paint with brand tokens, not the files' hex", () => {
-    for (const { Icon, disc } of [
-      { Icon: StrategicThinkingIcon, disc: "fill-brand-steel" },
-      { Icon: BuildingStrategyIcon, disc: "fill-brand-steel" },
-      { Icon: ImplementationIcon, disc: "fill-brand-navy" },
-      { Icon: DailyManagementIcon, disc: "fill-brand-navy" },
+    for (const { Icon, disc, id } of [
+      {
+        Icon: StrategicThinkingIcon,
+        disc: steel,
+        id: "pensamiento-estrategico",
+      },
+      {
+        Icon: BuildingStrategyIcon,
+        disc: steel,
+        id: "construccion-de-estrategia",
+      },
+      {
+        Icon: ImplementationIcon,
+        disc: navy,
+        id: "implementacion-y-transformacion",
+      },
+      { Icon: DailyManagementIcon, disc: navy, id: "gestion-diaria" },
     ]) {
       const out = html(<Icon />);
       expect(out).toMatch(DECORATIVE_ICON);
-      expect(out).toContain(disc);
-      expect(out).toContain("fill-background");
+      expect(classesOf(out, "svg")).toContain(disc);
+      // The sprite's own URL: hashed at build, its path under vitest.
+      expect(out).toMatch(
+        new RegExp(`<use href="[^"]*method-icons[^"]*#${id}"`, "u")
+      );
       expect(out).not.toMatch(HEX_COLOR);
+      expect(sprite).toContain(`<symbol id="${id}"`);
     }
+  });
+
+  it("draw from a sprite colored only by the page's variables", () => {
+    // A browser drops an SVG that is not well-formed XML; a comment with
+    // "--" in it is enough, so the sprite carries none.
+    expect(sprite).not.toContain("<!--");
+    expect(sprite).toContain('style="fill: var(--method-disc);"');
+    expect(sprite).toContain('style="fill: var(--background);"');
+    expect(sprite).not.toMatch(HEX_COLOR);
   });
 });
 

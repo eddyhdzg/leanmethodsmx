@@ -1,9 +1,9 @@
-import hero from "@/assets/fotos/contacto/hero-contacto.jpg?w=390;768&quality=40&picture";
 import { Container, Section } from "@/components/layout/container";
 import { LazyLeadForm } from "@/components/lazy-lead-form";
 import { PhotoHero } from "@/components/sections/photo-hero";
 import { publicContact } from "@/content/contact";
 import type { LoadedPage } from "@/content/page-data";
+import type { HeroPhoto } from "@/lib/hero-photo";
 import { HTML_LANG } from "@/lib/i18n";
 import { m } from "@/paraglide/messages.js";
 import { getLocale } from "@/paraglide/runtime.js";
@@ -15,13 +15,20 @@ import { Markdown } from "./markdown";
  * then the page's text and the lead form (brief 04) on a light panel, and
  * the PUBLIC_CONTACT details beside it. No details without PUBLIC_CONTACT.
  */
-export function ContactPage({ data }: Readonly<{ data: LoadedPage }>) {
+export function ContactPage({
+  data,
+  hero,
+}: Readonly<{ data: LoadedPage; hero: HeroPhoto }>) {
   const { page } = data;
   const details = publicContact(HTML_LANG[getLocale()]);
   return (
     <>
       <PhotoHero
-        image={{ alt: m.contact_hero_alt(), source: hero }}
+        image={{
+          alt: m.contact_hero_alt(),
+          phone: hero.phone,
+          source: hero.wide,
+        }}
         tagline={m.contact_hero_tagline()}
         // At 28 px with the caps' 0.17em, "¿Listo para ver lo que es
         // posible?" takes three lines on a 390 px phone; 0.1em fits two.

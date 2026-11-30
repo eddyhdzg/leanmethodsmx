@@ -156,7 +156,12 @@ test("/quienes-somos has the director's letter, the figures and the logos", asyn
   await expect(page.getByText("Lean Methods Group").first()).toBeVisible();
   await expect(page.getByText("1,500+")).toBeVisible();
   await expect(page.getByText("300+")).toBeVisible();
-  await expect(page.locator("#clientes ~ ul img[alt]").first()).toBeAttached();
+  await expect(
+    page
+      .getByRole("list", { name: "Algunos de nuestros clientes" })
+      .getByRole("img")
+      .first()
+  ).toBeAttached();
 });
 
 for (const path of CONTACT_PAGES) {

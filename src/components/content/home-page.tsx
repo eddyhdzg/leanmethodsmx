@@ -1,6 +1,5 @@
 import metodologias from "@/assets/fotos/inicio/banda-metodologias.jpg?w=640;1280;1920&picture";
 import servicios from "@/assets/fotos/inicio/banda-servicios.jpg?w=640;1280;1920&picture";
-import hero from "@/assets/fotos/inicio/hero-consultoria.jpg?w=390;768&quality=40&picture";
 import innovacion from "@/assets/fotos/inicio/innovacion-y-diseno.png?w=390;768&quality=40&picture";
 import leanSixSigma from "@/assets/fotos/inicio/lean-six-sigma.png?w=390;768&quality=40&picture";
 import planeacion from "@/assets/fotos/inicio/planeacion-estrategica.png?w=390;768&quality=40&picture";
@@ -13,6 +12,7 @@ import type { OutlineSection } from "@/content/markdown";
 import { firstLink, outline, paragraphs, plainText } from "@/content/markdown";
 import type { LoadedPage } from "@/content/page-data";
 import { isPagePath } from "@/i18n/url-patterns";
+import type { HeroPhoto } from "@/lib/hero-photo";
 import { HTML_LANG } from "@/lib/i18n";
 import { m } from "@/paraglide/messages.js";
 // Static on purpose: a `lazy` block suspends during the prerender, and the
@@ -60,7 +60,10 @@ function serviceCard(section: OutlineSection) {
  * The text is the page's Markdown (`lang` marks it, Spanish on an English
  * page until its translation exists); the labels are messages.
  */
-export function HomePage({ data }: Readonly<{ data: LoadedPage }>) {
+export function HomePage({
+  data,
+  hero,
+}: Readonly<{ data: LoadedPage; hero: HeroPhoto }>) {
   const { page, testimonials } = data;
   const lang = HTML_LANG[page.locale];
   const { intro, sections } = outline(page.blocks);
@@ -70,7 +73,11 @@ export function HomePage({ data }: Readonly<{ data: LoadedPage }>) {
   return (
     <>
       <PhotoHero
-        image={{ alt: m.home_hero_alt(), source: hero }}
+        image={{
+          alt: m.home_hero_alt(),
+          phone: hero.phone,
+          source: hero.wide,
+        }}
         subtitle={<span lang={lang}>{page.title}</span>}
         tagline={tagline ? <span lang={lang}>{plainText(tagline)}</span> : null}
         title={m.home_hero_title()}
@@ -108,7 +115,11 @@ export function HomePage({ data }: Readonly<{ data: LoadedPage }>) {
           {m.home_methods_title()}
         </h2>
       </Band>
-      <ClientLogoBand />
+      {/* Far below the fold too: its thirteen logos are laid out, and
+          fetched, only as the visitor nears them. */}
+      <div className="[contain-intrinsic-size:auto_30rem] [content-visibility:auto]">
+        <ClientLogoBand />
+      </div>
       {testimonials.length > 0 ? (
         <Container className="pb-16">
           <Testimonials items={testimonials} limit={3} more />
