@@ -83,7 +83,8 @@ jobs:
 
       # Mobile Lighthouse on the built Worker, so every PR has scores even
       # before previews deploy. pr-preview.yml runs it again on the preview.
-      # lighthouserc.mjs picks the URLs from the sitemap and starts the server.
+      # lighthouserc.mjs lists the templates (the sitemap must hold each one)
+      # and starts the server.
       - name: Lighthouse (mobile, local build)
         run: pnpm exec lhci autorun
 

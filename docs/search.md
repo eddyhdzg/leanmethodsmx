@@ -4,7 +4,7 @@ One index, two ways in (brief 03):
 
 |                       | For    | What                                                                                                                                                              |
 | --------------------- | ------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| The palette           | people | ⌘K, Ctrl+K or `/` on any page, or a search button (header, mobile menu, 404 page). Groups: Páginas, Programas, Próximas fechas, Acciones                          |
+| The palette           | people | ⌘K, Ctrl+K or `/` on any page, or a search button (header, mobile menu, 404 page). Groups (Páginas, Programas, Próximas fechas) in the order of their best hit, so the first row is the ranking's first, then Acciones                         |
 | `/.well-known/search` | agents | `GET ?q=` or HTTP `QUERY` (a JSON `{"q": "..."}`, form or plain text body). Markdown in the shape of Cloudflare's Search for Agents                               |
 
 ## The index

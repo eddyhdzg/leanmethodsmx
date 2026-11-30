@@ -156,16 +156,15 @@ function Results({
   const groups = [...new Set(entries.map((entry) => entry.group))];
   return (
     <>
-      {groups.map((group) => {
-        const rows = entries.filter((entry) => entry.group === group);
-        return rows.length > 0 ? (
-          <CommandGroup heading={HEADINGS[group]()} key={group}>
-            {rows.map((entry) => (
+      {groups.map((group) => (
+        <CommandGroup heading={HEADINGS[group]()} key={group}>
+          {entries
+            .filter((entry) => entry.group === group)
+            .map((entry) => (
               <Item entry={entry} key={entry.value} />
             ))}
-          </CommandGroup>
-        ) : null;
-      })}
+        </CommandGroup>
+      ))}
     </>
   );
 }
