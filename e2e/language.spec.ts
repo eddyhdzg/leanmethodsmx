@@ -15,7 +15,9 @@ const DESKTOP = { width: 1280, height: 800 };
 const PHONE = { width: 390, height: 844 };
 const PALETTE = "Buscar en el sitio";
 const MENU = "Abrir menú";
+/** The disabled switch's name: in the menu, and where it shows "EN". */
 const SOON = "English, coming soon";
+const SOON_SHORT = "EN, English, coming soon";
 const THEME = /^Tema /u;
 const CHANGE_LANGUAGE = /Cambiar idioma/u;
 /** A link to an English page (`/entrenamiento` starts with /en too). */
@@ -81,19 +83,20 @@ test.describe("English off: the switch shows, disabled", () => {
       await page.setViewportSize(DESKTOP);
       await page.goto(spanish);
       await waitForHydration(page);
-      const control = page.getByRole("button", { name: SOON });
+      const control = page.getByRole("button", { name: SOON_SHORT });
       await expect(control).toBeVisible();
       await expect(control).toHaveText("EN");
       await expect(control).toHaveAttribute("aria-disabled", "true");
       await expect(control).toHaveAttribute("lang", "en");
       const names = await headerControls(page);
-      const at = names.indexOf(SOON);
+      const at = names.indexOf(SOON_SHORT);
       expect(names[at - 1]).toBe("Buscar");
       expect(names[at + 1]).toMatch(THEME);
       // Nothing points at English, which is a 404 until FEATURE_EN.
       await expect(page.locator(EN_LINK)).toHaveCount(0);
       await expect(page.locator('link[hreflang="en"]')).toHaveCount(0);
-      await control.click();
+      // Playwright waits for an aria-disabled control to be enabled: force.
+      await control.click({ force: true });
       await control.press("Enter");
       await expect(page).toHaveURL(spanish);
     });
@@ -105,7 +108,7 @@ test.describe("English off: the switch shows, disabled", () => {
     }) => {
       await page.goto(spanish);
       const menu = await openMenu(page);
-      const control = menu.getByRole("button", { name: SOON });
+      const control = menu.getByRole("button", { name: SOON, exact: true });
       await expect(control).toHaveText("English");
       await expect(control).toHaveAttribute("aria-disabled", "true");
       await menu.getByRole("button", { name: "Buscar" }).focus();

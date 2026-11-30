@@ -12,8 +12,8 @@ import { getLocale, localizeHref } from "@/paraglide/runtime.js";
  * HTML, so it works before hydration: a full page load, the locale read
  * from the URL. With English off, the same control, muted and inert: a
  * button marked `aria-disabled` (not `disabled`, which would drop it from
- * the tab order) named "English, coming soon", never a link to `/en`, a
- * 404 until then.
+ * the tab order) named "English, coming soon" ("EN, English, coming soon"
+ * where it shows "EN"), never a link to `/en`, a 404 until then.
  */
 export function LanguageSwitch({
   className,
@@ -32,7 +32,10 @@ export function LanguageSwitch({
     return (
       <button
         aria-disabled="true"
-        aria-label={m.language_switch_soon()}
+        // The visible label first ("EN" or "English"), as axe asks of a name.
+        aria-label={
+          withLabel ? m.language_switch_soon() : m.language_switch_soon_short()
+        }
         className={cn(
           look,
           "text-muted-foreground hover:text-muted-foreground cursor-not-allowed hover:bg-transparent",

@@ -20,7 +20,7 @@ const CTA_TITLE =
 const LOGO_IN_FOOTER = /<footer.*?<svg[^>]*role="img"/u;
 /** The language switch while English is off: a muted, inert button. */
 const LANGUAGE_SOON =
-  /<button aria-disabled="true" aria-label="English, coming soon"[^>]*>EN<\/button>/u;
+  /<button aria-disabled="true" aria-label="EN, English, coming soon"[^>]*>EN<\/button>/u;
 /** Any link to an English page. */
 const EN_HREF = /href="\/en(?:\/|")/u;
 /** The prerendered hamburger is off: no handler would hear a tap yet. */

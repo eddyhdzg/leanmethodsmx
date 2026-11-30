@@ -104,6 +104,7 @@
   "theme_dark": "Dark theme",
   "language_switch": "Español",
   "language_switch_soon": "English, coming soon",
+  "language_switch_soon_short": "EN, English, coming soon",
   "ui_close": "Close",
   "ui_search_title": "Search the site",
   "ui_search_description": "Search pages, programs and dates.",
