@@ -10,16 +10,16 @@ import { LeadForm as LeadFormNow } from "./lead-form";
 // live by the time the visitor reaches it.
 const NEAR = "600px 0px";
 
-/** Resolves once any form nears the viewport; the server never waits. */
+/**
+ * Resolves once any form nears the viewport: the browser's lazy form waits
+ * for it. The server renders the form at once and never reads it.
+ */
 let wanted: () => void = () => {
-  // Replaced below, in the browser.
+  // Replaced below.
 };
-const nearby =
-  typeof window === "undefined"
-    ? Promise.resolve()
-    : new Promise<void>((resolve) => {
-        wanted = resolve;
-      });
+const nearby = new Promise<void>((resolve) => {
+  wanted = resolve;
+});
 
 /** The form's code would not load, and a reload will not bring it back. */
 function Unavailable() {
