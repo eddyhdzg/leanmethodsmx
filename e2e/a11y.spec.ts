@@ -36,7 +36,7 @@ const RETRY = "Intentar de nuevo";
 const NONSENSE = "xqzvw";
 /** A first open fetches the dialog's chunk (and the palette, its index). */
 const FIRST_OPEN_MS = 15_000;
-/** The hamburger exists only below 768 px. */
+/** The hamburger exists only below 1024 px. */
 const PHONE = { width: 360, height: 740 };
 const CONSENT = /Acepto el aviso/u;
 const TOKEN = "abcdefghijklmnopqrstuvwxyzABCDEF";

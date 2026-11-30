@@ -209,5 +209,5 @@ Git and PRs:
 | Turnstile, Email Sending, English, workers.dev at M4      | [`docs/sop/deploy.md#toggles`](docs/sop/deploy.md#toggles) |
 | How to run it, and the architecture drawing               | [`README.md`](README.md)                     |
 | Search: the palette, the index, `/.well-known/search`, M4 | [`docs/search.md`](docs/search.md)           |
-| Each M1 and M2 criterion, its evidence, the manual steps  | [`docs/sop/launch-checklist.md`](docs/sop/launch-checklist.md) |
 | Photos and icons: sources, licenses, adding one           | [`docs/ASSETS.md`](docs/ASSETS.md)           |
+| Each M1 and M2 criterion, its evidence, the manual steps  | [`docs/sop/launch-checklist.md`](docs/sop/launch-checklist.md) |
