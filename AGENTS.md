@@ -180,8 +180,8 @@ Git and PRs:
 - cmdk's own `Command.Dialog` throws: `vite.config.ts` aliases its Radix
   Dialog to `src/lib/radix-dialog-stub.ts`. Use `CommandDialog` from
   `src/components/ui/command.tsx` (Base UI).
-- Every page sits within 2 KiB of `JS_GATE`. Shell and page code style
-  links and native buttons with `buttonVariants` from
+- The program pages sit within 2 KiB of `JS_GATE`. Shell and page code
+  style links and native buttons with `buttonVariants` from
   `src/components/ui/button-variants.ts`; importing `button.tsx` puts Base
   UI's Button in every page's first chunk. Code a page needs only after a
   click is a dynamic `import()`, as `loadPage` does with the server function.
