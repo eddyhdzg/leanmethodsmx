@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { parseMarkdown } from "@/content/markdown";
 import type { Cohort, Program, Testimonial } from "@/content/schema";
 import { initials } from "@/lib/format";
+import { beltPhotoAlt, photoSlug } from "./belt-photo";
 import { UpcomingCohorts } from "./cohorts";
 import { ContactDetails } from "./contact-details";
 import { Markdown } from "./markdown";
@@ -12,6 +13,10 @@ import { Testimonials } from "./testimonials";
 // Rendered as the build prerenders them: Spanish, no PUBLIC_CONTACT
 // (vitest.config.ts), so no WhatsApp link beside the call to action.
 const html = (node: React.ReactNode) => renderToStaticMarkup(node);
+
+const DL_CLASS = /^<dl class="(?<names>[^"]*)"/u;
+/** A fact's row: a div spanning both columns, on the list's own grid. */
+const SUBGRID_ROW = /<div class="[^"]*\bgrid-cols-subgrid\b[^"]*"><dt/gu;
 
 const greenBelt: Program = {
   slug: "green-belt",
@@ -73,6 +78,49 @@ describe("ProgramFacts", () => {
       />
     );
     expect(out).toContain("Presencial o en línea");
+  });
+
+  it("is a card in two columns, each fact's name before its value", () => {
+    const out = html(<ProgramFacts program={greenBelt} />);
+    expect(DL_CLASS.exec(out)?.groups?.names?.split(" ")).toEqual(
+      expect.arrayContaining(["bg-card", "shadow-xl", "grid-cols-[auto_1fr]"])
+    );
+    // A row per fact, the modules included.
+    expect(out.match(SUBGRID_ROW)).toHaveLength(3);
+    expect(out).toContain(
+      '<dt class="text-muted-foreground">Módulos</dt><dd class="text-lg font-semibold">4</dd>'
+    );
+    expect(out.indexOf("Duración")).toBeLessThan(out.indexOf("54 horas"));
+  });
+});
+
+describe("the belt photos", () => {
+  const program = (slug: string, name: string): Program => ({
+    ...greenBelt,
+    slug,
+    name,
+  });
+  const programs = [
+    program("black-belt", "Black Belt"),
+    program("upgrade-black-belt", "Upgrade a Black Belt"),
+  ];
+
+  it("show each belt its own, and the upgrade the Black Belt's", () => {
+    expect(photoSlug("green-belt")).toBe("green-belt");
+    expect(photoSlug("upgrade-black-belt")).toBe("black-belt");
+  });
+
+  it("name the belt printed on the photo, in the text's language", () => {
+    expect(beltPhotoAlt(programs, "upgrade-black-belt", "es")).toBe(
+      "Participantes en un salón de entrenamiento, bajo el letrero Black Belt"
+    );
+    expect(beltPhotoAlt(programs, "black-belt", "en")).toBe(
+      "Participants in a training room, under a Black Belt banner"
+    );
+  });
+
+  it("leave a photo decorative when the data lacks its belt", () => {
+    expect(beltPhotoAlt([], "green-belt", "es")).toBe("");
   });
 });
 
