@@ -1,0 +1,315 @@
+import {
+  createMemoryHistory,
+  createRootRoute,
+  createRouter,
+  RouterProvider,
+} from "@tanstack/react-router";
+import type { ReactNode } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it } from "vitest";
+import { buttonVariants } from "@/components/ui/button-variants";
+import type { FileRouteTypes } from "@/routeTree.gen";
+import { Band } from "./band";
+import { FlowSteps } from "./flow-steps";
+import { MethodCard } from "./method-card";
+import {
+  BuildingStrategyIcon,
+  DailyManagementIcon,
+  ImplementationIcon,
+  StrategicThinkingIcon,
+} from "./method-icons";
+import { OverlapCards } from "./overlap-cards";
+import { PhotoHero } from "./photo-hero";
+import { PhotoTile } from "./photo-tile";
+import { StatRow } from "./stat-row";
+
+// What `import photo from "./foto.jpg?w=640;1280;1920&picture"` resolves to.
+const PHOTO = {
+  sources: {
+    avif: "/assets/foto-640.avif 640w, /assets/foto-1280.avif 1280w",
+    webp: "/assets/foto-640.webp 640w, /assets/foto-1280.webp 1280w",
+  },
+  img: { src: "/assets/foto-1280.webp", w: 1280, h: 720 },
+};
+
+const CLASS_ATTRIBUTE = /class="(?<names>[^"]*)"/u;
+const IN_PAGE_HREF = /href="#(?<id>[^"]+)"/u;
+const HIDDEN_SVG = /<svg[^>]*aria-hidden="true"/gu;
+const LIST_ITEM = /<li/gu;
+const DECORATIVE_ICON = /^<svg aria-hidden="true"/u;
+const HEX_COLOR = /#[0-9a-f]{3,6}\b/iu;
+
+const html = (node: ReactNode) => renderToStaticMarkup(node);
+
+/** Links need a router; this one only renders `node`. */
+async function withRouter(node: ReactNode) {
+  const router = createRouter({
+    routeTree: createRootRoute({ component: () => node }),
+    history: createMemoryHistory({ initialEntries: ["/"] }),
+  });
+  await router.load();
+  return html(<RouterProvider router={router} />);
+}
+
+/** The classes of the first `<tag ...>` whose attributes include `attribute`. */
+function classesOf(markup: string, tag: string, attribute = ""): string[] {
+  const opening =
+    markup
+      .split(`<${tag} `)
+      .slice(1)
+      .map((rest) => rest.slice(0, rest.indexOf(">")))
+      .find((attributes) => attributes.includes(attribute)) ?? "";
+  return opening.match(CLASS_ATTRIBUTE)?.groups?.names?.split(" ") ?? [];
+}
+
+describe("PhotoHero", () => {
+  const hero = (tone?: "light" | "overlay") =>
+    html(
+      <PhotoHero
+        image={{ alt: "Un hombre mira al horizonte", source: PHOTO }}
+        subtitle="Cada problema tiene una solución"
+        tagline="¿Listo para resolverlo con Lean Methods?"
+        title="Consultoría"
+        tone={tone}
+      />
+    );
+
+  it("is the page's h1 over its LCP photo", () => {
+    const out = hero();
+    expect(out).toContain("Consultoría</h1>");
+    expect(classesOf(out, "h1")).toContain("font-display-caps");
+    expect(out).toContain('alt="Un hombre mira al horizonte"');
+    expect(out).toContain('fetchPriority="high"');
+    expect(out).toContain('loading="eager"');
+    expect(out).toContain("¿Listo para resolverlo con Lean Methods?");
+  });
+
+  it("scrolls to what follows it, from a labelled chevron", () => {
+    const out = hero();
+    const target = out.match(IN_PAGE_HREF)?.groups?.id ?? "";
+    expect(target).not.toBe("");
+    expect(out).toContain('aria-label="Ir a la siguiente sección"');
+    // The anchor is the hero's next sibling, right after its </section>,
+    // and takes focus as a native jump would hand it.
+    expect(out.indexOf(`id="${target}"`)).toBeGreaterThan(
+      out.indexOf("</section>")
+    );
+    expect(out).toContain(`id="${target}" tabindex="-1"`);
+  });
+
+  it("puts navy text on the photo's light side, white text on a navy veil", () => {
+    const light = hero("light");
+    const overlay = hero("overlay");
+    const veil = 'aria-hidden="true"';
+    expect(classesOf(light, "div", veil)).not.toContain("bg-overlay/60");
+    expect(classesOf(light, "div", veil)).toContain("dark:bg-overlay/70");
+    expect(classesOf(overlay, "div", veil)).toContain("bg-overlay/60");
+    expect(light).toContain("text-primary");
+    expect(overlay).not.toContain("text-primary");
+    expect(overlay).toContain("text-band-foreground");
+  });
+});
+
+describe("Band", () => {
+  it("dresses each variant with its tokens", () => {
+    expect(classesOf(html(<Band>x</Band>), "section")).toContain(
+      "bg-background"
+    );
+    expect(
+      classesOf(html(<Band variant="muted">x</Band>), "section")
+    ).toContain("bg-muted");
+    const navy = classesOf(html(<Band variant="navy">x</Band>), "section");
+    for (const name of [
+      "bg-band",
+      "text-band-foreground",
+      "dark:border-t-2",
+      "dark:border-brand-steel",
+    ]) {
+      expect(navy).toContain(name);
+    }
+  });
+
+  it("titles a light band in navy, a navy band in its own text color", () => {
+    expect(classesOf(html(<Band title="Clientes" />), "h2")).toContain(
+      "text-primary"
+    );
+    const navy = classesOf(
+      html(<Band title="Clientes" variant="navy" />),
+      "h2"
+    );
+    expect(navy).toContain("font-title-caps");
+    expect(navy).not.toContain("text-primary");
+  });
+
+  it("sets a decorative photo behind a veil, or without one", () => {
+    const veil = 'aria-hidden="true"';
+    const photo = html(
+      <Band image={PHOTO} title="Metodologías que funcionan" variant="photo" />
+    );
+    expect(photo).toContain('alt=""');
+    expect(photo).toContain('loading="lazy"');
+    expect(classesOf(photo, "div", veil)).toContain("bg-overlay/60");
+    const bare = html(<Band image={PHOTO} overlay={false} variant="photo" />);
+    expect(classesOf(bare, "div", veil)).not.toContain("bg-overlay/60");
+    expect(classesOf(bare, "div", veil)).toContain("dark:bg-overlay/50");
+  });
+});
+
+describe("OverlapCards", () => {
+  const training: FileRouteTypes["to"] = "/entrenamiento";
+  const card = (title: string) => ({
+    eyebrow: "Te enseñamos a solucionar",
+    title,
+    body: "Entrenamientos con asesoría de proyectos.",
+    cta: "Más información",
+    to: training,
+  });
+
+  it("gives each card its eyebrow, title, text and a brand pill", async () => {
+    const out = await withRouter(
+      <OverlapCards
+        cards={[card("Entrenamiento"), card("Consultoría")]}
+        image={PHOTO}
+      />
+    );
+    expect(out).toContain("Te enseñamos a solucionar");
+    expect(out).toContain("Entrenamiento</h2>");
+    const pill = classesOf(out, "a", 'href="/entrenamiento"');
+    expect(pill).toContain("rounded-full");
+    expect(pill).toContain("mt-auto");
+    expect(out).toContain('alt=""');
+  });
+
+  it("keeps two cards to the right half, spreads three", async () => {
+    const two = await withRouter(
+      <OverlapCards cards={[card("A"), card("B")]} image={PHOTO} />
+    );
+    const three = await withRouter(
+      <OverlapCards cards={[card("A"), card("B"), card("C")]} image={PHOTO} />
+    );
+    expect(classesOf(two, "ul")).toContain("lg:ml-auto");
+    expect(classesOf(three, "ul")).toContain("lg:grid-cols-3");
+    expect(classesOf(three, "ul")).not.toContain("lg:ml-auto");
+  });
+});
+
+describe("PhotoTile", () => {
+  it("titles the photo in its frosted panel", () => {
+    const out = html(
+      <PhotoTile
+        body="Construyendo una estrategia que esté lista para su ejecución."
+        image={{ alt: "Una mano firma un plan", source: PHOTO }}
+        title="Planeación Estratégica"
+      />
+    );
+    expect(out).toContain('alt="Una mano firma un plan"');
+    expect(out).toContain("Planeación Estratégica</h2>");
+    expect(out).toContain("bg-card/80");
+  });
+});
+
+describe("MethodCard", () => {
+  it("links the method with an italic label and a hidden chevron", async () => {
+    const out = await withRouter(
+      <MethodCard
+        body="Modelo sistemático para la solución de retos."
+        cta="Conoce Lean Six Sigma"
+        image={{ alt: "", source: PHOTO }}
+        title="Lean Six Sigma"
+        to="/consultoria"
+      />
+    );
+    expect(out).toContain("Lean Six Sigma</h3>");
+    expect(classesOf(out, "a", 'href="/consultoria"')).toContain("italic");
+    expect(out.match(HIDDEN_SVG)).toHaveLength(1);
+  });
+});
+
+describe("StatRow", () => {
+  it("reads each label before its number", () => {
+    const out = html(
+      <StatRow
+        stats={[
+          { label: "Green Belts", value: "1,813" },
+          { label: "Black Belts", value: "6,458" },
+        ]}
+      />
+    );
+    expect(out.startsWith("<dl")).toBe(true);
+    expect(out).toContain(">Green Belts</dt>");
+    expect(out.indexOf("Green Belts")).toBeLessThan(out.indexOf("1,813"));
+    expect(out).toContain(">6,458</dd>");
+  });
+});
+
+describe("FlowSteps", () => {
+  it("orders the steps and joins them with decorative chevrons", () => {
+    const out = html(
+      <FlowSteps
+        steps={[
+          { title: "Tu gente", body: "Aportan los conocimientos." },
+          { title: "Nuestro equipo", body: "Aportamos años de experiencia." },
+          { title: "Reto resuelto", body: "Juntos solucionamos problemas." },
+        ]}
+      />
+    );
+    expect(out.startsWith("<ol")).toBe(true);
+    expect(out.match(LIST_ITEM)).toHaveLength(3);
+    expect(out.match(HIDDEN_SVG)).toHaveLength(2);
+    expect(out).toContain("Reto resuelto</h3>");
+  });
+});
+
+describe("method icons", () => {
+  it("are decorative and paint with brand tokens, not the files' hex", () => {
+    for (const { Icon, disc } of [
+      { Icon: StrategicThinkingIcon, disc: "fill-brand-steel" },
+      { Icon: BuildingStrategyIcon, disc: "fill-brand-steel" },
+      { Icon: ImplementationIcon, disc: "fill-brand-navy" },
+      { Icon: DailyManagementIcon, disc: "fill-brand-navy" },
+    ]) {
+      const out = html(<Icon />);
+      expect(out).toMatch(DECORATIVE_ICON);
+      expect(out).toContain(disc);
+      expect(out).toContain("fill-background");
+      expect(out).not.toMatch(HEX_COLOR);
+    }
+  });
+});
+
+describe("buttonVariants", () => {
+  it("makes brand a navy italic pill that replaces the base shape", () => {
+    const brand = buttonVariants({ variant: "brand" }).split(" ");
+    for (const name of [
+      "rounded-full",
+      "font-display",
+      "italic",
+      "bg-primary",
+      "h-12",
+    ]) {
+      expect(brand).toContain(name);
+    }
+    for (const name of ["rounded-lg", "font-ui", "h-11", "text-sm"]) {
+      expect(brand).not.toContain(name);
+    }
+  });
+
+  it("outlines outline-brand in navy, and leaves the default as it was", () => {
+    const outline = buttonVariants({ variant: "outline-brand" }).split(" ");
+    expect(outline).toContain("border-primary");
+    expect(outline).not.toContain("border-transparent");
+    const plain = buttonVariants().split(" ");
+    expect(plain).toContain("rounded-lg");
+    expect(plain).toContain("h-11");
+  });
+
+  it("lets a caller's class win over the variant's", () => {
+    const inverted = buttonVariants({
+      variant: "brand",
+      className: "bg-band-foreground text-band",
+    }).split(" ");
+    expect(inverted).toContain("bg-band-foreground");
+    expect(inverted).not.toContain("bg-primary");
+    expect(inverted).not.toContain("text-primary-foreground");
+  });
+});

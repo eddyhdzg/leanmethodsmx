@@ -16,7 +16,7 @@ test("home renders in Spanish with the logo", async ({ page }) => {
   expect(response?.status()).toBe(200);
   await expect(page.locator("html")).toHaveAttribute("lang", "es-MX");
   await expect(
-    page.getByRole("img", { name: "Lean Methods México" })
+    page.getByRole("banner").getByRole("img", { name: "Lean Methods México" })
   ).toBeVisible();
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   await expect(page).toHaveTitle(SITE_TITLE);

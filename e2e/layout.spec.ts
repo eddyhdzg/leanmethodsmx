@@ -28,6 +28,9 @@ const PAGE_FETCH_CHUNK = /\/assets\/(?:fetch-page|createServerFn)-[\w-]+\.js$/u;
 /** /consultoria's own route chunk, which hydration imports. */
 const CONSULTORIA_CHUNK = /\/assets\/consultoria-[\w-]+\.js$/u;
 const SETTLE_MS = 2000;
+/** `--brand-navy` (#116498): the pre-footer band on light. */
+const NAVY = "rgb(17, 100, 152)";
+const CTA_TITLE = /listo para resolverlo/iu;
 
 async function axeViolations(page: Page) {
   const results = await new AxeBuilder({ page }).withTags(WCAG).analyze();
@@ -122,6 +125,82 @@ for (const width of [360, 768, 1280]) {
     expect(overflow).toBeLessThanOrEqual(0);
   });
 }
+
+/** A locator's box, failing the test when it is not rendered. */
+async function box(locator: Locator) {
+  const found = await locator.boundingBox();
+  expect(found).not.toBeNull();
+  return found ?? { x: 0, y: 0, width: 0, height: 0 };
+}
+
+test("from 1024 px the logo is centered over the nav, search and theme at its right", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/");
+  const banner = page.getByRole("banner");
+  const logo = await box(banner.getByRole("img", { name: LOGO }));
+  const nav = await box(banner.getByRole("navigation", { name: "Principal" }));
+  const search = await box(banner.getByRole("button", { name: "Buscar" }));
+  const theme = await box(banner.getByRole("button", { name: "Tema oscuro" }));
+  const center = await page.evaluate(
+    () => document.documentElement.clientWidth / 2
+  );
+  expect(Math.abs(logo.x + logo.width / 2 - center)).toBeLessThanOrEqual(2);
+  expect(logo.width).toBeGreaterThanOrEqual(170);
+  expect(logo.width).toBeLessThanOrEqual(190);
+  expect(nav.y).toBeGreaterThanOrEqual(logo.y + logo.height);
+  for (const icon of [search, theme]) {
+    expect(icon.x).toBeGreaterThan(logo.x + logo.width);
+    expect(icon.y + icon.height).toBeLessThanOrEqual(nav.y);
+  }
+  await expect(page.getByRole("button", { name: MENU })).toBeHidden();
+});
+
+test("below 1024 px the logo sits on the left, 140 px or wider, beside the hamburger", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  const banner = page.getByRole("banner");
+  const logo = await box(banner.getByRole("img", { name: LOGO }));
+  const menu = await box(page.getByRole("button", { name: MENU }));
+  expect(logo.width).toBeGreaterThanOrEqual(140);
+  expect(logo.x).toBeLessThanOrEqual(24);
+  expect(menu.x).toBeGreaterThan(logo.x + logo.width);
+  await expect(
+    banner.getByRole("navigation", { name: "Principal" })
+  ).toBeHidden();
+});
+
+test("a navy call to action closes the page, except on /contacto", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const title = page.getByRole("heading", { level: 2, name: CTA_TITLE });
+  const band = page.locator("section", { has: title });
+  expect(
+    await band.evaluate((node) => getComputedStyle(node).backgroundColor)
+  ).toBe(NAVY);
+  await expect(band.getByRole("link", { name: "Escríbenos" })).toHaveAttribute(
+    "href",
+    "/contacto"
+  );
+  // /contacto keeps its own "Escríbenos por WhatsApp" link: look for the band.
+  await page.goto("/contacto");
+  await expect(
+    page.getByRole("heading", { level: 2, name: CTA_TITLE })
+  ).toHaveCount(0);
+});
+
+test("the footer is white in light, under the navy band", async ({ page }) => {
+  await page.goto("/");
+  const footer = page.getByRole("contentinfo");
+  expect(
+    await footer.evaluate((node) => getComputedStyle(node).backgroundColor)
+  ).toBe(LIGHT);
+  await expect(footer.getByRole("img", { name: LOGO })).toBeVisible();
+});
 
 test("the skip link is the first stop and lands on the content", async ({
   page,
