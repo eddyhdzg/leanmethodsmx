@@ -1,3 +1,4 @@
+import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
 import { expect, test as it, test } from "@playwright/test";
 import { parseBuildEnv } from "../src/lib/build-env";
@@ -20,6 +21,9 @@ const SOON = "English, coming soon";
 const SOON_SHORT = "EN, English, coming soon";
 const THEME = /^Tema /u;
 const CHANGE_LANGUAGE = /Cambiar idioma/u;
+/** WCAG 2.0 to 2.2, A and AA, as layout.spec.ts. */
+const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
+const THEMES: ("light" | "dark")[] = ["light", "dark"];
 /** A link to an English page (`/entrenamiento` starts with /en too). */
 const EN_LINK = 'a[href="/en"], a[href^="/en/"], a[href^="/en#"]';
 /** A first open fetches the palette's chunk. */
@@ -36,6 +40,22 @@ const ON: typeof PAIRS = ENGLISH ? PAIRS : [];
 /** The one page for the checks that need only one, on its build. */
 const ONE_OFF = OFF.slice(1, 2);
 const ONE_ON = ON.slice(1, 2);
+
+async function axeViolations(page: Page) {
+  const results = await new AxeBuilder({ page }).withTags(WCAG).analyze();
+  return results.violations.map((v) => `${v.id}: ${v.help}`);
+}
+
+/** `path` in `theme`, through the choice the theme toggle stores. */
+async function gotoIn(page: Page, path: string, theme: "light" | "dark") {
+  if (theme === "dark") {
+    await page.addInitScript(() => {
+      localStorage.setItem("theme", "dark");
+    });
+  }
+  await page.goto(path);
+  await waitForHydration(page);
+}
 
 /** TanStack deletes its bootstrap global once the page has hydrated. */
 async function waitForHydration(page: Page) {
@@ -173,5 +193,17 @@ test.describe("English on: the switch goes to the same page", () => {
       await menu.getByRole("link", { name: "English" }).click();
       await expect(page).toHaveURL(english);
     });
+  }
+
+  // Brief 08: axe on these pages, light and dark, with the switch a link
+  // (a11y.spec.ts scans every page with it off).
+  for (const path of ON.flat()) {
+    for (const theme of THEMES) {
+      it(`${path} has no axe violations in ${theme}`, async ({ page }) => {
+        await page.setViewportSize(DESKTOP);
+        await gotoIn(page, path, theme);
+        expect(await axeViolations(page)).toEqual([]);
+      });
+    }
   }
 });

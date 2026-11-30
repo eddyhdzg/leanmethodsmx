@@ -53,6 +53,24 @@ const FIRST_LOAD_JS =
   /<(?:link[^>]*\srel="modulepreload"[^>]*\shref|script[^>]*\ssrc)="(?<src>\/assets\/[^"]+\.js)"/gu;
 /** A class only the program table's code carries (its upright headers). */
 const TABLE_ONLY = "vertical-rl";
+/** The phone widths brief 09 §3 names for the table: no overflow at either. */
+const TABLE_PHONES = [360, 390];
+/** The two pages that show the program table. */
+const TABLE_PAGES = ["/entrenamiento", "/entrenamiento/que-programa-elegir"];
+/** The table's column headers, in order, as the MX drawing has them. */
+const MATRIX_HEADERS = [
+  "Champion",
+  "Yellow Belt",
+  "Green Belt",
+  "Upgrade GB to BB",
+  "Black Belt",
+];
+/** The table in a Markdown twin: its caption, then the GFM head. */
+const GFM_TABLE = `## ${"Programas: fases que cubre cada certificación"}\n\n| Nivel | Fase | ${MATRIX_HEADERS.join(" | ")} |`;
+/** A covered cell in the GFM table ("No incluido" starts lowercase). */
+const GFM_COVERED = /\| Incluido(?= \|)/gu;
+/** The table's entry in the search index (messages: matrix_search_title). */
+const MATRIX_ENTRY = "**Programas: qué fases cubre cada certificación**";
 const WIDTH = /\s(?<width>\d+w)$/u;
 
 /** Every hero's phone set: 390 and 768 px. */
@@ -369,13 +387,7 @@ async function expectFiguresAndTable(main: Locator, matrix: Locator) {
   await expect(
     matrix.getByRole("cell", { name: "Incluido", exact: true })
   ).toHaveCount(27);
-  await expect(matrix.getByRole("columnheader")).toHaveText([
-    "Champion",
-    "Yellow Belt",
-    "Green Belt",
-    "Upgrade GB to BB",
-    "Black Belt",
-  ]);
+  await expect(matrix.getByRole("columnheader")).toHaveText(MATRIX_HEADERS);
 }
 
 /**
@@ -577,31 +589,69 @@ test("the program table's code stays off its pages' first load", async ({
   // Its block loads after the page's own (lazy-program-matrix.tsx); a
   // `typeof` its static import once kept its chunk among the preloads.
   const pages = await Promise.all(
-    ["/entrenamiento", "/entrenamiento/que-programa-elegir"].map(
-      async (path) => {
-        const html = await (await request.get(path)).text();
-        const sources = [
-          ...new Set(
-            [...html.matchAll(FIRST_LOAD_JS)].map(
-              (match) => match.groups?.src ?? ""
-            )
-          ),
-        ];
-        const code = await Promise.all(
-          sources.map(async (src) => (await request.get(src)).text())
-        );
-        return {
-          path,
-          sources,
-          withTable: sources.filter((_, i) => code[i]?.includes(TABLE_ONLY)),
-        };
-      }
-    )
+    TABLE_PAGES.map(async (path) => {
+      const html = await (await request.get(path)).text();
+      const sources = [
+        ...new Set(
+          [...html.matchAll(FIRST_LOAD_JS)].map(
+            (match) => match.groups?.src ?? ""
+          )
+        ),
+      ];
+      const code = await Promise.all(
+        sources.map(async (src) => (await request.get(src)).text())
+      );
+      return {
+        path,
+        sources,
+        withTable: sources.filter((_, i) => code[i]?.includes(TABLE_ONLY)),
+      };
+    })
   );
   for (const { path, sources, withTable } of pages) {
     expect(sources.length, path).toBeGreaterThan(1);
     expect(withTable, path).toEqual([]);
   }
+});
+
+for (const path of TABLE_PAGES) {
+  for (const width of TABLE_PHONES) {
+    test(`${path} at ${width} px keeps the program table whole and on screen: 27 covered cells, the headers in order`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: PHONE.height });
+      await page.goto(path);
+      const matrix = page.getByRole("table", { name: MATRIX });
+      await expect(
+        matrix.getByRole("cell", { name: "Incluido", exact: true })
+      ).toHaveCount(27);
+      await expect(matrix.getByRole("columnheader")).toHaveText(MATRIX_HEADERS);
+      // As the 390 fit test: against the requested width too.
+      const overflow = await page.evaluate((wide) => {
+        const { clientWidth, scrollWidth } = document.documentElement;
+        return scrollWidth - Math.min(clientWidth, wide);
+      }, width);
+      expect(overflow).toBeLessThanOrEqual(0);
+    });
+  }
+}
+
+test("the program table reads out in both pages' Markdown twins, and the search endpoint finds it", async ({
+  request,
+}) => {
+  const twins = await Promise.all(
+    TABLE_PAGES.map(async (path) => ({
+      path,
+      body: await (await request.get(`${path}.md`)).text(),
+    }))
+  );
+  for (const { path, body } of twins) {
+    expect(body, path).toContain(GFM_TABLE);
+    expect(body.match(GFM_COVERED)?.length, path).toBe(27);
+  }
+  const found = await request.get("/.well-known/search?q=matriz");
+  expect(found.status()).toBe(200);
+  expect(await found.text()).toContain(MATRIX_ENTRY);
 });
 
 test.describe("with JavaScript off", () => {

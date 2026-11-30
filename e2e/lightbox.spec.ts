@@ -30,6 +30,10 @@ const TAGS = [
 const MAX_TABS = 60;
 /** The first open fetches the dialog's chunk. */
 const FIRST_OPEN_MS = 15_000;
+/** The dialog's own chunk, named after lightbox-dialog.tsx. */
+const DIALOG_CHUNK = /\/assets\/lightbox-dialog-[\w-]+\.js$/u;
+/** Keys that walk the dialog's stops both ways, past either end. */
+const WALK = ["Tab", "Tab", "Tab", "Shift+Tab", "Shift+Tab", "Shift+Tab"];
 
 /** TanStack deletes its bootstrap global once the page has hydrated. */
 async function waitForHydration(page: Page) {
@@ -46,6 +50,32 @@ async function tabTo(page: Page, target: Locator, left = MAX_TABS) {
   }
   await page.keyboard.press("Tab");
   await tabTo(page, target, left - 1);
+}
+
+/** Presses each key in turn: true while focus stays inside `box`. */
+async function focusStaysIn(
+  page: Page,
+  box: Locator,
+  keys: string[]
+): Promise<boolean> {
+  const [key, ...rest] = keys;
+  if (key === undefined) {
+    return true;
+  }
+  await page.keyboard.press(key);
+  const inside = await box.evaluate((node) =>
+    node.contains(document.activeElement)
+  );
+  return inside && (await focusStaysIn(page, box, rest));
+}
+
+/** Whether the page behind is locked: its scroller hides its overflow. */
+function pageLocked(page: Page) {
+  return page.evaluate(() =>
+    [document.documentElement, document.body].some((element) =>
+      ["hidden", "clip"].includes(getComputedStyle(element).overflowY)
+    )
+  );
 }
 
 function dialog(page: Page, name: string | RegExp = DIAGRAM) {
@@ -134,6 +164,33 @@ test("Esc, the close button and the veil each close it, focus back on the trigge
   await page.mouse.click(4, 4);
   await expect(dialog(page)).toBeHidden();
   await expect(trigger).toBeFocused();
+});
+
+test("its code loads on the first open; focus moves in and stays there, and the page behind cannot scroll until it closes", async ({
+  page,
+}) => {
+  const chunks: string[] = [];
+  page.on("request", (request) => {
+    const path = new URL(request.url()).pathname;
+    if (DIALOG_CHUNK.test(path)) {
+      chunks.push(path);
+    }
+  });
+  const trigger = await openPage(page);
+  expect(chunks).toEqual([]);
+  expect(await pageLocked(page)).toBe(false);
+  await trigger.click();
+  const open = dialog(page);
+  await expect(open).toBeVisible({ timeout: FIRST_OPEN_MS });
+  expect(chunks.length).toBeGreaterThan(0);
+  await expect
+    .poll(() => open.evaluate((node) => node.contains(document.activeElement)))
+    .toBe(true);
+  expect(await focusStaysIn(page, open, WALK)).toBe(true);
+  expect(await pageLocked(page)).toBe(true);
+  await page.keyboard.press("Escape");
+  await expect(open).toBeHidden();
+  await expect.poll(() => pageLocked(page)).toBe(false);
 });
 
 const THEMES: ("light" | "dark")[] = ["light", "dark"];
