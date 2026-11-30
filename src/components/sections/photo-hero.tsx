@@ -36,12 +36,27 @@ const TONES = {
     veil: "dark:bg-overlay/70",
     text: "text-primary dark:text-band-foreground",
     subtitle: "text-ink dark:text-band-foreground",
+    strip: "",
   },
   // White on a navy veil (contact, training): 5.2:1 at worst.
   overlay: {
     veil: "bg-overlay/60 dark:bg-overlay/70",
     text: "text-band-foreground",
     subtitle: "",
+    strip: "",
+  },
+  // White on a solid navy band across the photo's middle, where the
+  // program photos print their belt's name: the band hides it, the page's
+  // title in its place (a translucent one let the letters show through).
+  // The name spans 42 to 59% of the photo's height, so where the photo
+  // fits the screen's width (16:9) the band is 11vw tall at least. On
+  // dark, a card with a steel top edge, as Band's navy.
+  band: {
+    veil: "bg-overlay/30 dark:bg-overlay/70",
+    text: "text-band-foreground",
+    subtitle: "",
+    strip:
+      "bg-band dark:border-brand-steel flex min-h-[11vw] items-center py-6 md:py-8 dark:border-t-2",
   },
 };
 
@@ -91,40 +106,42 @@ export function PhotoHero({
           aria-hidden="true"
           className={cn("absolute inset-0 -z-10", colors.veil)}
         />
-        <Container
-          className={cn(
-            "flex flex-col items-center gap-4 text-center",
-            colors.text
-          )}
-        >
-          <h1 className="font-display-caps text-balance">{title}</h1>
-          {subtitle ? (
-            <p
+        <div className={cn("w-full", colors.strip)}>
+          <Container
+            className={cn(
+              "flex flex-col items-center gap-4 text-center",
+              colors.text
+            )}
+          >
+            <h1 className="font-display-caps text-balance">{title}</h1>
+            {subtitle ? (
+              <p
+                className={cn(
+                  "font-ui text-2xl font-medium text-balance md:text-[1.75rem]",
+                  colors.subtitle
+                )}
+              >
+                {subtitle}
+              </p>
+            ) : null}
+            {tagline ? (
+              <p className="font-display mt-4 text-2xl text-balance italic md:text-[1.75rem]">
+                {tagline}
+              </p>
+            ) : null}
+            <a
+              aria-label={m.hero_next()}
               className={cn(
-                "font-ui text-2xl font-medium text-balance md:text-[1.75rem]",
+                "focus-visible:ring-ring inline-flex size-11 items-center justify-center rounded-full outline-none focus-visible:ring-3",
                 colors.subtitle
               )}
+              href={`#${HERO_NEXT_ID}`}
+              onClick={goNext}
             >
-              {subtitle}
-            </p>
-          ) : null}
-          {tagline ? (
-            <p className="font-display mt-4 text-2xl text-balance italic md:text-[1.75rem]">
-              {tagline}
-            </p>
-          ) : null}
-          <a
-            aria-label={m.hero_next()}
-            className={cn(
-              "focus-visible:ring-ring inline-flex size-11 items-center justify-center rounded-full outline-none focus-visible:ring-3",
-              colors.subtitle
-            )}
-            href={`#${HERO_NEXT_ID}`}
-            onClick={goNext}
-          >
-            <ChevronDownIcon aria-hidden className="size-9" />
-          </a>
-        </Container>
+              <ChevronDownIcon aria-hidden className="size-9" />
+            </a>
+          </Container>
+        </div>
       </section>
       <div className="outline-none" id={HERO_NEXT_ID} tabIndex={-1} />
     </>

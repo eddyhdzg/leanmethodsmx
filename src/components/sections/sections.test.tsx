@@ -64,7 +64,7 @@ function classesOf(markup: string, tag: string, attribute = ""): string[] {
 }
 
 describe("PhotoHero", () => {
-  const hero = (tone?: "light" | "overlay") =>
+  const hero = (tone?: "light" | "overlay" | "band") =>
     html(
       <PhotoHero
         image={{ alt: "Un hombre mira al horizonte", source: PHOTO }}
@@ -108,6 +108,23 @@ describe("PhotoHero", () => {
     expect(light).toContain("text-primary");
     expect(overlay).not.toContain("text-primary");
     expect(overlay).toContain("text-band-foreground");
+  });
+
+  it("sets the title on a solid navy band across the photo, for a printed name to hide behind", () => {
+    const out = hero("band");
+    const strip = classesOf(out, "div", "min-h-[11vw]");
+    for (const name of ["bg-band", "dark:border-t-2", "flex", "items-center"]) {
+      expect(strip).toContain(name);
+    }
+    // Solid: a translucent band let the printed letters show through.
+    expect(strip.some((name) => name.startsWith("bg-band/"))).toBe(false);
+    expect(out.indexOf("min-h-[11vw]")).toBeLessThan(out.indexOf("<h1"));
+    expect(classesOf(out, "div", 'aria-hidden="true"')).toContain(
+      "bg-overlay/30"
+    );
+    // The other tones keep their text on the photo itself.
+    expect(hero("light")).not.toContain("min-h-[11vw]");
+    expect(hero("overlay")).not.toContain("min-h-[11vw]");
   });
 });
 
