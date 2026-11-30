@@ -16,8 +16,8 @@ import { cn } from "@/lib/utils";
 import { m } from "@/paraglide/messages.js";
 import { localizeHref } from "@/paraglide/runtime.js";
 import { CertificationCards } from "./certification-cards";
+import { LazyProgramMatrixBlock } from "./lazy-program-matrix";
 import { ColumnMarkdown, ExtraLead } from "./page-sections";
-import { ProgramMatrixBlock } from "./program-matrix";
 import { ZoomableImage } from "./zoomable-image";
 
 /** "Programas", the section that holds the jump row (content/es). */
@@ -89,7 +89,7 @@ function ProgramsSection({
             className="text-muted-foreground max-w-3xl text-left"
           />
         ) : null}
-        <ProgramMatrixBlock locale={locale} matrix={matrix} />
+        <LazyProgramMatrixBlock locale={locale} matrix={matrix} />
         <figure className="w-full max-w-2xl">
           <ZoomableImage
             alt={m.choose_program_diagram_alt({}, { locale })}

@@ -11,14 +11,17 @@ import type { LoadedPage } from "@/content/page-data";
 import { readContent } from "@/content/read-content";
 import type { Testimonial } from "@/content/schema";
 import type { HeroPhoto } from "@/lib/hero-photo";
+import { ChooseProgramPage } from "./choose-program-page";
 import { HomePage } from "./home-page";
 import { QuienesSomosPage } from "./quienes-somos-page";
+import { TrainingPage } from "./training-page";
 
 // The blocks a page loads lazily in the browser (createIsomorphicFn) render
 // in place on the server, so the prerendered HTML holds them inside <main>
 // with no boundary for a script to move. The Sheet has no approved
-// testimonial yet, so e2e/page-layouts.spec.ts cannot see these two: here a
-// made-up row goes through the same render the build uses.
+// testimonial yet, so e2e/page-layouts.spec.ts cannot see the home's and
+// /quienes-somos's: here a made-up row goes through the same render the
+// build uses. The program table (lazy-program-matrix.tsx) the same way.
 
 /** React's marks of a boundary streamed out of order (page-layouts.spec.ts). */
 const OUT_OF_ORDER = /<!--\$[?!]-->|\$R[CX]\(/u;
@@ -75,6 +78,21 @@ async function prerender(node: ReactNode): Promise<string> {
 }
 
 describe("a page's lazy blocks, prerendered", () => {
+  it.each([
+    ["/entrenamiento", "entrenamiento", TrainingPage],
+    [
+      "/entrenamiento/que-programa-elegir",
+      "que-programa-elegir",
+      ChooseProgramPage,
+    ],
+  ])("%s holds its program table in place", async (_path, id, Page) => {
+    const html = await prerender(
+      <Page data={pageWithTestimonial(id)} hero={HERO} />
+    );
+    expect(html).toContain("Programas: fases que cubre cada certificación");
+    expect(html).not.toMatch(OUT_OF_ORDER);
+  });
+
   it.each([
     ["/quienes-somos", "quienes-somos", QuienesSomosPage],
     ["/", "inicio", HomePage],

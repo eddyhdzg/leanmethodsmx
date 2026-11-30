@@ -27,6 +27,7 @@ import { cn } from "@/lib/utils";
 import { m } from "@/paraglide/messages.js";
 import { localizeHref } from "@/paraglide/runtime.js";
 import { CertificationCards } from "./certification-cards";
+import { LazyProgramMatrixBlock } from "./lazy-program-matrix";
 import { Inlines } from "./markdown";
 import {
   BelowTheFold,
@@ -34,7 +35,6 @@ import {
   ExtraLead,
   OtherSections,
 } from "./page-sections";
-import { ProgramMatrixBlock } from "./program-matrix";
 
 /** Links in white text, on navy. */
 const ON_BAND = "[&_a]:text-band-foreground";
@@ -366,14 +366,14 @@ export function TrainingPage({
         />
         <div className="py-16 md:py-24">
           <Container>
-            <ProgramMatrixBlock locale={locale} matrix={matrix}>
+            <LazyProgramMatrixBlock locale={locale} matrix={matrix}>
               <a
                 className={TEXT_LINK}
                 href={localizeHref("/entrenamiento/que-programa-elegir")}
               >
                 {m.training_choose_link()}
               </a>
-            </ProgramMatrixBlock>
+            </LazyProgramMatrixBlock>
           </Container>
         </div>
       </BelowTheFold>
