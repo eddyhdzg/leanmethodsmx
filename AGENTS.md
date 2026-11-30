@@ -202,9 +202,9 @@ Git and PRs:
   screen before it scrolls into view), the program table and the
   lightbox. Artwork stays out of JS: the method icons are one SVG sprite
   drawn with `<use>` (inlined, their paths were 8 KiB gzip on
-  /consultoria). A hero's file names do ride in it: the route that
-  preloads a hero holds its sets, and route definitions share the first
-  chunk (the seven training heroes' names are 0.6 KiB of it).
+  /consultoria). A hero's file names do ride in the first chunk: the
+  route that preloads a hero holds its sets, and route definitions share
+  that chunk (the seven training heroes' names are 0.6 KiB of it).
 - A plain `lazy()` block suspends during the prerender too: React streams it
   after the footer, hidden until an inline `$RC` script moves it, so without
   JavaScript it never shows. A block a page loads lazily goes through
@@ -213,9 +213,10 @@ Git and PRs:
   `lazy-lead-form.tsx` and `home-page.tsx` do.
   `src/components/content/prerender.test.tsx` and
   `e2e/page-layouts.spec.ts` fail on a page that leaves a boundary. Take
-  the block's props by `import type`: a `typeof` the static import keeps
-  that import in the browser build (`verbatimModuleSyntax`), and the
-  block's code back on the first load.
+  the block's props by `import type`: Start's compiler counts a `typeof`
+  the static import as a use, `verbatimModuleSyntax` then keeps that
+  import in the browser build, and it puts the block's code back on the
+  first load (`e2e/entrenamiento.spec.ts` checks the program table's).
 - A page whose LCP is a photo pays, in Lighthouse's simulation, for every
   request that finishes before that photo paints (the shared JS and fonts
   included); a text LCP counts only render-blocking ones. So a photo hero

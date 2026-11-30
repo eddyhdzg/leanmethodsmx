@@ -2,9 +2,10 @@ import { createIsomorphicFn } from "@tanstack/react-start";
 import type { ComponentType } from "react";
 import { lazy, Suspense } from "react";
 import { keepPrerendered } from "@/lib/chunk-reload";
-// The props by `import type`: a `typeof ProgramMatrixBlockNow` would keep
-// the import below in the browser build (verbatimModuleSyntax), and with it
-// the table's whole chunk on the page's first load.
+// The props by `import type`: Start's compiler would count a
+// `typeof ProgramMatrixBlockNow` as a use of the import below, and
+// verbatimModuleSyntax would then keep that import in the browser build,
+// with the table's whole chunk on the page's first load.
 import type { ProgramMatrixBlockProps as Props } from "./program-matrix";
 import { ProgramMatrixBlock as ProgramMatrixBlockNow } from "./program-matrix";
 
