@@ -1,9 +1,10 @@
+import { lazy, Suspense } from "react";
 import metodologias from "@/assets/fotos/inicio/banda-metodologias.jpg?w=640;1280;1920&picture";
 import servicios from "@/assets/fotos/inicio/banda-servicios.jpg?w=640;1280;1920&picture";
-import hero from "@/assets/fotos/inicio/hero-consultoria.jpg?w=640;1280;1600&picture";
-import innovacion from "@/assets/fotos/inicio/innovacion-y-diseno.png?w=640;1024&picture";
-import leanSixSigma from "@/assets/fotos/inicio/lean-six-sigma.png?w=640;1024&picture";
-import planeacion from "@/assets/fotos/inicio/planeacion-estrategica.png?w=640;1024&picture";
+import hero from "@/assets/fotos/inicio/hero-consultoria.jpg?w=390;768&quality=40&picture";
+import innovacion from "@/assets/fotos/inicio/innovacion-y-diseno.png?w=390;768&quality=40&picture";
+import leanSixSigma from "@/assets/fotos/inicio/lean-six-sigma.png?w=390;768&quality=40&picture";
+import planeacion from "@/assets/fotos/inicio/planeacion-estrategica.png?w=390;768&quality=40&picture";
 import { Container } from "@/components/layout/container";
 import { Band } from "@/components/sections/band";
 import { OverlapCards } from "@/components/sections/overlap-cards";
@@ -15,9 +16,22 @@ import type { LoadedPage } from "@/content/page-data";
 import { isPagePath } from "@/i18n/url-patterns";
 import { HTML_LANG } from "@/lib/i18n";
 import { m } from "@/paraglide/messages.js";
-import { ClientLogoBand } from "./client-logos";
-import { Inlines } from "./markdown";
-import { Testimonials } from "./testimonials";
+
+// Code for blocks below the fold loads after the page's own, never on the
+// hero's critical path; the prerendered HTML shows them meanwhile. The
+// testimonials' code (and the formatting it imports) loads only when the
+// Sheet has approved rows: none yet.
+const Inlines = lazy(() =>
+  import("./markdown").then((module) => ({ default: module.Inlines }))
+);
+const ClientLogoBand = lazy(() =>
+  import("./client-logos").then((module) => ({
+    default: module.ClientLogoBand,
+  }))
+);
+const Testimonials = lazy(() =>
+  import("./testimonials").then((module) => ({ default: module.Testimonials }))
+);
 
 /** The methods' photos, in the order content/es/inicio.md lists them. */
 const TILE_PHOTOS = [
@@ -79,24 +93,42 @@ export function HomePage({ data }: Readonly<{ data: LoadedPage }>) {
             className="font-statement text-statement max-w-4xl text-balance"
             lang={lang}
           >
-            <Inlines nodes={statement} />
+            <Suspense fallback={null}>
+              <Inlines nodes={statement} />
+            </Suspense>
           </p>
         </Band>
       ) : null}
       {cards.length > 0 ? (
-        <div lang={lang}>
+        // Below the fold on a phone: laid out, and its photo fetched, only
+        // as the visitor nears it. No paint is clipped: the cards' shadow
+        // falls below and beside them, inside the section.
+        <div
+          className="[contain-intrinsic-size:auto_40rem] [content-visibility:auto]"
+          lang={lang}
+        >
           <OverlapCards cards={cards} image={servicios} />
         </div>
       ) : null}
-      <Band image={metodologias} variant="photo">
+      {/* Far below the fold: laid out, and its photo fetched, only as the
+          visitor nears it, never in the race with the hero. */}
+      <Band
+        className="[contain-intrinsic-size:auto_22rem] [content-visibility:auto]"
+        image={metodologias}
+        variant="photo"
+      >
         <h2 className="font-title-caps max-w-md self-start text-left text-balance">
           {m.home_methods_title()}
         </h2>
       </Band>
-      <ClientLogoBand />
+      <Suspense fallback={null}>
+        <ClientLogoBand />
+      </Suspense>
       {testimonials.length > 0 ? (
         <Container className="pb-16">
-          <Testimonials items={testimonials} limit={3} more />
+          <Suspense fallback={null}>
+            <Testimonials items={testimonials} limit={3} more />
+          </Suspense>
         </Container>
       ) : null}
     </>
@@ -126,6 +158,8 @@ function MethodTiles({
               <li key={part.heading.id}>
                 <PhotoTile
                   body={plainText(body)}
+                  // Right under the hero: above the fold at 390 and at 1440.
+                  eager
                   image={{ alt: photo.alt(), source: photo.source }}
                   lang={lang}
                   title={part.heading.text}

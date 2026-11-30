@@ -1,4 +1,4 @@
-import hero from "@/assets/fotos/contacto/hero-contacto.jpg?w=640;1280;1920&picture";
+import hero from "@/assets/fotos/contacto/hero-contacto.jpg?w=390;768&quality=40&picture";
 import { Container, Section } from "@/components/layout/container";
 import { LazyLeadForm } from "@/components/lazy-lead-form";
 import { PhotoHero } from "@/components/sections/photo-hero";
