@@ -16,7 +16,11 @@ export const getPageData = createServerFn({ method: "GET" })
     z.object({
       id: SlugSchema,
       locale: LocaleSchema,
-      parts: z.array(z.enum(["cohorts", "matrix", "programs", "testimonials"])),
+      // Absent from a tab that loaded before routes named their lists: it
+      // gets every list, the shape its page code expects.
+      parts: z
+        .array(z.enum(["cohorts", "matrix", "programs", "testimonials"]))
+        .optional(),
     })
   )
   .handler(async ({ data }) => {

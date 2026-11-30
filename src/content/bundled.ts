@@ -108,20 +108,22 @@ function shown({
 /**
  * The page in `locale`, or its Spanish text while the translation does not
  * exist (the page marks it `lang="es-MX"`), with the `parts` its route asked
- * for. Cohorts are the ones still upcoming on `now`.
+ * for: every list when a caller names none, as a tab that loaded before
+ * routes named theirs still does. Cohorts are the ones still upcoming on
+ * `now`.
  */
 export function pageData(
   id: string,
   locale: Locale,
   now: Date,
-  parts: readonly Part[]
+  parts?: readonly Part[]
 ): PageData {
   const page = inLocale((p) => p.id === id, locale);
   if (!page) {
     // An id no route uses (anyone can call the server function): a 404.
     throw notFound();
   }
-  const wants = (part: Part) => parts.includes(part);
+  const wants = (part: Part) => parts?.includes(part) ?? true;
   return {
     page: shown(page),
     programs: wants("programs") ? content.programs : [],
