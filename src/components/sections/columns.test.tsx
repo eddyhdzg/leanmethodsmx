@@ -66,11 +66,7 @@ describe("ImageText", () => {
     html(
       <ImageText
         id="lean-six-sigma"
-        image={{
-          alt: "Una mujer presenta gráficas",
-          className: "aspect-[2/1] object-top",
-          source: PHOTO,
-        }}
+        image={{ alt: "Una mujer presenta gráficas", source: PHOTO }}
         reverse={reverse}
         statement="Modelo sistemático."
         title="Lean Six Sigma"
@@ -79,16 +75,14 @@ describe("ImageText", () => {
       </ImageText>
     );
 
-  it("leads with the h2, and shows the photo first, lazily, cropped", () => {
+  it("leads with the h2, and shows the photo first, lazily", () => {
     const out = band();
     expect(out.indexOf("Lean Six Sigma</h2>")).toBeLessThan(
       out.indexOf("<picture>")
     );
     expect(out).toContain('alt="Una mujer presenta gráficas"');
     expect(out).toContain('loading="lazy"');
-    expect(classesOf(out, "img")).toEqual(
-      expect.arrayContaining(["w-full", "aspect-[2/1]", "object-top"])
-    );
+    expect(classesOf(out, "img")).toContain("w-full");
     expect(classesOf(out, "div", "order-first")).not.toContain("md:order-last");
   });
 

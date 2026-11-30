@@ -1,10 +1,13 @@
 import { ChevronRightIcon } from "lucide-react";
 import type { Picture } from "vite-imagetools";
-import hero from "@/assets/fotos/consultoria/hero-consultoria.jpg?w=640;1280;1783&picture";
+import hero from "@/assets/fotos/consultoria/hero-consultoria.jpg?w=640;768;1280;1783&picture";
 import profesionista from "@/assets/fotos/consultoria/profesionista.jpg?w=640;1280&picture";
-import innovacion from "@/assets/fotos/inicio/innovacion-y-diseno.png?w=640;1024&picture";
-import leanSixSigma from "@/assets/fotos/inicio/lean-six-sigma.png?w=640;1024&picture";
-import planeacion from "@/assets/fotos/inicio/planeacion-estrategica.png?w=640;1024&picture";
+// The MX method photos (the home's tiles) carry a frosted panel over their
+// lower half, from row 484 of 1019: the build crops each to the 480 rows
+// above it.
+import innovacion from "@/assets/fotos/inicio/innovacion-y-diseno.png?w=640;1024&aspect=32:15&position=top&picture";
+import leanSixSigma from "@/assets/fotos/inicio/lean-six-sigma.png?w=640;1024&aspect=32:15&position=top&picture";
+import planeacion from "@/assets/fotos/inicio/planeacion-estrategica.png?w=640;1024&aspect=32:15&position=top&picture";
 import { Band } from "@/components/sections/band";
 import { ImageText } from "@/components/sections/image-text";
 import {
@@ -31,19 +34,10 @@ import {
   StatementSection,
 } from "./page-sections";
 
-/**
- * The MX method photos (the home's tiles) carry a frosted panel over
- * their lower half, from row 484 of 1019: a band shows the 478 rows above
- * it, 2.14:1.
- */
-const ABOVE_THE_PANEL = "aspect-[2.14] object-cover object-top";
-
 const OPENING = "cada-problema-requiere-una-solucion-a-la-medida";
 
 interface PhotoBand {
   alt: () => string;
-  /** The photo's crop. */
-  crop?: string;
   /** The section's heading id. */
   id: string;
   /** On the muted tint rather than white. */
@@ -61,19 +55,16 @@ const BANDS: readonly PhotoBand[] = [
     id: "planeacion-estrategica",
     alt: m.consulting_planning_alt,
     source: planeacion,
-    crop: ABOVE_THE_PANEL,
   },
   {
     id: "innovacion-y-diseno",
     alt: m.consulting_innovation_alt,
     source: innovacion,
-    crop: ABOVE_THE_PANEL,
   },
   {
     id: "lean-six-sigma",
     alt: m.consulting_lean_six_sigma_alt,
     source: leanSixSigma,
-    crop: ABOVE_THE_PANEL,
   },
   {
     id: "todo-es-posible",
@@ -179,11 +170,7 @@ export function ConsultoriaPage({ data }: Readonly<{ data: LoadedPage }>) {
           <ImageText
             className={cn(band.muted && "bg-muted")}
             id={band.id}
-            image={{
-              alt: band.alt(),
-              className: band.crop,
-              source: band.source,
-            }}
+            image={{ alt: band.alt(), source: band.source }}
             key={band.id}
             reverse={index % 2 === 1}
             statement={statement ? <Inlines nodes={statement} /> : null}

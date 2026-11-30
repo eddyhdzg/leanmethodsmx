@@ -24,8 +24,7 @@ export function ImageText({
   className?: string;
   /** The section's anchor: its Markdown heading's id. */
   id?: string;
-  /** `className` crops the photo (an aspect ratio and `object-*`). */
-  image: { alt: string; className?: string; source: Picture };
+  image: { alt: string; source: Picture };
   reverse?: boolean;
   /** 24 px and up: the statement's blue is AA only as large text. */
   statement?: ReactNode;
@@ -50,7 +49,7 @@ export function ImageText({
         <div className={cn("order-first", reverse && "md:order-last")}>
           <ResponsiveImage
             alt={image.alt}
-            className={cn("w-full rounded-md", image.className)}
+            className="w-full rounded-md"
             sizes="(min-width: 768px) 50vw, 100vw"
             source={image.source}
           />

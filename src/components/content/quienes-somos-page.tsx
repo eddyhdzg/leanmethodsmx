@@ -1,7 +1,7 @@
 import { ChevronRightIcon } from "lucide-react";
-import solucion from "@/assets/fotos/quienes-somos/banda-solucion.jpg?w=640;1280;1920&picture";
+import solucion from "@/assets/fotos/quienes-somos/banda-solucion.jpg?w=640;768;1280;1920&picture";
 import director from "@/assets/fotos/quienes-somos/director.jpg?picture";
-import hero from "@/assets/fotos/quienes-somos/hero-quienes-somos.jpg?w=640;1280;1920&picture";
+import hero from "@/assets/fotos/quienes-somos/hero-quienes-somos.jpg?w=640;768;1280;1920&picture";
 import mapa from "@/assets/fotos/quienes-somos/mapa.png?w=640;1024&picture";
 import { Container } from "@/components/layout/container";
 import { ResponsiveImage } from "@/components/layout/responsive-image";

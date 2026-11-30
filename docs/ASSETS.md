@@ -32,7 +32,11 @@ node scripts/shrink-photos.ts <source> src/assets/fotos/<page>/<name>.jpg
   `sizes` set. List widths up to the source's own only: vite-imagetools
   never upscales, so a larger width repeats the source's in `srcset`. A
   source 1920 px or wider takes `?w=640;1280;1920&picture`, a 1024 px one
-  `?w=640;1024&picture`, one under 640 px plain `?picture`.
+  `?w=640;1024&picture`, one under 640 px plain `?picture`. A page's hero
+  and a full-bleed band add `768`: the file a 412 px phone at 1.75x
+  (Lighthouse's) picks, at half the 1280 one's bytes. To show part of a
+  photo, crop it at build (`aspect=32:15&position=top`), never with CSS
+  over the whole file.
 - Content photos get a Spanish `alt` from the page's content or from
   `messages/es.json` (with its English twin in `en.json`); a decorative
   band gets `alt=""`.
@@ -45,7 +49,7 @@ node scripts/shrink-photos.ts <source> src/assets/fotos/<page>/<name>.jpg
 | File | Source | Original | Notes |
 | --- | --- | --- | --- |
 | `hero-consultoria.jpg` | https://leanmethods.com.mx/wp-content/uploads/2023/03/LeanMethodsMain.png | 1600 x 762 | Home hero (the MX one; US original: `TrainingLoginScreen1.png`, 1936 x 922) |
-| `planeacion-estrategica.png` | https://leanmethods.com.mx/wp-content/uploads/2024/03/planeacion8-1-1024x1019-1.png | 1024 x 1019 | Home tile. The frosted lower half is in the photo: the Consultoría band beside "Planeación Estratégica" crops to the half above it |
+| `planeacion-estrategica.png` | https://leanmethods.com.mx/wp-content/uploads/2024/03/planeacion8-1-1024x1019-1.png | 1024 x 1019 | Home tile. The frosted lower half is in the photo: the Consultoría band beside "Planeación Estratégica" crops it at build to the 480 rows above it |
 | `innovacion-y-diseno.png` | https://leanmethods.com.mx/wp-content/uploads/2024/03/Picture4-1024x1019-1.png | 1024 x 1019 | Home tile, same; cropped the same in the Consultoría band |
 | `lean-six-sigma.png` | https://leanmethods.com.mx/wp-content/uploads/2024/03/Picture6-1024x1018-1.png | 1024 x 1018 | Home tile, same; cropped the same in the Consultoría band |
 | `banda-servicios.jpg` | https://leanmethods.com/wp-content/uploads/2022/05/successful-team-2021-09-01-09-41-25-utc1.png | 1932 x 571 | Band behind the Entrenamiento and Consultoría cards. Sharper than the MX copy (`successful-team-1024x303-1.png`) |
