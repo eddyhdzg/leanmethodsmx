@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "@playwright/test";
-import type { Block, Inline } from "../src/content/markdown";
+import type { Block, Inline, ListItem } from "../src/content/markdown";
 import { readContent } from "../src/content/read-content";
 import { splitSections } from "../src/content/sections";
 
@@ -44,12 +44,18 @@ function runs(nodes: Inline[]): string[] {
   );
 }
 
+/** A list item's runs and its sub-items', at any depth. */
+function itemRuns(items: ListItem[]): string[] {
+  return items.flatMap((item) => [
+    ...runs(item.children),
+    ...itemRuns(item.items),
+  ]);
+}
+
 function textRuns(blocks: Block[]): string[] {
   return blocks
     .flatMap((block) =>
-      block.type === "list"
-        ? block.items.flatMap((item) => runs(item.children))
-        : runs(block.children)
+      block.type === "list" ? itemRuns(block.items) : runs(block.children)
     )
     .map(squash)
     .filter(Boolean);
@@ -154,16 +160,17 @@ for (const { path, id } of PAGES) {
   });
 }
 
-test("/quienes-somos runs roots, steps, figures, the beach band, the principles on navy, the map, the letter and the clients", async ({
+test("/quienes-somos runs roots, figures, the steps over the beach band, the principles on navy, the map, the letter and the clients", async ({
   page,
 }) => {
   const titles = titlesOf("quienes-somos");
   const solution = "la-solucion-esta-dentro-de-su-empresa";
   const principles = "nuestros-principios-basicos";
   await page.goto("/quienes-somos");
+  // The headings keep the Markdown's order; the steps are a list, not
+  // headings, so none lands under the wrong section.
   expect(await headings(page)).toEqual([
     titles.h2("nuestras-raices"),
-    ...titles.parts(solution),
     titles.h2("nuestra-trayectoria"),
     titles.h2(solution),
     titles.h2(principles),
@@ -174,6 +181,14 @@ test("/quienes-somos runs roots, steps, figures, the beach band, the principles 
     CLIENTS,
     PRE_FOOTER,
   ]);
+  // The solution's ### parts as the steps, right before its band.
+  const steps = page.locator("main ol").first();
+  expect(
+    await steps.locator(":scope > li > div > p:first-child").allTextContents()
+  ).toEqual(titles.parts(solution));
+  expect(
+    await steps.evaluate((ol) => ol.parentElement?.nextElementSibling?.id)
+  ).toBe(solution);
   // The beach band is a photo behind a veil, the principles a navy band.
   await expect(page.locator(`#${solution} img`)).toHaveAttribute("alt", "");
   await expect(page.locator(`#${principles}`)).toHaveCSS(

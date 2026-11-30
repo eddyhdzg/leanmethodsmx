@@ -1,15 +1,23 @@
 import { describe, expect, it } from "vitest";
+import type { Block } from "./markdown";
 import { parseMarkdown, plainText } from "./markdown";
 import { readContent } from "./read-content";
 import {
-  blocksText,
   listStats,
   openingParagraph,
-  paragraphs,
   splitSections,
+  takeParagraphs,
 } from "./sections";
 
 const blocks = (source: string) => parseMarkdown(source).blocks;
+
+/** The words of paragraphs and headings, for comparing. */
+const text = (list: Block[]) =>
+  list
+    .flatMap((block) =>
+      block.type === "list" ? [] : [plainText(block.children)]
+    )
+    .join(" ");
 
 const PAGE = blocks(
   [
@@ -38,7 +46,7 @@ const PAGE = blocks(
 describe("splitSections", () => {
   it("keeps the lead, then each ## with the blocks under it", () => {
     const { lead, sections } = splitSections(PAGE);
-    expect(blocksText(lead)).toBe("La entrada.");
+    expect(text(lead)).toBe("La entrada.");
     expect(sections.map((s) => s.heading.id)).toEqual([
       "nuestras-raices",
       "la-solucion",
@@ -49,8 +57,8 @@ describe("splitSections", () => {
   it("cuts a section again at ### into its parts", () => {
     const solution = splitSections(PAGE).sections[1]?.blocks ?? [];
     const { lead, sections: parts } = splitSections(solution, 3);
-    expect(blocksText(lead)).toBe("Su texto.");
-    expect(parts.map((p) => [p.heading.text, blocksText(p.blocks)])).toEqual([
+    expect(text(lead)).toBe("Su texto.");
+    expect(parts.map((p) => [p.heading.text, text(p.blocks)])).toEqual([
       ["Tu gente", "Aportan los conocimientos."],
       ["Nuestro equipo", "Aportamos experiencia."],
     ]);
@@ -59,7 +67,20 @@ describe("splitSections", () => {
   it("is all lead without a heading of that depth", () => {
     const { lead, sections } = splitSections(blocks("Uno.\n\nDos."));
     expect(sections).toEqual([]);
-    expect(paragraphs(lead)).toHaveLength(2);
+    expect(lead).toHaveLength(2);
+  });
+});
+
+describe("takeParagraphs", () => {
+  it("takes a hero's lines and keeps whatever else the lead holds", () => {
+    const lead = blocks("Subtítulo.\n\nLema.\n\nOtra línea.\n\n- Un punto");
+    const { taken, rest } = takeParagraphs(lead, 2);
+    expect(taken.map((nodes) => plainText(nodes))).toEqual([
+      "Subtítulo.",
+      "Lema.",
+    ]);
+    expect(rest.map((block) => block.type)).toEqual(["paragraph", "list"]);
+    expect(text(rest)).toBe("Otra línea.");
   });
 });
 
@@ -68,7 +89,7 @@ describe("openingParagraph", () => {
     const roots = splitSections(PAGE).sections[0]?.blocks ?? [];
     const { opening, rest } = openingParagraph(roots);
     expect(plainText(opening ?? [])).toBe("La declaración.");
-    expect(blocksText(rest)).toBe("El cuerpo, con un enlace.");
+    expect(text(rest)).toBe("El cuerpo, con un enlace.");
   });
 
   it("finds none when a list opens the section", () => {

@@ -1,3 +1,4 @@
+import { Container } from "@/components/layout/container";
 import { Band } from "@/components/sections/band";
 import { SplitStatement } from "@/components/sections/split-statement";
 import type { Block } from "@/content/markdown";
@@ -19,6 +20,24 @@ export function ColumnMarkdown({
       blocks={blocks}
       className={cn("[&>:first-child]:mt-0 [&>:last-child]:mb-0", className)}
     />
+  );
+}
+
+/**
+ * What a page's lead holds beyond the hero's lines (a paragraph or a list
+ * added in its Google Doc), under the hero: no text goes missing.
+ */
+export function ExtraLead({ blocks }: Readonly<{ blocks: Block[] }>) {
+  if (blocks.length === 0) {
+    return null;
+  }
+  return (
+    <Container className="pt-12 md:pt-16">
+      <ColumnMarkdown
+        blocks={blocks}
+        className="text-muted-foreground max-w-3xl"
+      />
+    </Container>
   );
 }
 

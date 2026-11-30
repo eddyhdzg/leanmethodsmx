@@ -11,13 +11,9 @@ import { ImageText } from "@/components/sections/image-text";
 import { PhotoHero } from "@/components/sections/photo-hero";
 import { StatRow } from "@/components/sections/stat-row";
 import type { LoadedPage } from "@/content/page-data";
+import type { Locale } from "@/content/schema";
 import type { Section } from "@/content/sections";
-import {
-  blocksText,
-  listStats,
-  paragraphs,
-  splitSections,
-} from "@/content/sections";
+import { listStats, splitSections, takeParagraphs } from "@/content/sections";
 import { HTML_LANG } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { m } from "@/paraglide/messages.js";
@@ -25,6 +21,7 @@ import { ClientLogoBand } from "./client-logos";
 import { Inlines } from "./markdown";
 import {
   ColumnMarkdown,
+  ExtraLead,
   OtherSections,
   StatementSection,
 } from "./page-sections";
@@ -54,8 +51,8 @@ const LAID_OUT = new Set([
 
 /**
  * "Tu gente › Nuestro equipo › Reto resuelto", the solution's `###` parts,
- * right under the roots as on both sites; the solution's own text is the
- * photo band below.
+ * right above the beach band that names them, as both sites set the cards
+ * over it.
  */
 function Steps({ section }: Readonly<{ section?: Section }>) {
   const parts = section ? splitSections(section.blocks, 3).sections : [];
@@ -63,11 +60,12 @@ function Steps({ section }: Readonly<{ section?: Section }>) {
     return null;
   }
   return (
-    <Container className="pb-16 md:pb-24">
+    <Container className="py-16 md:py-24">
       <FlowSteps
         steps={parts.map((part) => ({
+          body: <ColumnMarkdown blocks={part.blocks} className="text-base" />,
+          id: part.heading.id,
           title: part.heading.text,
-          body: blocksText(part.blocks),
         }))}
       />
     </Container>
@@ -142,7 +140,10 @@ function Principles({ section }: Readonly<{ section?: Section }>) {
           <ul className="grid w-full gap-x-10 gap-y-12 text-left md:grid-cols-3">
             {parts.map((part) => (
               <li key={part.heading.key}>
-                <h3 className="font-display text-ink flex items-center gap-2 text-2xl italic">
+                <h3
+                  className="font-display text-ink flex items-center gap-2 text-2xl italic"
+                  id={part.heading.id}
+                >
                   <ChevronRightIcon
                     aria-hidden
                     className="text-brand-steel size-6 shrink-0"
@@ -163,14 +164,17 @@ function Principles({ section }: Readonly<{ section?: Section }>) {
 }
 
 /** The world map beside "Presencia global con un impacto local". */
-function Presence({ section }: Readonly<{ section?: Section }>) {
+function Presence({
+  locale,
+  section,
+}: Readonly<{ locale: Locale; section?: Section }>) {
   if (!section) {
     return null;
   }
   return (
     <ImageText
       id={section.heading.id}
-      image={{ alt: m.about_map_alt(), source: mapa }}
+      image={{ alt: m.about_map_alt({}, { locale }), source: mapa }}
       title={section.heading.text}
     >
       <ColumnMarkdown blocks={section.blocks} />
@@ -182,7 +186,10 @@ function Presence({ section }: Readonly<{ section?: Section }>) {
  * The director's letter beside the portrait, which is 150 px wide: it
  * shows at that size, never stretched.
  */
-function DirectorMessage({ section }: Readonly<{ section?: Section }>) {
+function DirectorMessage({
+  locale,
+  section,
+}: Readonly<{ locale: Locale; section?: Section }>) {
   if (!section) {
     return null;
   }
@@ -200,7 +207,7 @@ function DirectorMessage({ section }: Readonly<{ section?: Section }>) {
         </div>
         <div className="order-first">
           <ResponsiveImage
-            alt={m.about_director_alt()}
+            alt={m.about_director_alt({}, { locale })}
             className="rounded-md"
             sizes="150px"
             source={director}
@@ -213,46 +220,56 @@ function DirectorMessage({ section }: Readonly<{ section?: Section }>) {
 
 /**
  * /quienes-somos as both sites lay it out: the climber, the roots in two
- * columns, the three steps, the figures, the beach band, the principles on
- * navy, the map, the director's letter, the clients. Every word comes from
- * content/es/quienes-somos.md; a section the layout does not know shows as
- * a plain band before the testimonials.
+ * columns, the figures, the three steps over the beach band, the
+ * principles on navy, the map, the director's letter, then the clients.
+ * Every word comes from content/es/quienes-somos.md, in its order; text
+ * the layout does not know shows plainly (ExtraLead, OtherSections). The
+ * photos' alt text follows the text's language, `page.locale`: Spanish
+ * while /en shows the Spanish page.
  */
 export function QuienesSomosPage({ data }: Readonly<{ data: LoadedPage }>) {
   const { page, testimonials } = data;
+  const { locale } = page;
   const { lead, sections } = splitSections(page.blocks);
-  const [subtitle] = paragraphs(lead);
+  const {
+    rest,
+    taken: [subtitle],
+  } = takeParagraphs(lead, 1);
   const find = (id: string) => sections.find((s) => s.heading.id === id);
   const roots = find(ROOTS);
   return (
-    <article lang={HTML_LANG[page.locale]}>
-      <PhotoHero
-        image={{ alt: m.about_hero_alt(), source: hero }}
-        subtitle={
-          subtitle ? (
-            // The climber stands right of center: two lines keep the
-            // subtitle on the sky, where navy text holds its contrast.
-            <span className="block max-w-2xl">
-              <Inlines nodes={subtitle} />
-            </span>
-          ) : null
-        }
-        title={page.title}
-      />
-      {roots ? <StatementSection section={roots} /> : null}
-      <Steps section={find(SOLUTION)} />
-      <Track section={find(TRACK)} />
-      <Solution section={find(SOLUTION)} />
-      <Principles section={find(PRINCIPLES)} />
-      <Presence section={find(PRESENCE)} />
-      <DirectorMessage section={find(MESSAGE)} />
-      <OtherSections
-        sections={sections.filter((s) => !LAID_OUT.has(s.heading.id))}
-      />
-      <Container>
-        <Testimonials items={testimonials} />
-      </Container>
+    <>
+      <article lang={HTML_LANG[locale]}>
+        <PhotoHero
+          image={{ alt: m.about_hero_alt({}, { locale }), source: hero }}
+          subtitle={
+            subtitle ? (
+              // The climber stands right of center: two lines keep the
+              // subtitle on the sky, where navy text holds its contrast.
+              <span className="block max-w-2xl">
+                <Inlines nodes={subtitle} />
+              </span>
+            ) : null
+          }
+          title={page.title}
+        />
+        <ExtraLead blocks={rest} />
+        {roots ? <StatementSection section={roots} /> : null}
+        <Track section={find(TRACK)} />
+        <Steps section={find(SOLUTION)} />
+        <Solution section={find(SOLUTION)} />
+        <Principles section={find(PRINCIPLES)} />
+        <Presence locale={locale} section={find(PRESENCE)} />
+        <DirectorMessage locale={locale} section={find(MESSAGE)} />
+        <OtherSections
+          sections={sections.filter((s) => !LAID_OUT.has(s.heading.id))}
+        />
+        <Container>
+          <Testimonials items={testimonials} />
+        </Container>
+      </article>
+      {/* Not the page's text: the clients' band speaks the site's language. */}
       <ClientLogoBand />
-    </article>
+    </>
   );
 }

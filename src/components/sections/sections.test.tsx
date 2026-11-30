@@ -261,7 +261,9 @@ describe("FlowSteps", () => {
     expect(out.startsWith("<ol")).toBe(true);
     expect(out.match(LIST_ITEM)).toHaveLength(3);
     expect(out.match(HIDDEN_SVG)).toHaveLength(2);
-    expect(out).toContain("Reto resuelto</h3>");
+    // Names, not headings: the list belongs to the section around it.
+    expect(out).toContain("Reto resuelto</p>");
+    expect(out).not.toContain("<h3");
   });
 });
 

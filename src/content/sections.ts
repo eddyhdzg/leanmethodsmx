@@ -36,11 +36,24 @@ export function splitSections(
   return { lead, sections };
 }
 
-/** The inline nodes of each paragraph among `blocks`, in order. */
-export function paragraphs(blocks: Block[]): Inline[][] {
-  return blocks.flatMap((block) =>
-    block.type === "paragraph" ? [block.children] : []
-  );
+/**
+ * The first `count` paragraphs among `blocks` (a hero's subtitle and
+ * tagline), and every other block, which a page shows after them.
+ */
+export function takeParagraphs(
+  blocks: Block[],
+  count: number
+): { rest: Block[]; taken: Inline[][] } {
+  const taken: Inline[][] = [];
+  const rest: Block[] = [];
+  for (const block of blocks) {
+    if (block.type === "paragraph" && taken.length < count) {
+      taken.push(block.children);
+    } else {
+      rest.push(block);
+    }
+  }
+  return { rest, taken };
 }
 
 /**
@@ -55,17 +68,6 @@ export function openingParagraph(blocks: Block[]): {
   return first?.type === "paragraph"
     ? { opening: first.children, rest }
     : { opening: null, rest: blocks };
-}
-
-/** The words of paragraphs, headings and list items, as one line. */
-export function blocksText(blocks: Block[]): string {
-  return blocks
-    .flatMap((block) =>
-      block.type === "list"
-        ? block.items.map((item) => plainText(item.children))
-        : [plainText(block.children)]
-    )
-    .join(" ");
 }
 
 /**
