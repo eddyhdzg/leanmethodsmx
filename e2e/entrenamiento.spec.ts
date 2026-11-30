@@ -586,8 +586,8 @@ test("the ten pages are prerendered whole, no boundary left for a script to fill
 test("the program table's code stays off its pages' first load", async ({
   request,
 }) => {
-  // Its block loads after the page's own (lazy-program-matrix.tsx); a
-  // `typeof` its static import once kept its chunk among the preloads.
+  // It loads after the page's own (lazy-training-blocks.tsx); a `typeof`
+  // its static import once kept its chunk among the preloads.
   const pages = await Promise.all(
     TABLE_PAGES.map(async (path) => {
       const html = await (await request.get(path)).text();

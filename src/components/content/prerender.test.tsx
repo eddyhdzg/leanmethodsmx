@@ -21,7 +21,8 @@ import { TrainingPage } from "./training-page";
 // with no boundary for a script to move. The Sheet has no approved
 // testimonial yet, so e2e/page-layouts.spec.ts cannot see the home's and
 // /quienes-somos's: here a made-up row goes through the same render the
-// build uses. The program table (lazy-program-matrix.tsx) the same way.
+// build uses. The training pages' parts below the fold
+// (lazy-training-blocks.tsx) the same way.
 
 /** React's marks of a boundary streamed out of order (page-layouts.spec.ts). */
 const OUT_OF_ORDER = /<!--\$[?!]-->|\$R[CX]\(/u;

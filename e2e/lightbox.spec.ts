@@ -40,6 +40,22 @@ async function waitForHydration(page: Page) {
   await page.waitForFunction(() => !("$_TSR" in window));
 }
 
+/**
+ * Waits until React has hydrated `element` (it marks each element it has
+ * with its props, `__reactProps$…`). The diagram and the table load their
+ * code after the page's own (lazy-training-blocks.tsx): until then their
+ * buttons are the prerendered markup, and a tap does nothing.
+ */
+async function waitUntilLive(element: Locator) {
+  await expect
+    .poll(() =>
+      element.evaluate((node) =>
+        Object.keys(node).some((key) => key.startsWith("__reactProps$"))
+      )
+    )
+    .toBe(true);
+}
+
 /** Presses Tab until `target` has focus, one press at a time. */
 async function tabTo(page: Page, target: Locator, left = MAX_TABS) {
   const focused = await target.evaluate(
@@ -52,21 +68,21 @@ async function tabTo(page: Page, target: Locator, left = MAX_TABS) {
   await tabTo(page, target, left - 1);
 }
 
-/** Presses each key in turn: true while focus stays inside `box`. */
-async function focusStaysIn(
-  page: Page,
-  box: Locator,
-  keys: string[]
-): Promise<boolean> {
+/**
+ * Presses each key in turn, and after each one expects focus inside `box`.
+ * Base UI's focus guards hand it back a frame after a press, so a check
+ * waits for focus to settle: focus left outside fails it.
+ */
+async function walkInside(page: Page, box: Locator, keys: string[]) {
   const [key, ...rest] = keys;
   if (key === undefined) {
-    return true;
+    return;
   }
   await page.keyboard.press(key);
-  const inside = await box.evaluate((node) =>
-    node.contains(document.activeElement)
-  );
-  return inside && (await focusStaysIn(page, box, rest));
+  await expect
+    .poll(() => box.evaluate((node) => node.contains(document.activeElement)))
+    .toBe(true);
+  await walkInside(page, box, rest);
 }
 
 /** Whether the page behind is locked: its scroller hides its overflow. */
@@ -116,7 +132,9 @@ async function openPage(page: Page, theme: "light" | "dark" = "light") {
   }
   await page.goto(PAGE);
   await waitForHydration(page);
-  return page.getByRole("button", { name: TRIGGER });
+  const trigger = page.getByRole("button", { name: TRIGGER });
+  await waitUntilLive(trigger);
+  return trigger;
 }
 
 test("Tab reaches the diagram, Enter opens it named by its alt text, and its full-size file loads only then", async ({
@@ -186,7 +204,7 @@ test("its code loads on the first open; focus moves in and stays there, and the 
   await expect
     .poll(() => open.evaluate((node) => node.contains(document.activeElement)))
     .toBe(true);
-  expect(await focusStaysIn(page, open, WALK)).toBe(true);
+  await walkInside(page, open, WALK);
   expect(await pageLocked(page)).toBe(true);
   await page.keyboard.press("Escape");
   await expect(open).toBeHidden();
@@ -276,6 +294,7 @@ test("Ver imagen original opens the program table's MX drawing", async ({
   await page.goto("/entrenamiento");
   await waitForHydration(page);
   const button = page.getByRole("button", { name: ORIGINAL });
+  await waitUntilLive(button);
   await button.click();
   const open = dialog(page, TABLE_DRAWING);
   await expect(open).toBeVisible({ timeout: FIRST_OPEN_MS });
