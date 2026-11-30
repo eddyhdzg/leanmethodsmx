@@ -2,6 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
 import { expect, test as it, test } from "@playwright/test";
 import { z } from "zod";
+import { readContent } from "../src/content/read-content";
 import { parseBuildEnv, siteFor } from "../src/lib/build-env";
 
 // Brief 03's acceptance criteria: the palette (keys, buttons, results,
@@ -26,6 +27,10 @@ const PLANEACION = /planeación estratégica/iu;
 const CALENDARIO_RESULTS = /^# Search results for: "calendario"\n/u;
 const SEARCH_ERROR = /^# Search error/u;
 const COPY_EMAIL = /^Copiar correo/u;
+const FIRST_SECTION = /^## (?<path>\S+\.md) \(score: \d\.\d{3}\)$/mu;
+const DIACRITICS = /\p{Diacritic}/gu;
+/** Where a program without a page of its own leads (build-index.ts). */
+const TRAINING = "/entrenamiento";
 const FIRST_OPEN_MS = 15_000;
 const CYCLE_MS = 20_000;
 /** The email PUBLIC_CONTACT gave this build (CI's is made up), or null. */
@@ -35,6 +40,50 @@ const Index = z.object({
   locale: z.literal("es"),
   docs: z.array(z.object({ path: z.string(), title: z.string() })).min(1),
 });
+
+/** What a visitor types without accents: NFD, marks stripped, lowercase. */
+function accentFree(text: string): string {
+  return text.normalize("NFD").replace(DIACRITICS, "").toLowerCase();
+}
+
+/** A page's Markdown twin: `/` is /index.md, the rest their path plus .md. */
+function twinOf(path: string): string {
+  return path === "/" ? "/index.md" : `${path}.md`;
+}
+
+/** A query and the first result it must give. */
+interface Typed {
+  path: string;
+  query: string;
+  title: string;
+}
+
+// The content this build indexed, read as content.spec.ts reads it.
+const content = readContent();
+const spanish = content.pages.filter((p) => p.locale === "es");
+/** Every Spanish page by its title. A program's page is listed as the program. */
+const PAGE_TITLES: Typed[] = spanish.map((p) => ({
+  path: p.path,
+  query: accentFree(p.title),
+  title:
+    content.programs.find((program) => program.slug === p.id)?.name ?? p.title,
+}));
+/** Every program by its name, at its page or else /entrenamiento. */
+const PROGRAM_NAMES: Typed[] = content.programs.map((p) => ({
+  path: spanish.find((s) => s.id === p.slug)?.path ?? TRAINING,
+  query: accentFree(p.name),
+  title: p.name,
+}));
+const TYPED = [...PAGE_TITLES, ...PROGRAM_NAMES];
+/** Opened with Enter: a page no program stands for, then a program. */
+const OPENED = [
+  PAGE_TITLES.find(
+    (typed) =>
+      typed.path !== "/" &&
+      !PROGRAM_NAMES.some((named) => named.path === typed.path)
+  ),
+  PROGRAM_NAMES[0],
+].filter((typed) => typed !== undefined);
 
 /** The host the build put in its pages (siteFor), or the deployed preview. */
 function builtOrigin(): string {
@@ -85,6 +134,17 @@ async function openWithKeys(page: Page, keys: string) {
   // after), then the first open fetches the palette's chunk: on a cold,
   // busy server that has run past the default 5 s.
   await expect(palette(page)).toBeVisible({ timeout: FIRST_OPEN_MS });
+}
+
+/** Runs `step` on each item, one after another: they share one palette. */
+async function inTurn<T>(
+  items: readonly T[],
+  step: (item: T) => Promise<void>
+): Promise<void> {
+  await items.reduce<Promise<void>>(async (previous, item) => {
+    await previous;
+    await step(item);
+  }, Promise.resolve());
 }
 
 test.describe("the search palette", () => {
@@ -201,6 +261,38 @@ test.describe("the search palette", () => {
     ).toBeVisible();
   });
 
+  it("puts every page and program first for its title typed without accents", async ({
+    page,
+  }) => {
+    await page.setViewportSize(DESKTOP);
+    await page.goto("/");
+    await openWithKeys(page, "Control+k");
+    const input = page.getByRole("combobox");
+    const first = palette(page).getByRole("option").first();
+    // The title line alone: the option's name adds the snippet under it.
+    const firstTitle = first.locator("span > span").first();
+    // Every live doc is listed once the index is in.
+    await expect(first).toBeVisible({ timeout: FIRST_OPEN_MS });
+    await inTurn(TYPED, async ({ query, title }) => {
+      await input.fill(query);
+      await expect(firstTitle, query).toHaveText(title);
+    });
+
+    // Enter opens the first option; it closes the palette, so each reopens.
+    expect(OPENED).toHaveLength(2);
+    await page.keyboard.press("Escape");
+    await inTurn(OPENED, async ({ path, query, title }) => {
+      await openWithKeys(page, "Control+k");
+      await input.fill(query);
+      await expect(firstTitle, query).toHaveText(title);
+      await expect(first).toHaveAttribute("aria-selected", "true");
+      const url = new URL(path, page.url()).href;
+      await page.keyboard.press("Enter");
+      await expect(page).toHaveURL(url);
+      await expect(palette(page)).toBeHidden();
+    });
+  });
+
   it("is keyboard operable: arrows move, Enter goes, focus comes back", async ({
     page,
   }) => {
@@ -305,6 +397,26 @@ test.describe("/.well-known/search", () => {
     const body = await response.text();
     expect(body.startsWith('# Search results for: "black belt"\n')).toBe(true);
     expect(body).toMatch(SECTION);
+  });
+
+  it("GET puts the twin first for every page title and program name typed without accents", async ({
+    request,
+  }) => {
+    const firsts = await Promise.all(
+      TYPED.map(async ({ query }) => {
+        const response = await request.get(
+          `${ENDPOINT}?q=${encodeURIComponent(query)}`
+        );
+        expect(response.status(), query).toBe(200);
+        expect(response.headers()["content-type"], query).toContain(
+          "text/markdown"
+        );
+        return [query, FIRST_SECTION.exec(await response.text())?.groups?.path];
+      })
+    );
+    expect(firsts).toEqual(
+      TYPED.map(({ path, query }) => [query, twinOf(path)])
+    );
   });
 
   it("QUERY with a JSON body answers the same way", async ({ request }) => {
