@@ -243,6 +243,14 @@ describe("OverlapCards", () => {
     expect(classesOf(three, "ul")).toContain("lg:grid-cols-3");
     expect(classesOf(three, "ul")).not.toContain("lg:ml-auto");
   });
+
+  it("on dark, brightens the photo and never veils it", async () => {
+    const out = await withRouter(
+      <OverlapCards cards={[card("A"), card("B")]} image={PHOTO} />
+    );
+    expect(out).not.toContain("bg-overlay");
+    expect(classesOf(out, "img")).toContain("dark:brightness-[1.08]");
+  });
 });
 
 describe("PhotoTile", () => {
