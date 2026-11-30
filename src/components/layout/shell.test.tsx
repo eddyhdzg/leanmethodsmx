@@ -18,6 +18,8 @@ const HOME_IS_CURRENT = /<a [^>]*href="\/"[^>]*aria-current="page"/u;
 const CTA_TITLE =
   /<h2 class="font-title-caps[^"]*">¿Listo para resolverlo\?<\/h2>/u;
 const LOGO_IN_FOOTER = /<footer.*?<svg[^>]*role="img"/u;
+/** The prerendered hamburger is off: no handler would hear a tap yet. */
+const HAMBURGER_OFF = /<button aria-expanded="false"[^>]*disabled=""/u;
 
 /** `node` rendered at `path`, in a router that knows `/` and `/contacto`. */
 async function renderAt(path: string, node: ReactNode) {
@@ -72,6 +74,7 @@ describe("Header", () => {
       "lg:hidden"
     );
     expect(out).toContain("Abrir menú");
+    expect(out).toMatch(HAMBURGER_OFF);
     const theme = classesOf(out, "button", 'aria-pressed="false"');
     expect(theme).toContain("hidden");
     expect(theme).toContain("lg:inline-flex");

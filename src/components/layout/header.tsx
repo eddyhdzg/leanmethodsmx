@@ -1,7 +1,14 @@
 import { Link, useRouterState } from "@tanstack/react-router";
 import { MenuIcon } from "lucide-react";
 import type { ComponentProps, ComponentType } from "react";
-import { lazy, Suspense, useCallback, useRef, useState } from "react";
+import {
+  lazy,
+  Suspense,
+  useCallback,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { SearchLauncher } from "@/components/search/search-launcher";
 import { buttonVariants } from "@/components/ui/button-variants";
 import { contact } from "@/content/contact";
@@ -78,6 +85,19 @@ export function Header() {
   );
 }
 
+// Whether React runs the page yet: false in the prerendered HTML and while
+// hydrating it, true from the render after. It never changes back, so there
+// is nothing to subscribe to.
+function subscribeNothing(): () => void {
+  return () => undefined;
+}
+function hydratedOnClient() {
+  return true;
+}
+function notOnServer() {
+  return false;
+}
+
 /** The hamburger, below 1024 px, and the lazily loaded menu it opens. */
 function MobileMenu() {
   const trigger = useRef<HTMLButtonElement>(null);
@@ -99,6 +119,15 @@ function MobileMenu() {
     setOpen(false);
   }
 
+  // Off, and dimmed by `disabled:opacity-50`, until React hydrates: a tap on
+  // the prerendered button would reach no handler and vanish, on a slow
+  // phone for seconds. On from the first render after hydration.
+  const hydrated = useSyncExternalStore(
+    subscribeNothing,
+    hydratedOnClient,
+    notOnServer
+  );
+
   return (
     <>
       <button
@@ -109,6 +138,7 @@ function MobileMenu() {
           size: "icon",
           className: "lg:hidden",
         })}
+        disabled={!hydrated}
         onClick={show}
         ref={trigger}
         type="button"
