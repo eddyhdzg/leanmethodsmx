@@ -148,7 +148,7 @@ test("the home's blocks come in the MX order", async ({ page }) => {
 
   // A tile per method, each a photo described in Spanish.
   await expect(
-    tiles.getByRole("listitem").getByRole("heading", { level: 2 })
+    tiles.getByRole("listitem").getByRole("heading", { level: 3 })
   ).toHaveText(methods?.parts.map((part) => part.heading.text) ?? []);
   for (const alt of await tiles
     .locator("img")

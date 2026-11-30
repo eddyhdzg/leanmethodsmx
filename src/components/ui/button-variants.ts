@@ -3,9 +3,12 @@ import { cn } from "cn";
 
 // Its own module, apart from Button (button.tsx): the shell styles links and
 // native buttons with it on every page, and importing it from button.tsx
-// brought Base UI's Button into every page's first chunk.
+// brought Base UI's Button into every page's first chunk. Focus: the ring at
+// full strength (at 50% it is under 3:1 on white), set off from the button
+// by the page's background, so it shows beside a navy or steel pill too,
+// and a transparent outline that forced-colors mode draws.
 const variants = cva(
-  "group/button font-ui focus-visible:border-ring focus-visible:ring-ring/50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 inline-flex shrink-0 items-center justify-center rounded-lg border border-transparent bg-clip-padding text-sm font-medium whitespace-nowrap transition-all outline-none select-none focus-visible:ring-3 active:not-aria-[haspopup]:translate-y-px disabled:pointer-events-none disabled:opacity-50 aria-invalid:ring-3 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+  "group/button font-ui focus-visible:border-ring focus-visible:ring-ring focus-visible:ring-offset-background aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 inline-flex shrink-0 items-center justify-center rounded-lg border border-transparent bg-clip-padding text-sm font-medium whitespace-nowrap outline-hidden transition-all select-none focus-visible:ring-3 focus-visible:ring-offset-2 active:not-aria-[haspopup]:translate-y-px disabled:pointer-events-none disabled:opacity-50 aria-invalid:ring-3 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
   {
     variants: {
       variant: {

@@ -46,6 +46,40 @@ function preloadsMatchSources(page: Page) {
   );
 }
 
+/** Each hero's widths, as literals: 390 and 768 px for a phone, then up
+ * to the source's own for wider screens (src/routes/index.tsx, contacto.tsx). */
+const HERO_WIDTHS: Record<string, { phone: string[]; wide: string[] }> = {
+  "/": { phone: ["390w", "768w"], wide: ["1280w", "1600w"] },
+  "/contacto": { phone: ["390w", "768w"], wide: ["1280w", "1920w"] },
+};
+const WIDTH = /\s(?<width>\d+w)$/u;
+
+for (const [path, widths] of Object.entries(HERO_WIDTHS)) {
+  test(`${path}: its hero's AVIF sets are ${widths.phone.join(" and ")} on a phone, ${widths.wide.join(" and ")} wider`, async ({
+    page,
+  }) => {
+    await page.goto(path);
+    const sets = await page.evaluate(() => {
+      const picture = document
+        .querySelector('main img[fetchpriority="high"]')
+        ?.closest("picture");
+      return [
+        ...(picture?.querySelectorAll('source[type="image/avif"]') ?? []),
+      ].map((source) => ({
+        phone: source.hasAttribute("media"),
+        srcset: source.getAttribute("srcset") ?? "",
+      }));
+    });
+    const widthsOf = (srcset: string) =>
+      srcset
+        .split(",")
+        .map((candidate) => WIDTH.exec(candidate.trim())?.groups?.width);
+    expect(sets.map((set) => set.phone)).toEqual([true, false]);
+    expect(widthsOf(sets[0]?.srcset ?? "")).toEqual(widths.phone);
+    expect(widthsOf(sets[1]?.srcset ?? "")).toEqual(widths.wide);
+  });
+}
+
 for (const path of PAGES) {
   test(`${path}: its hero is preloaded per set, as its <source>, and fetched once`, async ({
     page,

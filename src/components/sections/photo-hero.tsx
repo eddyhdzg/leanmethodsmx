@@ -132,7 +132,7 @@ export function PhotoHero({
             <a
               aria-label={m.hero_next()}
               className={cn(
-                "focus-visible:ring-ring inline-flex size-11 items-center justify-center rounded-full outline-none focus-visible:ring-3",
+                "focus-visible:ring-ring inline-flex size-11 items-center justify-center rounded-full outline-hidden focus-visible:ring-3",
                 colors.subtitle
               )}
               href={`#${HERO_NEXT_ID}`}

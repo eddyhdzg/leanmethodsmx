@@ -225,8 +225,9 @@ describe("PhotoTile", () => {
       />
     );
     expect(out).toContain('alt="Una mano firma un plan"');
-    expect(out).toContain("Planeación Estratégica</h2>");
-    expect(out).toContain("bg-card/80");
+    expect(out).toContain("Planeación Estratégica</h3>");
+    // The panel covers the photo's own frost (to 52.5% of its height).
+    expect(classesOf(out, "div", "bg-card/80")).toContain("min-h-[53%]");
   });
 });
 

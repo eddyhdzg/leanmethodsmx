@@ -136,7 +136,7 @@ function SiteShell({ children }: Readonly<{ children: ReactNode }>) {
   return (
     <>
       <a
-        className="font-ui bg-background text-foreground focus-visible:ring-ring sr-only z-50 rounded-md px-4 text-sm font-semibold outline-none focus-visible:not-sr-only focus-visible:fixed focus-visible:top-2 focus-visible:left-2 focus-visible:inline-flex focus-visible:min-h-11 focus-visible:items-center focus-visible:ring-3"
+        className="font-ui bg-background text-foreground focus-visible:ring-ring sr-only z-50 rounded-md px-4 text-sm font-semibold outline-hidden focus-visible:not-sr-only focus-visible:fixed focus-visible:top-2 focus-visible:left-2 focus-visible:inline-flex focus-visible:min-h-11 focus-visible:items-center focus-visible:ring-3"
         href="#contenido"
       >
         {m.skip_to_content()}

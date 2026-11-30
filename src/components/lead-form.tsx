@@ -184,7 +184,7 @@ function control(prefix: string, name: LeadField, error: string | undefined) {
 // Pill fields, as the US contact form draws them; the message box is a
 // rounded rectangle (below).
 const CONTROL =
-  "h-11 w-full min-w-0 rounded-full border border-input bg-background px-4 text-base text-foreground outline-none transition-[color,box-shadow] focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:border-destructive aria-invalid:ring-destructive/20";
+  "h-11 w-full min-w-0 rounded-full border border-input bg-background px-4 text-base text-foreground outline-hidden transition-[color,box-shadow] focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring aria-invalid:border-destructive aria-invalid:ring-destructive/20";
 
 interface FieldProps {
   children: ReactNode;

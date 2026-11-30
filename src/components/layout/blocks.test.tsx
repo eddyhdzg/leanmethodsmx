@@ -39,6 +39,17 @@ describe("ResponsiveImage", () => {
     );
     expect(html).toContain('fetchPriority="high"');
     expect(html).toContain('loading="eager"');
+    // Decoded with the frame that first paints it.
+    expect(html).toContain('decoding="sync"');
+  });
+
+  it("loads an image above the fold that is not the LCP eagerly, at low priority", () => {
+    const html = renderToStaticMarkup(
+      <ResponsiveImage alt="Un aula" eager source={PHOTO} />
+    );
+    expect(html).toContain('loading="eager"');
+    expect(html).toContain('fetchPriority="low"');
+    expect(html).toContain('decoding="async"');
   });
 });
 
