@@ -162,27 +162,33 @@ ${stripes}
 }
 
 function openFont(
-  specifier: string,
+  url: string,
   variation: Record<string, number>,
   open: (p: string) => Font | FontCollection
 ): Font {
-  const font = open(fileURLToPath(import.meta.resolve(specifier)));
+  const font = open(fileURLToPath(url));
   if (!isFont(font)) {
-    throw new Error(`${specifier} is a font collection`);
+    throw new Error(`${url} is a font collection`);
   }
   return font.getVariation(variation);
 }
 
 export async function loadFonts(): Promise<Fonts> {
   const { openSync } = await import("fontkit");
+  // Resolved where they are named, so knip sees the packages in use: the
+  // site's CSS takes the static Newsreader, the cards its optical sizes.
   return {
     title: openFont(
-      "@fontsource-variable/newsreader/files/newsreader-latin-opsz-italic.woff2",
+      import.meta.resolve(
+        "@fontsource-variable/newsreader/files/newsreader-latin-opsz-italic.woff2"
+      ),
       { opsz: 72, wght: 500 },
       openSync
     ),
     host: openFont(
-      "@fontsource-variable/montserrat/files/montserrat-latin-wght-normal.woff2",
+      import.meta.resolve(
+        "@fontsource-variable/montserrat/files/montserrat-latin-wght-normal.woff2"
+      ),
       { wght: 600 },
       openSync
     ),
