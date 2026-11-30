@@ -8,9 +8,12 @@ field (or its Doc and heading, or its Sheet tab and row).
 | File | Holds | Written by |
 | --- | --- | --- |
 | `content/es/<page>.md` | One page: front matter (`title`, `description`, `updated`), then Markdown | The page's Google Doc |
-| `content/programs.json` | Programs: hours, modalities, modules, summary | Sheet tab **Programas** |
+| `content/programs.json` | Programs: hours, modalities, modules. A card's summary is the first sentence of the program's page: its first paragraph or bullet without a link | Sheet tab **Programas** |
 | `content/cohorts.json` | Class dates | Sheet tab **Fechas** |
 | `content/testimonials.json` | Approved testimonials (`permiso = sí` only) | Sheet tab **Testimonios** |
+| `content/stats.json` | A page's figures by page id: /entrenamiento's counters (10,521 Ejecutivos & Champions...), which the MX page heads with nothing | By hand |
+| `content/program-matrix.json` | The program table on /entrenamiento and ¿Qué programa elegir?: which phases of which level each program covers, its column labels as the MX table prints them. The pages' `.md` twins and llms-full.txt print it as a table | By hand |
+| `content/fixes/<name>.json` | A held correction to one page's MX text (`hours.json`: the Yellow and Green Belt hours and exams on ¿Qué programa elegir?): each `mx` text and its `fixed` text. Off (`"enabled": false`) the page shows the MX text; on, the fixed one. The build fails if an `mx` text is no longer on its page | By hand |
 | `content/sources.json` | The Sheet id (`sheetId`), each page's Doc id (`docs`), each page's path and fixed `##` sections (`pages`). /admin links to the Docs and the Sheet | By hand |
 
 Contact details (email, phone, WhatsApp, address) are never in `content/`:
@@ -63,17 +66,19 @@ One Google Doc per page, its id in `content/sources.json` (`docs`).
   an Encabezado 3 with a paragraph and a link to a page of the site (a card
   and its button). A fourth method needs a photo first: ask for it.
 - A section that is only a bulleted list of figures, each in **bold** before
-  its label (`**10,521** Ejecutivos y Champions`), shows as big numerals: on
-  Quiénes somos, and on Entrenamiento after Modalidades.
+  its label (`**1,500+** participantes`), shows as big numerals: on Quiénes
+  somos, and on Entrenamiento after Modalidades. Entrenamiento's own
+  counters live in `content/stats.json`: the MX page gives them no heading.
 - Bullets and numbered lists (one nested level), **bold**, *italic* and links.
   A link to leanmethods.com.mx becomes a link to the same page here, and an
   old WordPress address copied from the live site (such as
   `/green-belt-detalle/`) becomes a link to the page that replaced it, the one
   its redirect goes to.
-- Not supported: tables, images, other heading styles. Long dashes become a
-  hyphen, and a line break inside a paragraph (Shift+Enter) becomes a space:
-  press Enter for a new paragraph. No email addresses or phone numbers in the
-  text.
+- Not supported: tables (the program table is
+  `content/program-matrix.json`), images, other heading styles. Long dashes
+  become a hyphen, and a line break inside a paragraph (Shift+Enter) becomes
+  a space: press Enter for a new paragraph. No email addresses or phone
+  numbers in the text.
 
 ## The Sheet
 
@@ -82,7 +87,7 @@ Spanish. The first row of each tab holds the column names.
 
 | Tab | Columns | Rules |
 | --- | --- | --- |
-| **Programas** | `slug, programa, horas, modalidades, módulos, resumen` (`fuente` is ignored) | `horas` and `módulos` whole numbers; `modalidades` "En línea", "Presencial" or "Híbrido", several joined by "o" or commas |
+| **Programas** | `slug, programa, horas, modalidades, módulos` (`resumen` and `fuente` are ignored: a card's summary comes from the program's page) | `horas` and `módulos` whole numbers; `modalidades` "En línea", "Presencial" or "Híbrido", several joined by "o" or commas |
 | **Fechas** | `programa, horas, formato, inicio, fin, ciudad, modalidad, estado` (`notas` is ignored) | `programa` a name or slug from Programas; `inicio` and `fin` Sheet dates or `YYYY-MM-DD`; `estado` "pasada" or "cancelada" hides the row; `ciudad` empty for online |
 | **Testimonios** | `nombre, puesto, empresa, texto, foto_url, permiso` | Only `permiso = sí` rows are published; the others never leave the Sheet. `foto_url` must be a direct link to a JPEG, PNG or WebP under 1.5 MB (it is copied to `public/testimonios`); without it the initials show. A withdrawn permission removes the text and the photo at the next sync, but a photo once published stays in the public repo's git history |
 
