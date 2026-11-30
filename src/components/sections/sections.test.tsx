@@ -63,6 +63,9 @@ function classesOf(markup: string, tag: string, attribute = ""): string[] {
   return opening.match(CLASS_ATTRIBUTE)?.groups?.names?.split(" ") ?? [];
 }
 
+/** PhotoTile's panel naming its text's language; an img naming one. */
+const PANEL_LANG = /<div class="[^"]*bg-card\/80[^"]*" lang="es-MX">/u;
+const IMG_LANG = /<img [^>]*lang=/u;
 describe("PhotoHero", () => {
   const hero = (tone?: "light" | "overlay" | "band") =>
     html(
@@ -228,6 +231,19 @@ describe("PhotoTile", () => {
     expect(out).toContain("Planeación Estratégica</h3>");
     // The panel covers the photo's own frost (to 52.5% of its height).
     expect(classesOf(out, "div", "bg-card/80")).toContain("min-h-[53%]");
+  });
+
+  it("names the text's language on its panel, never on the photo", () => {
+    const out = html(
+      <PhotoTile
+        body="Construyendo una estrategia."
+        image={{ alt: "Una mano firma un plan", source: PHOTO }}
+        lang="es-MX"
+        title="Planeación Estratégica"
+      />
+    );
+    expect(out).toMatch(PANEL_LANG);
+    expect(out).not.toMatch(IMG_LANG);
   });
 });
 

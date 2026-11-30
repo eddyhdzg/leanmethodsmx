@@ -9,6 +9,11 @@ const WIDE_MEDIA = "(min-width: 768px)";
  * A page's hero photo, its LCP, as two sets of files: 390 and 768 px wide
  * at a lower AVIF quality for a phone, the full widths for anything wider.
  * Both fill the viewport's width (`sizes="100vw"`).
+ *
+ * The phone set is light on purpose: on a 2x or 3x phone the 768 px file
+ * paints a crop of the photo (object-cover in a hero at least 360 px tall)
+ * a little soft. A 1170 px file would sharpen it but cost the LCP and the
+ * 600 KB a 390 px phone at 3x may download (photo-heroes.spec.ts).
  */
 export interface HeroPhoto {
   phone: Picture;

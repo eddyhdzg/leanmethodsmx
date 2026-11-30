@@ -87,7 +87,7 @@ export function ZoomableImage({
         aria-haspopup="dialog"
         aria-label={m.zoom_image({ alt })}
         className={cn(
-          "focus-visible:ring-ring relative block w-full cursor-zoom-in rounded-md outline-hidden focus-visible:ring-3",
+          "focus-visible:ring-ring relative block w-full cursor-zoom-in rounded-md focus-visible:ring-3 focus-visible:outline-hidden",
           className
         )}
         onClick={show}

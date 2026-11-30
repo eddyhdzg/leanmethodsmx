@@ -200,6 +200,33 @@ test("no prerendered page leaves a boundary for a script to fill", async ({
   ).toEqual([]);
 });
 
+for (const width of [768, 1024]) {
+  test(`at ${width} px each method tile stays square, its photo above the panel`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/");
+    const tiles = page
+      .getByRole("region", { name: methods?.heading.text })
+      .locator("article");
+    await expect(tiles).toHaveCount(3);
+    const shapes = await tiles.evaluateAll((articles) =>
+      articles.map((article) => {
+        const tile = article.getBoundingClientRect();
+        const panel = article.lastElementChild?.getBoundingClientRect();
+        return {
+          square: Math.abs(tile.height - tile.width) <= 1,
+          // The photo shows above the panel: it covers less than 3/4.
+          photo: panel ? panel.height < tile.height * 0.75 : false,
+        };
+      })
+    );
+    expect(shapes).toEqual(
+      Array.from({ length: 3 }, () => ({ square: true, photo: true }))
+    );
+  });
+}
+
 test("at 1440 the first screen is the logo, the hero photo and the tiles' tops", async ({
   page,
 }) => {

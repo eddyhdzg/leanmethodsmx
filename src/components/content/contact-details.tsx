@@ -6,7 +6,7 @@ import { m } from "@/paraglide/messages.js";
 // that size), its value in navy below it.
 const LABEL = "font-ui text-statement text-2xl font-medium";
 const LINK =
-  "font-ui text-primary focus-visible:ring-ring inline-flex min-h-11 items-center rounded-md font-semibold wrap-anywhere outline-hidden hover:underline hover:underline-offset-4 focus-visible:ring-3";
+  "font-ui text-primary focus-visible:ring-ring inline-flex min-h-11 items-center rounded-md font-semibold wrap-anywhere focus-visible:outline-hidden hover:underline hover:underline-offset-4 focus-visible:ring-3";
 
 /** Address, email, phone and WhatsApp, from PUBLIC_CONTACT. */
 export function ContactDetails({

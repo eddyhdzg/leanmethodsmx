@@ -64,7 +64,7 @@ export function LightboxDialog({
             aria-label={m.zoom_actual_size()}
             aria-pressed={actualSize}
             className={cn(
-              "focus-visible:ring-ring block cursor-zoom-in outline-hidden focus-visible:ring-3",
+              "focus-visible:ring-ring block cursor-zoom-in focus-visible:ring-3 focus-visible:outline-hidden",
               actualSize && "cursor-zoom-out"
             )}
             onClick={toggleSize}
