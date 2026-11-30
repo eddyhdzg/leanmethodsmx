@@ -55,6 +55,12 @@ One Google Doc per page, its id in `content/sources.json` (`docs`).
   have every heading `content/sources.json` lists for it, with the same words
   (accents and capitals aside). Renaming a section is a code change.
 - **Encabezado 3 and 4**: sub-headings inside a section.
+- **Inicio** is laid out block by block, so its shape is fixed too: two
+  paragraphs before the first section (the hero's line, then the
+  statement), three Encabezado 3 methods with a paragraph each in
+  "Nuestras metodologías" (one per photo tile), and in each later section
+  an Encabezado 3 with a paragraph and a link to a page of the site (a card
+  and its button). A fourth method needs a photo first: ask for it.
 - Bullets and numbered lists (one nested level), **bold**, *italic* and links.
   A link to leanmethods.com.mx becomes a link to the same page here, and an
   old WordPress address copied from the live site (such as
@@ -79,6 +85,7 @@ Spanish. The first row of each tab holds the column names.
 ## What fails a sync or a build
 
 - A Doc missing a fixed heading, or without its Title or Subtitle.
+- An Inicio Doc whose shape its page cannot show (above).
 - A Sheet tab missing a column, a date that is not a date, a modality it does
   not know, a program that is not in Programas.
 - A description over 160 characters, a link to a page that does not exist,

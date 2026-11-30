@@ -12,6 +12,7 @@ import linde from "@/assets/clientes/linde.png?picture";
 import siemens from "@/assets/clientes/siemens.png?picture";
 import tyson from "@/assets/clientes/tyson.png?picture";
 import { LogoStrip } from "@/components/layout/logo-strip";
+import { Band } from "@/components/sections/band";
 import { m } from "@/paraglide/messages.js";
 
 /**
@@ -46,5 +47,21 @@ export function ClientLogos() {
         logos={CLIENTS}
       />
     </section>
+  );
+}
+
+/**
+ * The clients as a band of their own under a light caps title (the home).
+ * Its thirteen logos are laid out, and fetched, only as the visitor nears
+ * them: never in the race with the page's hero.
+ */
+export function ClientLogoBand() {
+  return (
+    <Band
+      className="py-16 [contain-intrinsic-size:auto_30rem] [content-visibility:auto] md:py-24"
+      title={m.clients_title()}
+    >
+      <LogoStrip label={m.clients_title()} logos={CLIENTS} />
+    </Band>
   );
 }

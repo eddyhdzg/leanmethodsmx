@@ -102,8 +102,9 @@ Git and PRs:
   (fails on warnings, no network), `test` and `build`, then
   `scripts/check-seo.ts` on the build (heads and agent files, each page's
   gzipped JS under `JS_GATE`, no build-only package in a bundle), `pnpm e2e`
-  (Playwright + axe) and Lighthouse (mobile, 95 or more) on the built Worker:
-  every public template, then the 404 and `/admin/entrar` (`LHCI_NOINDEX=1`).
+  (Playwright + axe) and Lighthouse (mobile, 95 or more) on the built Worker,
+  gzipped as Cloudflare serves it (`scripts/preview-compressed.ts`): every
+  public template, then the 404 and `/admin/entrar` (`LHCI_NOINDEX=1`).
 - `pnpm sop` runs the gates with asserted test counts and the prerendered page
   count. Run it before saying anything is done.
 - `pnpm check` reports lint and format problems; `pnpm fix` applies the safe

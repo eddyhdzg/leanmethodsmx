@@ -1,6 +1,13 @@
 import type { z } from "zod";
-import type { Block } from "./markdown.ts";
-import { linkTargets, parseMarkdown, sectionTitles } from "./markdown.ts";
+import type { Block, OutlineSection } from "./markdown.ts";
+import {
+  firstLink,
+  linkTargets,
+  outline,
+  paragraphs,
+  parseMarkdown,
+  sectionTitles,
+} from "./markdown.ts";
 import type {
   Cohort,
   Locale,
@@ -159,6 +166,57 @@ function splitFrontMatter(file: string, raw: string, problems: string[]) {
   return { fields, body: match.groups.body ?? "", bodyLine };
 }
 
+/** The home's photo tiles (src/components/content/home-page.tsx): one per method. */
+const HOME_METHODS = 3;
+
+/** The photo tiles' section: three `###` methods, each with a paragraph. */
+function methodProblems(methods: OutlineSection | undefined): string[] {
+  const parts = methods?.parts ?? [];
+  const tiles = parts.filter((part) => paragraphs(part.blocks).length > 0);
+  if (parts.length === HOME_METHODS && tiles.length === HOME_METHODS) {
+    return [];
+  }
+  return [
+    `"## ${methods?.heading.text ?? ""}" needs ${HOME_METHODS} ### methods, each with a paragraph: one per photo tile`,
+  ];
+}
+
+/** A card's section: a `###` with a paragraph and a link to a site page. */
+function cardProblems(
+  section: OutlineSection,
+  knownPaths: Set<string>
+): string[] {
+  const [part] = section.parts;
+  const path = firstLink(part?.blocks ?? [])?.href.split("#")[0] ?? "";
+  if (part && paragraphs(part.blocks).length > 0 && knownPaths.has(path)) {
+    return [];
+  }
+  return [
+    `"## ${section.heading.text}" needs a ### with a paragraph and a link to a page of this site (its card and button)`,
+  ];
+}
+
+/**
+ * What the home lays out from its text (home-page.tsx), as problems: two
+ * paragraphs before the first `##` (the hero's line, the statement), the
+ * photo tiles' methods under the first `##`, a card under each other one.
+ */
+function homeProblems(blocks: Block[], knownPaths: Set<string>): string[] {
+  const { intro, sections } = outline(blocks);
+  const [methods, ...cards] = sections;
+  const introProblems =
+    paragraphs(intro).length === 2
+      ? []
+      : [
+          "write two paragraphs before the first ## (the hero's line, then the statement)",
+        ];
+  return [
+    ...introProblems,
+    ...methodProblems(methods),
+    ...cards.flatMap((section) => cardProblems(section, knownPaths)),
+  ];
+}
+
 function checkBody(
   file: string,
   blocks: Block[],
@@ -166,6 +224,11 @@ function checkBody(
   knownPaths: Set<string>,
   problems: string[]
 ) {
+  if (source.id === "inicio") {
+    for (const problem of homeProblems(blocks, knownPaths)) {
+      problems.push(`${file}: ${problem}`);
+    }
+  }
   const titles = sectionTitles(blocks);
   for (const section of source.sections) {
     if (!titles.some((title) => sameHeading(title, section))) {

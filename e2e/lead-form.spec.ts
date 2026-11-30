@@ -235,7 +235,12 @@ test("Turnstile loads only on a page with the form", async ({ page }) => {
   expect(requests).toEqual([]);
   await page.goto("/contacto", { waitUntil: "load" });
   // A build without VITE_TURNSTILE_SITE_KEY renders no widget at all.
-  const widget = (await page.locator("[data-turnstile]").count()) > 0;
+  const turnstile = page.locator("[data-turnstile]");
+  const widget = (await turnstile.count()) > 0;
+  // The widget loads as it nears the screen (use-turnstile.ts), and on
+  // /contacto it sits under the photo hero: scroll toward it, as a visitor
+  // does. Nothing to scroll to without a widget.
+  await turnstile.evaluateAll((nodes) => nodes.at(0)?.scrollIntoView());
   await expect.poll(() => requests.length > 0).toBe(widget);
 });
 
