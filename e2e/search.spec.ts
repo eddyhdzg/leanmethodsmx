@@ -130,6 +130,11 @@ async function cyclesBackInside(page: Page, key: string) {
   }).toPass({ timeout: CYCLE_MS });
 }
 
+/** TanStack deletes its bootstrap global once the page has hydrated. */
+async function waitForHydration(page: Page) {
+  await page.waitForFunction(() => !("$_TSR" in window));
+}
+
 async function openWithKeys(page: Page, keys: string) {
   await page.keyboard.press(keys);
   // A key can come before hydration (the launcher counts it, React shows it
@@ -228,6 +233,8 @@ test.describe("the search palette", () => {
   }) => {
     await page.setViewportSize(PHONE);
     await page.goto("/");
+    // The hamburger, unlike the search triggers, only answers once hydrated.
+    await waitForHydration(page);
     await page.getByRole("button", { name: "Abrir menú" }).click();
     const menu = page.getByRole("dialog", { name: "Menú" });
     await menu.getByRole("button", { name: "Buscar" }).click();
@@ -329,6 +336,9 @@ test.describe("the search palette", () => {
       await context.grantPermissions(["clipboard-read", "clipboard-write"]);
       await page.setViewportSize(DESKTOP);
       await page.goto("/");
+      // On a slow preview the shortcut once came before the launcher was
+      // listening: no palette chunk was ever fetched.
+      await waitForHydration(page);
       await openWithKeys(page, "Control+k");
       await page.getByRole("combobox").fill("copiar");
       const copy = palette(page).getByRole("option", { name: COPY_EMAIL });

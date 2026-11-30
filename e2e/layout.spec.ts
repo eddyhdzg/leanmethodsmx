@@ -46,6 +46,9 @@ function bodyBackground(page: Page) {
 async function openMenu(page: Page) {
   await page.setViewportSize(PHONE);
   await page.goto("/");
+  // A tap before hydration reaches no handler and the menu never opens: a
+  // slow preview lost one that way (its trace fetched no menu chunk).
+  await waitForHydration(page);
   await page.getByRole("button", { name: MENU }).click();
   const menu = page.getByRole("dialog", { name: "Menú" });
   await expect(menu).toBeVisible();

@@ -73,6 +73,7 @@ Found by the audit, left for a decision or a later PR:
 - After a menu link navigates, focus returns to the hamburger, not to the new page's content; the Sheet's close button is the last Tab stop but drawn top right.
 - The magic-link sign-in checks its Turnstile token without the widget's action, unlike the lead form.
 - A Doc link to an old WordPress upload (`/wp-content/...`) fails the sync with a message that does not say why.
+- A tap on the hamburger before the page hydrates is lost (the search triggers are counted from module load; the menu's is not). On a slow preview, an e2e test that tapped it right after the page loaded was flaky; the tests now wait for hydration first.
 
 ## Re-run it
 
