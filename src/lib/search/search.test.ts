@@ -423,3 +423,26 @@ describe("agentMeta", () => {
     );
   });
 });
+
+describe("the program table's entry (content/program-matrix.json)", () => {
+  // The site's own index, as the build makes it.
+  const site = buildSearchIndex(readContent(), "es", LABELS, BUILT);
+  const TABLE = "Programas: qué fases cubre cada certificación";
+
+  it.each(["upgrade", "yellow belt lean", "matriz"])(
+    "answers ?q=%s",
+    (query) => {
+      expect(titles(site, query)).toContain(TABLE);
+    }
+  );
+
+  it("leads to ¿Qué programa elegir? and reads the table out", () => {
+    const doc = site.docs.find((d) => d.title === TABLE);
+    expect(doc?.path).toBe("/entrenamiento/que-programa-elegir");
+    expect(doc?.snippet).toContain("Upgrade GB to BB: Avanzado: Definición");
+  });
+
+  it("is left out of an index without the table's page", () => {
+    expect(INDEX.docs.map((d) => d.title)).not.toContain(TABLE);
+  });
+});

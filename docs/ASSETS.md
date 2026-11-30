@@ -40,6 +40,11 @@ node scripts/shrink-photos.ts <source> src/assets/fotos/<page>/<name>.jpg
   1.75x, Lighthouse's, picks) and take `quality` 30 to 40. To show part of a
   photo, crop it at build (`aspect=32:15&position=top`), never with CSS
   over the whole file.
+- A diagram or a table drawn as an image, shown smaller than its natural
+  size (not a photo), goes through `ZoomableImage`
+  (`src/components/content/zoomable-image.tsx`): import its full size too,
+  `?w=<natural>&lightbox` (one WebP at quality 90 and its size), which loads
+  only when a visitor opens it.
 - Content photos get an `alt` from `messages/*.json` or the page's content,
   in the language of the text around it; a decorative band gets `alt=""`.
 - Add a row here.
@@ -53,7 +58,7 @@ node scripts/shrink-photos.ts <source> src/assets/fotos/<page>/<name>.jpg
 | `hero-consultoria.jpg` | https://leanmethods.com.mx/wp-content/uploads/2023/03/LeanMethodsMain.png | 1600 x 762 | Home hero (the MX one; US original: `TrainingLoginScreen1.png`, 1936 x 922) |
 | `planeacion-estrategica.png` | https://leanmethods.com.mx/wp-content/uploads/2024/03/planeacion8-1-1024x1019-1.png | 1024 x 1019 | Home tile. The frosted lower half is in the photo: the Consultoría band beside "Planeación Estratégica" crops it at build to the 480 rows above it |
 | `innovacion-y-diseno.png` | https://leanmethods.com.mx/wp-content/uploads/2024/03/Picture4-1024x1019-1.png | 1024 x 1019 | Home tile, same; cropped the same in the Consultoría band |
-| `lean-six-sigma.png` | https://leanmethods.com.mx/wp-content/uploads/2024/03/Picture6-1024x1018-1.png | 1024 x 1018 | Home tile, same; cropped the same in the Consultoría band |
+| `lean-six-sigma.png` | https://leanmethods.com.mx/wp-content/uploads/2024/03/Picture6-1024x1018-1.png | 1024 x 1018 | Home tile, same. /consultoria no longer shows it: its Lean Six Sigma block was the home's copy (brief 09 C3) |
 | `banda-servicios.jpg` | https://leanmethods.com/wp-content/uploads/2022/05/successful-team-2021-09-01-09-41-25-utc1.png | 1932 x 571 | Band behind the Entrenamiento and Consultoría cards. Sharper than the MX copy (`successful-team-1024x303-1.png`) |
 | `banda-metodologias.jpg` | https://leanmethods.com/wp-content/uploads/2022/05/AdobeStock_2556631881.png | 2033 x 631 | "Metodologías que funcionan" band. The 18 px transparent strip on its left edge was cut off |
 | `banda-contacto.jpg` | https://leanmethods.com/wp-content/uploads/2022/05/smiling-engineers-shaking-hands-together-in-a-ship-2021-08-26-17-26-25-utc1.png | 1935 x 785 | US home call-to-action band |
@@ -77,29 +82,34 @@ node scripts/shrink-photos.ts <source> src/assets/fotos/<page>/<name>.jpg
 
 | File | Source | Original | Notes |
 | --- | --- | --- | --- |
-| `hero-entrenamiento.jpg` | https://leanmethods.com/wp-content/uploads/2022/05/ConferenceRoomEdited1.png | 1920 x 931 | Conference room with the logo on the screen. Full size of the MX `ConferenceRoomEdited1-1024x497-1.png` |
-| `en-linea.png` | https://leanmethods.com.mx/wp-content/uploads/2024/03/online-course.png | 374 x 175 | Modalidad: en línea |
-| `presencial.jpg` | https://leanmethods.com.mx/wp-content/uploads/2024/03/reunion.png | 745 x 461 | Modalidad: presencial |
-| `fechas-champion.jpg` | https://leanmethods.com.mx/wp-content/uploads/2025/07/Fechas-CH.jpg | 1280 x 720 | Certification card. The belt's name is printed on the photo |
+| `hero-entrenamiento.jpg` | https://leanmethods.com/wp-content/uploads/2022/05/ConferenceRoomEdited1.png | 1920 x 931 | /entrenamiento hero, under the navy veil, and ¿Qué programa elegir?'s (the same files). Conference room with the logo on the screen. Full size of the MX `ConferenceRoomEdited1-1024x497-1.png` |
+| `en-linea.png` | https://leanmethods.com.mx/wp-content/uploads/2024/03/online-course.png | 374 x 175 | Modalidad: en línea. Cropped at build to 350 x 175 (2:1), the shape of the presencial photo beside it; two across even on a phone, since it is this small |
+| `presencial.jpg` | https://leanmethods.com.mx/wp-content/uploads/2024/03/reunion.png | 745 x 461 | Modalidad: presencial. Cropped at build to 2:1 |
+| `fechas-champion.jpg` | https://leanmethods.com.mx/wp-content/uploads/2025/07/Fechas-CH.jpg | 1280 x 720 | Certification card on /entrenamiento and its program page's hero. The belt's name is printed across the photo's middle (42 to 59% of its height): as a hero, PhotoHero's `band` tone lays a solid navy band over it, the page's title on it |
 | `fechas-yellow-belt.jpg` | https://leanmethods.com.mx/wp-content/uploads/2025/07/Fechas-YB.jpg | 1280 x 720 | Same |
 | `fechas-green-belt.jpg` | https://leanmethods.com.mx/wp-content/uploads/2024/03/Fechas-GB.jpg | 1280 x 720 | Same |
-| `fechas-black-belt.jpg` | https://leanmethods.com.mx/wp-content/uploads/2024/03/Fechas-BB-1024x576-1.jpg | 1024 x 576 | Same |
+| `fechas-black-belt.jpg` | https://leanmethods.com.mx/wp-content/uploads/2024/03/Fechas-BB-1024x576-1.jpg | 1024 x 576 | Same, for Black Belt and for Upgrade a Black Belt, which has no photo of its own (`src/components/content/belt-photo.ts`) |
 | `fechas-master-black-belt.jpg` | https://leanmethods.com.mx/wp-content/uploads/2025/07/Fechas-MBB.jpg | 1280 x 720 | Same |
-| `banner-fechas.jpg` | https://leanmethods.com.mx/wp-content/uploads/2024/03/banner-fechas-1024x682-1.jpg | 1024 x 682 | Cohort card photo |
-| `banner-fechas-4.jpg` | https://leanmethods.com.mx/wp-content/uploads/2024/03/banner-fechas4-1024x452-1.png | 1024 x 452 | Cohort card photo, a crop of the contact hero |
-| `programas.jpg` | https://leanmethods.com.mx/wp-content/uploads/2025/04/programas.jpg | 796 x 900 | Belt matrix, a table drawn as an image: it needs a text alternative |
+| `conferencia.jpg` | https://leanmethods.com.mx/wp-content/uploads/2024/03/conference.png | 740 x 382 | "Próximos entrenamientos" on /entrenamiento, the MX card's photo |
+| `programas.jpg` | https://leanmethods.com.mx/wp-content/uploads/2025/04/programas.jpg | 796 x 900 | The MX program table, a table drawn as an image. The pages write the table out (`content/program-matrix.json`); "Ver imagen original" opens this drawing in the lightbox (`?w=796&lightbox`), its alt text (`training_programs_alt`) reading it out |
+
+### `que-programa-elegir/`
+
+| File | Source | Original | Notes |
+| --- | --- | --- | --- |
+| `certificacion-lean-seis-sigma.jpg` | https://leanmethods.com.mx/wp-content/uploads/2016/06/6sigma-formato.jpg | 960 x 720 | "Certificación Internacional Lean Seis Sigma", the MX diagram of the levels. Shown at up to 640 px, AVIF and WebP at quality 80 for its small text; a tap opens it full size (`?w=960&lightbox`, ZoomableImage) |
 
 ### `contacto/`
 
 | File | Source | Original | Notes |
 | --- | --- | --- | --- |
-| `hero-contacto.jpg` | https://leanmethods.com/wp-content/uploads/2022/05/AdobeStock_4746763571.png | 1920 x 848 | "Ready to see what's possible?" hero (MX contact has none) |
+| `hero-contacto.jpg` | https://leanmethods.com/wp-content/uploads/2022/05/AdobeStock_4746763571.png | 1920 x 848 | "Ready to see what's possible?" hero (MX contact has none), and the calendar's (the same files): the MX dates page bannered a 1024 px crop of it, `banner-fechas4-1024x452-1.png` |
 
 ### `consultoria/`
 
 | File | Source | Original | Notes |
 | --- | --- | --- | --- |
-| `hero-consultoria.jpg` | https://leanmethods.com/wp-content/uploads/2022/02/hero-image.jpg | 1783 x 1358 | US consulting hero |
+| `hero-consultoria.jpg` | https://leanmethods.com/wp-content/uploads/2022/02/hero-image.jpg | 1783 x 1358 | US consulting hero, on /consultoria and Planeación estratégica (the same files) |
 | `banda-equipo.png` | https://leanmethods.com/wp-content/uploads/2022/05/SMworking-as-a-team-2021-09-01-18-21-28-utc1.png | 1920 x 828 | US consulting band. The whole photo is 21% opaque, a faded band |
 | `profesionista.jpg` | https://leanmethods.com/wp-content/uploads/2022/05/business-professional-at-work-2021-08-28-16-49-02-utc.png | 1304 x 822 | Full size of the MX `business-professional-1024x645-1.png`. The "Todo es posible" band, as on the US page |
 | `joven-ejecutivo.png` | https://leanmethods.com.mx/wp-content/uploads/2024/03/young-business-man-1024x415-1.png | 1024 x 415 | Double exposure, fading at the bottom edge |

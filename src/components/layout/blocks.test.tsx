@@ -1,8 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { greenBelt } from "@/content/fixtures";
 import { LogoStrip } from "./logo-strip";
-import { ProgramCard } from "./program-card";
 import { ResponsiveImage } from "./responsive-image";
 
 // What `import photo from "./aula.jpg?w=640;1280&picture"` resolves to.
@@ -41,15 +39,17 @@ describe("ResponsiveImage", () => {
     );
     expect(html).toContain('fetchPriority="high"');
     expect(html).toContain('loading="eager"');
+    // Decoded with the frame that first paints it.
+    expect(html).toContain('decoding="sync"');
   });
-});
 
-describe("ProgramCard", () => {
-  it("shows the name, the hours and the modalities in Spanish", () => {
-    const html = renderToStaticMarkup(<ProgramCard program={greenBelt} />);
-    expect(html).toContain("Green Belt</h3>");
-    expect(html).toContain("54 horas");
-    expect(html).toContain("En línea");
+  it("loads an image above the fold that is not the LCP eagerly, at low priority", () => {
+    const html = renderToStaticMarkup(
+      <ResponsiveImage alt="Un aula" eager source={PHOTO} />
+    );
+    expect(html).toContain('loading="eager"');
+    expect(html).toContain('fetchPriority="low"');
+    expect(html).toContain('decoding="async"');
   });
 });
 

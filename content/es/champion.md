@@ -1,7 +1,7 @@
 ---
-title: Certificación Champion
+title: Lean Six Sigma Champion
 description: Certificación Champion Lean Six Sigma: el líder estratégico que impulsa la metodología desde la dirección y alinea los proyectos con los objetivos del negocio.
-updated: 2026-11-29
+updated: 2026-11-30
 ---
 **Champion** es un líder estratégico dentro de la organización, responsable de impulsar y respaldar la implementación de la metodología Lean Six Sigma desde una perspectiva directiva. Actúa como el vínculo entre la alta dirección y los equipos de mejora, asegurando que los proyectos estén alineados con los objetivos estratégicos del negocio.
 
@@ -23,7 +23,7 @@ Esta formación está orientada a proveer herramientas y “know-how” para:
 
 - Material digital del programa en español con licencia de Lean Methods Group.
 
-## Contenidos por módulo
+## Contenidos del Módulo
 
 - Introducción a Lean Seis Sigma e Innovación para Champions.
 - Descripción de Roles (Champions, BB, GB, Dueños de Proceso, etc.).

@@ -10,7 +10,7 @@ import { Logo } from "./logo";
 import { NAV_LINKS } from "./nav-links";
 
 const LINK =
-  "focus-visible:ring-ring inline-flex min-h-11 items-center gap-2 rounded-md px-3 text-sm outline-none focus-visible:ring-3 [&_svg]:size-4 [&_svg]:shrink-0";
+  "focus-visible:ring-ring inline-flex min-h-11 items-center gap-2 rounded-md px-3 text-sm focus-visible:outline-hidden focus-visible:ring-3 [&_svg]:size-4 [&_svg]:shrink-0";
 const GRAY_LINK = cn(LINK, "text-muted-foreground hover:text-foreground");
 const BLUE_LINK = cn(
   LINK,
@@ -34,7 +34,7 @@ export function Footer({
       <Container className="flex flex-col gap-8 pt-14 pb-8 md:flex-row md:justify-between">
         <div className="flex flex-col gap-6">
           <Link
-            className="focus-visible:ring-ring flex min-h-11 self-start rounded-md outline-none focus-visible:ring-3"
+            className="focus-visible:ring-ring flex min-h-11 self-start rounded-md focus-visible:ring-3 focus-visible:outline-hidden"
             to="/"
           >
             <Logo className="h-auto w-40" />

@@ -144,9 +144,18 @@ describe("the pages laid out by section (content/es)", () => {
         "cada-problema-requiere-una-solucion-a-la-medida",
         "planeacion-estrategica",
         "innovacion-y-diseno",
-        "lean-six-sigma",
         "todo-es-posible",
       ])
     );
+    // Brief 09 C3: the home's Lean Six Sigma block is not on the MX page.
+    expect(ids("consultoria")).not.toContain("lean-six-sigma");
+    // training-page.tsx and choose-program-page.tsx.
+    expect(ids("entrenamiento")).toEqual(
+      expect.arrayContaining([
+        "conviertete-en-un-profesionista-de-alto-valor",
+        "modalidades",
+      ])
+    );
+    expect(ids("que-programa-elegir")[0]).toBe("programas");
   });
 });

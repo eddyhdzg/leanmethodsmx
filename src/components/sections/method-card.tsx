@@ -35,7 +35,7 @@ export function MethodCard({
       </h3>
       <p className="text-muted-foreground max-w-xs">{body}</p>
       <Link
-        className="font-display text-ink hover:text-ink-strong focus-visible:ring-ring inline-flex min-h-11 items-center gap-1 rounded-md px-2 text-xl italic outline-none focus-visible:ring-3"
+        className="font-display text-ink hover:text-ink-strong focus-visible:ring-ring inline-flex min-h-11 items-center gap-1 rounded-md px-2 text-xl italic focus-visible:ring-3 focus-visible:outline-hidden"
         to={to}
       >
         {cta}

@@ -1,8 +1,9 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "@playwright/test";
-import type { Block, Inline, ListItem } from "../src/content/markdown";
+import type { Block } from "../src/content/markdown";
 import { readContent } from "../src/content/read-content";
 import { splitSections } from "../src/content/sections";
+import { squash, textRuns } from "./page-text";
 
 // Brief 07 section D for /quienes-somos and /consultoria: each page laid out
 // in bands from its own content, in both sites' order, every word of its
@@ -12,7 +13,6 @@ import { splitSections } from "../src/content/sections";
 const content = readContent();
 const PHONE = { width: 390, height: 844 };
 const DESKTOP = { width: 1280, height: 800 };
-const WHITESPACE = /\s+/gu;
 /** `--brand-navy` (#116498): a navy band on light. */
 const NAVY = "rgb(17, 100, 152)";
 // messages/es.json: the pre-footer, the clients and testimonials titles,
@@ -27,38 +27,12 @@ const METHODS = [
   "Gestión diaria",
 ];
 
-const squash = (text: string) => text.replace(WHITESPACE, " ").trim();
-
 function blocksOf(id: string): Block[] {
   const page = content.pages.find((p) => p.id === id && p.locale === "es");
   if (!page) {
     throw new Error(`content/es/${id}.md is missing`);
   }
   return page.blocks;
-}
-
-/** Each run of text, a link's or a bold figure's apart from the rest. */
-function runs(nodes: Inline[]): string[] {
-  return nodes.flatMap((node) =>
-    node.type === "text" ? [node.value] : runs(node.children)
-  );
-}
-
-/** A list item's runs and its sub-items', at any depth. */
-function itemRuns(items: ListItem[]): string[] {
-  return items.flatMap((item) => [
-    ...runs(item.children),
-    ...itemRuns(item.items),
-  ]);
-}
-
-function textRuns(blocks: Block[]): string[] {
-  return blocks
-    .flatMap((block) =>
-      block.type === "list" ? itemRuns(block.items) : runs(block.children)
-    )
-    .map(squash)
-    .filter(Boolean);
 }
 
 /** The page's `##` and `###` titles from its Markdown, by heading id. */
@@ -261,5 +235,5 @@ test("/consultoria runs the opening, the four method icons, then each service be
       return photo && title && photo.left < title.left ? "left" : "right";
     })
   );
-  expect(sides).toEqual(["left", "right", "left", "right"]);
+  expect(sides).toEqual(["left", "right", "left"]);
 });

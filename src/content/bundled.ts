@@ -3,7 +3,14 @@ import { notFound } from "@tanstack/react-router";
 import { upcomingCohorts } from "./cohort";
 import type { Content, PageContent } from "./load";
 import { loadContent } from "./load";
-import type { Cohort, Locale, Program, Testimonial } from "./schema";
+import type {
+  Cohort,
+  Locale,
+  Program,
+  ProgramMatrix,
+  Stat,
+  Testimonial,
+} from "./schema";
 
 /**
  * `content/**`, inlined into the Worker at build and validated once. Server
@@ -32,8 +39,12 @@ interface Crumb {
 /** What a page renders: its text plus the data its blocks list. */
 export interface PageData {
   cohorts: Cohort[];
+  /** Which phases each program covers (/entrenamiento, ¿Qué programa elegir?). */
+  matrix: ProgramMatrix;
   page: PageContent;
   programs: Program[];
+  /** This page's figures (content/stats.json), none for most pages. */
+  stats: Stat[];
   testimonials: Testimonial[];
   /** The pages between home and this one, for its breadcrumbs. */
   trail: Crumb[];
@@ -42,6 +53,11 @@ export interface PageData {
 /** Every page `content/` holds, in each locale it has (the agent files). */
 export function contentPages(): PageContent[] {
   return content.pages;
+}
+
+/** Which phases each program covers (content/program-matrix.json). */
+export function programMatrix(): ProgramMatrix {
+  return content.matrix;
 }
 
 /** The first page that matches, in `locale` or else in Spanish. */
@@ -77,6 +93,8 @@ export function pageData(id: string, locale: Locale, now: Date): PageData {
     page,
     programs: content.programs,
     cohorts: upcomingCohorts(content.cohorts, now),
+    matrix: content.matrix,
+    stats: content.stats[page.id] ?? [],
     testimonials: content.testimonials,
     trail: trail(page.path, locale),
   };

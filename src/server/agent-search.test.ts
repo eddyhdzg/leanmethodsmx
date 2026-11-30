@@ -255,6 +255,10 @@ const day = (value: string) => DAY.format(new Date(`${value}T00:00:00Z`));
 const ES: { locale: Locale } = { locale: "es" };
 const LABELS: IndexLabels = {
   hours: (hours) => m.program_hours({ hours }, ES),
+  matrix: {
+    title: m.matrix_search_title({}, ES),
+    words: m.matrix_search_words({}, ES),
+  },
   modality: {
     online: m.modality_online({}, ES),
     "in-person": m.modality_in_person({}, ES),

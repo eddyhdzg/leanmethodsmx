@@ -14,6 +14,7 @@ One index, two ways in (brief 03):
 - The matched text is normalized (lowercase, NFD with the diacritics stripped, [`src/lib/search/normalize.ts`](../src/lib/search/normalize.ts)), so `planeacion` finds "Planeación estratégica".
 - Ranking ([`src/lib/search/score.ts`](../src/lib/search/score.ts)): a word in the title weighs 3, in a heading 2, anywhere else 1, and the start of a word counts three quarters. Every query word must match, unless no result has them all. A cohort drops out the day after its last class in Monterrey, even from an index built before.
 - `/admin`, `/api` and everything under them are never indexed and never returned (`isPublicPath`), tested on both sides.
+- The program table (`content/program-matrix.json`, brief 09) is an entry of its own, "Programas: qué fases cubre cada certificación", leading to ¿Qué programa elegir?: each program's covered phases are its text, so `upgrade`, `yellow belt lean` and `matriz` find it.
 - Budget: under 30 KB gzipped per locale, asserted by a unit test on the real content.
 
 ## The palette

@@ -32,7 +32,7 @@ const PROGRAMAS = [
 ];
 
 describe("programsFromSheet", () => {
-  it("reads hours, modalities and modules (Green Belt: 54 h, en línea)", () => {
+  it("reads hours, modalities and modules (Green Belt: 54 h, en línea), never the old resumen", () => {
     const { data, problems } = programsFromSheet(PROGRAMAS);
     expect(problems).toEqual([]);
     expect(data).toEqual([
@@ -42,7 +42,6 @@ describe("programsFromSheet", () => {
         hours: 54,
         modalities: ["online"],
         modules: 4,
-        summary: "Proyectos de mejora.",
       },
       {
         slug: "black-belt",
@@ -50,18 +49,17 @@ describe("programsFromSheet", () => {
         hours: 192,
         modalities: ["in-person", "online"],
         modules: null,
-        summary: "Expertos.",
       },
     ]);
   });
 
   it("names a missing column and a modality it does not know", () => {
     const { problems } = programsFromSheet([
-      ["slug", "programa", "horas", "modalidades"],
-      ["green-belt", "Green Belt", 54, "A distancia"],
+      ["slug", "programa", "modalidades"],
+      ["green-belt", "Green Belt", "A distancia"],
     ]);
     expect(problems).toEqual([
-      'Sheet tab Programas: missing the column "resumen"',
+      'Sheet tab Programas: missing the column "horas"',
       'Sheet tab Programas, row 2: modalidades "A distancia" must be En línea, Presencial or Híbrido',
     ]);
   });

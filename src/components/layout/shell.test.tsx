@@ -18,6 +18,11 @@ const HOME_IS_CURRENT = /<a [^>]*href="\/"[^>]*aria-current="page"/u;
 const CTA_TITLE =
   /<h2 class="font-title-caps[^"]*">¿Listo para resolverlo\?<\/h2>/u;
 const LOGO_IN_FOOTER = /<footer.*?<svg[^>]*role="img"/u;
+/** The language switch while English is off: a muted, inert button. */
+const LANGUAGE_SOON =
+  /<button aria-disabled="true" aria-label="EN, English, coming soon"[^>]*>EN<\/button>/u;
+/** Any link to an English page. */
+const EN_HREF = /href="\/en(?:\/|")/u;
 /** The prerendered hamburger is off: no handler would hear a tap yet. */
 const HAMBURGER_OFF = /<button aria-expanded="false"[^>]*disabled=""/u;
 
@@ -66,6 +71,21 @@ describe("Header", () => {
     ]);
     expect(classesOf(out, "ul")).toContain("justify-evenly");
     expect(out.match(DESKTOP_NAV)?.[0]).toMatch(HOME_IS_CURRENT);
+  });
+
+  it("with English off, shows the language switch disabled between search and the theme, and no /en link (brief 08)", async () => {
+    const out = await renderAt("/entrenamiento/green-belt", <Header />);
+    const control = LANGUAGE_SOON.exec(out)?.[0] ?? "";
+    expect(control).toContain('aria-disabled="true"');
+    expect(control).toContain('lang="en"');
+    expect(control).toContain(">EN</button>");
+    expect(control).toContain("hidden lg:inline-flex");
+    expect(out).not.toMatch(EN_HREF);
+    // Search, then the language, then the theme.
+    expect(out.indexOf(">EN</button>")).toBeGreaterThan(out.indexOf("Buscar"));
+    expect(out.indexOf(">EN</button>")).toBeLessThan(
+      out.indexOf("Tema oscuro")
+    );
   });
 
   it("below 1024 px, keeps the hamburger and moves the theme into it", async () => {

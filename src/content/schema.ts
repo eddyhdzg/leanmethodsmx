@@ -7,7 +7,7 @@ import { z } from "zod";
  * `scripts/sync-content.ts`.
  *
  * Field names are English; the Sheet's Spanish columns map onto them in the
- * sync (Programas: slug, programa, horas, modalidades, módulos, resumen;
+ * sync (Programas: slug, programa, horas, modalidades, módulos;
  * Fechas: programa, horas, formato, inicio, fin, ciudad, modalidad, estado;
  * Testimonios: nombre, puesto, empresa, texto, foto_url). `notas` and `fuente`
  * stay in the Sheet.
@@ -56,14 +56,94 @@ export const PageSchema = z.strictObject({
   updated: CalendarDateSchema,
 });
 
-export const ProgramSchema = z.strictObject({
+/** A program as content/programs.json (the Sheet's Programas tab) holds it. */
+export const ProgramFileSchema = z.strictObject({
   slug: SlugSchema,
   name: Text,
   hours: z.number().int().positive(),
   modalities: z.array(ModalitySchema).min(1),
   /** How many modules the program has, when the Sheet says (`módulos`). */
   modules: z.number().int().positive().nullable().default(null),
-  summary: Text,
+});
+
+/**
+ * A program as pages show it: its `summary` is the first sentence of its own
+ * page (load.ts), so a card and the page it opens never disagree.
+ */
+export const ProgramSchema = ProgramFileSchema.extend({ summary: Text });
+
+/** A figure and its label, as a StatRow shows them: `10,521` Black Belts. */
+export const StatSchema = z.strictObject({ value: Text, label: Text });
+
+/** content/stats.json: a page's figures by page id, edited by hand. */
+export const StatsSchema = z.record(SlugSchema, z.array(StatSchema).min(1));
+
+/**
+ * content/program-matrix.json: which phases of which level each program
+ * covers, drawn as a table on /entrenamiento and ¿Qué programa elegir? (the
+ * MX `programas.jpg`, 2025). `labels` are its column headers, as the MX
+ * table prints them; `all` is every phase of that level.
+ */
+export const ProgramMatrixSchema = z
+  .strictObject({
+    programs: z.array(SlugSchema).min(1),
+    labels: z.record(SlugSchema, Text),
+    levels: z.array(z.strictObject({ id: SlugSchema, label: Text })).min(1),
+    phases: z.array(Text).min(1),
+    covers: z.record(
+      SlugSchema,
+      z.record(SlugSchema, z.union([z.literal("all"), z.array(Text).min(1)]))
+    ),
+  })
+  .superRefine((matrix, context) => {
+    const programs = new Set(matrix.programs);
+    const levels = new Set(matrix.levels.map((level) => level.id));
+    const phases = new Set(matrix.phases);
+    for (const slug of matrix.programs) {
+      if (!matrix.labels[slug]) {
+        context.addIssue({
+          code: "custom",
+          message: `no column label for "${slug}"`,
+          path: ["labels", slug],
+        });
+      }
+    }
+    for (const [slug, cover] of Object.entries(matrix.covers)) {
+      if (!programs.has(slug)) {
+        context.addIssue({
+          code: "custom",
+          message: `"${slug}" is not in programs`,
+          path: ["covers", slug],
+        });
+      }
+      for (const [level, covered] of Object.entries(cover)) {
+        const unknown = [
+          ...(levels.has(level) ? [] : [`level "${level}"`]),
+          ...(covered === "all" ? [] : covered)
+            .filter((phase) => !phases.has(phase))
+            .map((phase) => `phase "${phase}"`),
+        ];
+        if (unknown.length > 0) {
+          context.addIssue({
+            code: "custom",
+            message: `unknown ${unknown.join(", ")}`,
+            path: ["covers", slug, level],
+          });
+        }
+      }
+    }
+  });
+
+/**
+ * A file in content/fixes/: corrections to one page's MX text, held back
+ * until `enabled` (a fact the owner still has to confirm). Each `mx` must
+ * appear on the page exactly once, on or off, so the text cannot drift from
+ * the fix unnoticed; on, each becomes its `fixed` text at build.
+ */
+export const FixSetSchema = z.strictObject({
+  enabled: z.boolean(),
+  page: SlugSchema,
+  fixes: z.array(z.strictObject({ id: Text, mx: Text, fixed: Text })).min(1),
 });
 
 export const CohortSchema = z
@@ -154,7 +234,11 @@ export const SourcesSchema = z.strictObject({
 export type Locale = z.infer<typeof LocaleSchema>;
 export type Modality = z.infer<typeof ModalitySchema>;
 export type Page = z.infer<typeof PageSchema>;
+export type ProgramFile = z.infer<typeof ProgramFileSchema>;
 export type Program = z.infer<typeof ProgramSchema>;
+export type Stat = z.infer<typeof StatSchema>;
+export type ProgramMatrix = z.infer<typeof ProgramMatrixSchema>;
+export type FixSet = z.infer<typeof FixSetSchema>;
 export type Cohort = z.infer<typeof CohortSchema>;
 export type Testimonial = z.infer<typeof TestimonialSchema>;
 export type Contact = z.infer<typeof ContactSchema>;

@@ -1,7 +1,7 @@
 ---
-title: Certificación Master Black Belt
+title: Lean Six Sigma Master Black Belt
 description: Certificación Lean Six Sigma Master Black Belt para Black Belts certificados. Características, material, contenidos por módulo, requisitos y prerrequisitos.
-updated: 2026-11-29
+updated: 2026-11-30
 ---
 **Master Black Belt** es un líder estratégico y formador experto en la metodología Lean Six Sigma, con un dominio profundo de herramientas estadísticas avanzadas, gestión del cambio y liderazgo organizacional. Está capacitado para desarrollar la visión y dirección de los programas de mejora continua a nivel empresarial, entrenar y asesorar a Black Belts y Green Belts, y garantizar la alineación de los proyectos con los objetivos estratégicos de la organización. Su enfoque está centrado en impulsar una cultura de excelencia operativa sostenible mediante la estandarización de prácticas, la gestión de portafolios de mejora y la toma de decisiones basada en datos.
 
@@ -53,18 +53,18 @@ Si su objetivo es impulsar una transformación organizacional sostenida, consoli
   - Definición de Contradicciones Técnicas
   - Principios de Inventiva y Parámetros de Altshuller
   - Matriz de Contradicciones
-  - Replanteamiento de Problemas/Proyectos en base a CT
+  - Replanteamiento de Problemas/Proyectos con base en CT
   - Contradicciones Físicas y Principios de separación
-  - Replanteamiento de Problemas/Proyectos en base a CT y CF
+  - Replanteamiento de Problemas/Proyectos con base en CT y CF
   - Operadores Tamaño-Tiempo-Costo
   - Modelación de Hombrecillos Inteligentes
   - Análisis Funcional y Matriz Morfológica
-  - Planteamiento de soluciones en base a Matriz Morfológica y Principios de Inventiva
+  - Planteamiento de soluciones con base en Matriz Morfológica y Principios de Inventiva
   - Diagramas SUH
   - Uso de software TRIZ: IWB
-  - Replanteamiento de Problemas/Proyectos en base a IWB
+  - Replanteamiento de Problemas/Proyectos con base en IWB
   - Matriz Morfológica-IWB
-  - Trabajo en Problemas/Proyectos en base a IWB
+  - Trabajo en Problemas/Proyectos con base en IWB
   - Evaluación y presentación de soluciones con Matriz de Pugh
   - Dinámica sobre cómo desplegar uso de TRIZ en las empresas
 - Módulo Transactional Tool Master

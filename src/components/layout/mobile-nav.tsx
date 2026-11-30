@@ -42,7 +42,7 @@ export function MobileNav({
             {NAV_LINKS.map((link) => (
               <li key={link.to}>
                 <Link
-                  className="font-ui hover:bg-muted focus-visible:ring-ring aria-[current=page]:text-primary flex min-h-12 items-center rounded-md px-3 text-lg font-medium outline-none focus-visible:ring-3 aria-[current=page]:underline aria-[current=page]:decoration-2 aria-[current=page]:underline-offset-8"
+                  className="font-ui hover:bg-muted focus-visible:ring-ring aria-[current=page]:text-primary flex min-h-12 items-center rounded-md px-3 text-lg font-medium focus-visible:ring-3 focus-visible:outline-hidden aria-[current=page]:underline aria-[current=page]:decoration-2 aria-[current=page]:underline-offset-8"
                   onClick={close}
                   to={link.to}
                 >
@@ -56,9 +56,7 @@ export function MobileNav({
         <div className="flex flex-col gap-1 px-2">
           {/* The menu closes and the palette opens in its place. */}
           <SearchButton className="justify-start" onClick={close} withLabel />
-          {__FEATURE_EN__ ? (
-            <LanguageSwitch className="justify-start" withLabel />
-          ) : null}
+          <LanguageSwitch className="justify-start" withLabel />
           <ThemeToggle className="justify-start" withLabel />
         </div>
       </SheetContent>

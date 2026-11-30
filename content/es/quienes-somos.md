@@ -1,7 +1,7 @@
 ---
 title: Quiénes somos
 description: Conozca el Programa Lean Seis Sigma en asociación con Lean Methods Group: nuestras raíces, trayectoria y principios, y el mensaje del director.
-updated: 2026-11-29
+updated: 2026-11-30
 ---
 Ninguna solución está fuera de su alcance, no importa su giro empresarial.
 
@@ -25,8 +25,8 @@ Por favor no dude en [contactarnos](/contacto) si tiene alguna duda o interés e
 
 ## Nuestra trayectoria
 
-- **1,500+** participantes asesorados en su despliegue de Lean Seis Sigma
-- **300+** empresas con Master Black Belts, Black Belts y Green Belts entrenados en nuestros programas abiertos al público
+- **1,500+** participantes
+- **300+** empresas
 
 ## La solución está dentro de su empresa
 

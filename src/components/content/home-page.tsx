@@ -14,6 +14,7 @@ import type { OutlineSection } from "@/content/markdown";
 import { firstLink, outline, paragraphs, plainText } from "@/content/markdown";
 import type { LoadedPage } from "@/content/page-data";
 import { isPagePath } from "@/i18n/url-patterns";
+import { keepPrerendered } from "@/lib/chunk-reload";
 import type { HeroPhoto } from "@/lib/hero-photo";
 import { HTML_LANG } from "@/lib/i18n";
 import { m } from "@/paraglide/messages.js";
@@ -40,17 +41,22 @@ const belowTheFold = createIsomorphicFn()
   }))
   .client(() => ({
     ClientLogoBand: lazy(() =>
-      import("./client-logos").then((module) => ({
-        default: module.ClientLogoBand,
-      }))
+      import("./client-logos").then(
+        (module) => ({ default: module.ClientLogoBand }),
+        keepPrerendered
+      )
     ),
     Inlines: lazy(() =>
-      import("./markdown").then((module) => ({ default: module.Inlines }))
+      import("./markdown").then(
+        (module) => ({ default: module.Inlines }),
+        keepPrerendered
+      )
     ),
     Testimonials: lazy(() =>
-      import("./testimonials").then((module) => ({
-        default: module.Testimonials,
-      }))
+      import("./testimonials").then(
+        (module) => ({ default: module.Testimonials }),
+        keepPrerendered
+      )
     ),
   }));
 const { ClientLogoBand, Inlines, Testimonials } = belowTheFold();
@@ -183,7 +189,9 @@ function MethodTiles({
         {methods.heading.text}
       </h2>
       <Container>
-        <ul className="grid gap-6 md:grid-cols-3">
+        {/* Three across from 1024 px: at 768 px each would be 224 px, its
+            panel burying the photo. Below, one column of 448 px tiles. */}
+        <ul className="mx-auto grid max-w-md gap-6 lg:max-w-none lg:grid-cols-3">
           {methods.parts.flatMap((part, index) => {
             const photo = TILE_PHOTOS[index];
             const [body] = paragraphs(part.blocks);
@@ -191,8 +199,9 @@ function MethodTiles({
               <li key={part.heading.id}>
                 <PhotoTile
                   body={plainText(body)}
-                  // Right under the hero: above the fold at 390 and at 1440.
-                  eager
+                  // Right under the hero: the first is above the fold at 390,
+                  // all three at 1440; the others lazy-load as they near.
+                  eager={index === 0}
                   image={{ alt: photo.alt(), source: photo.source }}
                   lang={lang}
                   title={part.heading.text}

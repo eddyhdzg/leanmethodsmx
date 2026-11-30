@@ -274,6 +274,11 @@ Optional features stay off until their flag is set at build time
 - **English**: `FEATURE_EN=true` serves `/en` and every page under its
   translated slug (`src/i18n/url-patterns.ts`); off, Paraglide compiles no
   English URL, so every `/en` path, `/en/api` included, is the Spanish 404.
+  The header's language switch (between search and the theme, and in the
+  mobile menu) shows either way: off, a muted "EN" button named "English,
+  coming soon" that leads nowhere; on, the link to the page's English slug.
+  CI's `english` job builds with the flag on and runs
+  `e2e/language.spec.ts`, which production never sets.
 - **At M4** (domain move): set `workersDev` and `previewUrls` to `false` and
   add the domain in `cloudflare.config.ts`; the next release applies them
   (step 6 above). Add the domain to `AUTH_ALLOWED_HOSTS`

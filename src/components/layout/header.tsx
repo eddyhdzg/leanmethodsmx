@@ -38,8 +38,9 @@ const MobileNav = lazy(
 );
 
 /**
- * From 1024 px, the US header: the logo centered at 180 px, search and the
- * theme at the right of its row, the nav spread evenly on a row beneath.
+ * From 1024 px, the US header: the logo centered at 180 px, search, the
+ * language and the theme at the right of its row, the nav spread evenly on
+ * a row beneath.
  * Below, the logo on the left (144 px) and the hamburger. No bottom border:
  * a page's hero starts right under it.
  */
@@ -48,7 +49,7 @@ export function Header() {
     <header className="bg-background">
       <Container className="flex h-18 items-center gap-1 lg:grid lg:h-auto lg:grid-cols-[1fr_auto_1fr] lg:pt-5">
         <Link
-          className="focus-visible:ring-ring mr-auto flex min-h-11 shrink-0 items-center rounded-md outline-none focus-visible:ring-3 lg:col-start-2 lg:mr-0"
+          className="focus-visible:ring-ring mr-auto flex min-h-11 shrink-0 items-center rounded-md focus-visible:ring-3 focus-visible:outline-hidden lg:col-start-2 lg:mr-0"
           to="/"
         >
           <Logo className="h-auto w-36 lg:w-45" />
@@ -58,9 +59,7 @@ export function Header() {
           {/* Copiar correo only once PUBLIC_CONTACT gives the site an email
               (src/content/contact.ts), as the footer prints it. */}
           <SearchLauncher email={contact?.email ?? null} />
-          {__FEATURE_EN__ ? (
-            <LanguageSwitch className="hidden lg:inline-flex" />
-          ) : null}
+          <LanguageSwitch className="hidden lg:inline-flex" />
           <ThemeToggle className="hidden lg:inline-flex" />
           <MobileMenu />
         </div>
@@ -71,7 +70,7 @@ export function Header() {
             {NAV_LINKS.map((link) => (
               <li key={link.to}>
                 <Link
-                  className="font-ui text-ink hover:text-ink-strong focus-visible:ring-ring aria-[current=page]:text-ink-strong inline-flex h-12 items-center rounded-md px-3 text-base font-medium whitespace-nowrap outline-none focus-visible:ring-3 aria-[current=page]:underline aria-[current=page]:decoration-2 aria-[current=page]:underline-offset-8"
+                  className="font-ui text-ink hover:text-ink-strong focus-visible:ring-ring aria-[current=page]:text-ink-strong inline-flex h-12 items-center rounded-md px-3 text-base font-medium whitespace-nowrap focus-visible:ring-3 focus-visible:outline-hidden aria-[current=page]:underline aria-[current=page]:decoration-2 aria-[current=page]:underline-offset-8"
                   to={link.to}
                 >
                   {link.label()}

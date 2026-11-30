@@ -148,7 +148,7 @@ test("the home's blocks come in the MX order", async ({ page }) => {
 
   // A tile per method, each a photo described in Spanish.
   await expect(
-    tiles.getByRole("listitem").getByRole("heading", { level: 2 })
+    tiles.getByRole("listitem").getByRole("heading", { level: 3 })
   ).toHaveText(methods?.parts.map((part) => part.heading.text) ?? []);
   for (const alt of await tiles
     .locator("img")
@@ -172,12 +172,10 @@ test.describe("the prerendered home, with JavaScript off", () => {
 
   // What a visitor or a crawler without JavaScript gets: the HTML as
   // prerendered, on the desktop and the phone project alike.
-  it("holds the statement inside <main>, no boundary left to fill", async ({
-    page,
-  }) => {
-    const response = await page.goto("/");
+  // No boundary left to fill: the every-page test below.
+  it("holds the statement inside <main>", async ({ page }) => {
+    await page.goto("/");
     await expect(page.getByRole("main").getByText(STATEMENT)).toBeVisible();
-    expect(await response?.text()).not.toMatch(OUT_OF_ORDER);
   });
 });
 
@@ -201,6 +199,33 @@ test("no prerendered page leaves a boundary for a script to fill", async ({
     pages.filter(({ html }) => OUT_OF_ORDER.test(html)).map(({ path }) => path)
   ).toEqual([]);
 });
+
+for (const width of [768, 1024]) {
+  test(`at ${width} px each method tile stays square, its photo above the panel`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/");
+    const tiles = page
+      .getByRole("region", { name: methods?.heading.text })
+      .locator("article");
+    await expect(tiles).toHaveCount(3);
+    const shapes = await tiles.evaluateAll((articles) =>
+      articles.map((article) => {
+        const tile = article.getBoundingClientRect();
+        const panel = article.lastElementChild?.getBoundingClientRect();
+        return {
+          square: Math.abs(tile.height - tile.width) <= 1,
+          // The photo shows above the panel: it covers less than 3/4.
+          photo: panel ? panel.height < tile.height * 0.75 : false,
+        };
+      })
+    );
+    expect(shapes).toEqual(
+      Array.from({ length: 3 }, () => ({ square: true, photo: true }))
+    );
+  });
+}
 
 test("at 1440 the first screen is the logo, the hero photo and the tiles' tops", async ({
   page,

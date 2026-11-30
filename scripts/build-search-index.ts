@@ -30,6 +30,8 @@ const Messages = z.object({
   modality_in_person: z.string(),
   modality_hybrid: z.string(),
   search_cohort_dates: z.string(),
+  matrix_search_title: z.string(),
+  matrix_search_words: z.string(),
 });
 
 /** Fills `{name}` placeholders as Paraglide does for a plain message. */
@@ -58,6 +60,10 @@ export function indexLabels(root: string, locale: Locale): IndexLabels {
   const date = (value: string) => day.format(new Date(`${value}T00:00:00Z`));
   return {
     hours: (hours) => fill(messages.program_hours, { hours: String(hours) }),
+    matrix: {
+      title: messages.matrix_search_title,
+      words: messages.matrix_search_words,
+    },
     modality: {
       online: messages.modality_online,
       "in-person": messages.modality_in_person,

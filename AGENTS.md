@@ -193,15 +193,30 @@ Git and PRs:
 - cmdk's own `Command.Dialog` throws: `vite.config.ts` aliases its Radix
   Dialog to `src/lib/radix-dialog-stub.ts`. Use `CommandDialog` from
   `src/components/ui/command.tsx` (Base UI).
-- Pages sit 6 to 12 KiB under `JS_GATE`, which stays at 150 KiB. Shell
+- Pages sit 3.5 to 11 KiB under `JS_GATE`, which stays at 150 KiB. Shell
   and page code style links and native buttons with `buttonVariants` from
   `src/components/ui/button-variants.ts`; importing `button.tsx` puts Base
   UI's Button in every page's first chunk. Code a page needs only later is
   a dynamic `import()`: the server function (`loadPage`), the palette, the
-  mobile menu and the lead form (`src/components/lazy-lead-form.tsx`, a
-  screen before it scrolls into view). Artwork stays out of JS: the method
-  icons are one SVG sprite drawn with `<use>` (inlined, their paths were 8
-  KiB gzip on /consultoria).
+  mobile menu, the lead form (`src/components/lazy-lead-form.tsx`, a
+  screen before it scrolls into view), the program table and the
+  lightbox. Artwork stays out of JS: the method icons are one SVG sprite
+  drawn with `<use>` (inlined, their paths were 8 KiB gzip on
+  /consultoria). A hero's file names do ride in the first chunk: the
+  route that preloads a hero holds its sets, and route definitions share
+  that chunk (the seven training heroes' names are 0.6 KiB of it).
+- A plain `lazy()` block suspends during the prerender too: React streams it
+  after the footer, hidden until an inline `$RC` script moves it, so without
+  JavaScript it never shows. A block a page loads lazily goes through
+  `createIsomorphicFn` (server: the static import; browser: `lazy()` with
+  `keepPrerendered` from `src/lib/chunk-reload.ts` as its catch), as
+  `lazy-lead-form.tsx` and `home-page.tsx` do.
+  `src/components/content/prerender.test.tsx` and
+  `e2e/page-layouts.spec.ts` fail on a page that leaves a boundary. Take
+  the block's props by `import type`: Start's compiler counts a `typeof`
+  the static import as a use, `verbatimModuleSyntax` then keeps that
+  import in the browser build, and it puts the block's code back on the
+  first load (`e2e/entrenamiento.spec.ts` checks the program table's).
 - A page whose LCP is a photo pays, in Lighthouse's simulation, for every
   request that finishes before that photo paints (the shared JS and fonts
   included); a text LCP counts only render-blocking ones. So a photo hero

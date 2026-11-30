@@ -63,8 +63,13 @@ function classesOf(markup: string, tag: string, attribute = ""): string[] {
   return opening.match(CLASS_ATTRIBUTE)?.groups?.names?.split(" ") ?? [];
 }
 
+/** PhotoTile's panel naming its text's language; an img naming one. */
+const PANEL_LANG = /<div class="[^"]*bg-card\/80[^"]*" lang="es-MX">/u;
+const IMG_LANG = /<img [^>]*lang=/u;
+/** A veil: the one aria-hidden div over a photo. */
+const VEIL_DIV = /<div aria-hidden="true"/gu;
 describe("PhotoHero", () => {
-  const hero = (tone?: "light" | "overlay") =>
+  const hero = (tone?: "light" | "overlay" | "band") =>
     html(
       <PhotoHero
         image={{ alt: "Un hombre mira al horizonte", source: PHOTO }}
@@ -103,11 +108,48 @@ describe("PhotoHero", () => {
     const overlay = hero("overlay");
     const veil = 'aria-hidden="true"';
     expect(classesOf(light, "div", veil)).not.toContain("bg-overlay/60");
-    expect(classesOf(light, "div", veil)).toContain("dark:bg-overlay/70");
     expect(classesOf(overlay, "div", veil)).toContain("bg-overlay/60");
     expect(light).toContain("text-primary");
     expect(overlay).not.toContain("text-primary");
     expect(overlay).toContain("text-band-foreground");
+  });
+
+  it("on dark, keeps one scrim under the text, brightens the photo and never veils it whole", () => {
+    const veil = 'aria-hidden="true"';
+    for (const tone of ["light", "overlay"] as const) {
+      const out = hero(tone);
+      const scrim = classesOf(out, "div", veil);
+      expect(scrim).toContain("dark:scrim-center");
+      // No flat dark veil over the whole photo, and only one veil.
+      expect(scrim.some((name) => name.startsWith("dark:bg-overlay"))).toBe(
+        false
+      );
+      expect(out.match(VEIL_DIV)).toHaveLength(1);
+      expect(classesOf(out, "img")).toContain("dark:brightness-[1.08]");
+      expect(classesOf(out, "h1", "")).not.toEqual([]);
+      expect(out).toContain("dark:text-shadow-lg");
+    }
+    // The band tone's text sits on its solid strip: no veil on dark.
+    expect(classesOf(hero("band"), "div", veil)).toContain(
+      "dark:bg-transparent"
+    );
+  });
+
+  it("sets the title on a solid navy band across the photo, for a printed name to hide behind", () => {
+    const out = hero("band");
+    const strip = classesOf(out, "div", "min-h-[11vw]");
+    for (const name of ["bg-band", "dark:border-t-2", "flex", "items-center"]) {
+      expect(strip).toContain(name);
+    }
+    // Solid: a translucent band let the printed letters show through.
+    expect(strip.some((name) => name.startsWith("bg-band/"))).toBe(false);
+    expect(out.indexOf("min-h-[11vw]")).toBeLessThan(out.indexOf("<h1"));
+    expect(classesOf(out, "div", 'aria-hidden="true"')).toContain(
+      "bg-overlay/30"
+    );
+    // The other tones keep their text on the photo itself.
+    expect(hero("light")).not.toContain("min-h-[11vw]");
+    expect(hero("overlay")).not.toContain("min-h-[11vw]");
   });
 });
 
@@ -150,9 +192,13 @@ describe("Band", () => {
     expect(photo).toContain('alt=""');
     expect(photo).toContain('loading="lazy"');
     expect(classesOf(photo, "div", veil)).toContain("bg-overlay/60");
+    // On dark, one scrim under the text, the photo a little brighter.
+    expect(classesOf(photo, "div", veil)).toContain("dark:scrim-center");
+    expect(classesOf(photo, "img")).toContain("dark:brightness-[1.08]");
+    expect(classesOf(photo, "section")).toContain("dark:text-shadow-lg");
     const bare = html(<Band image={PHOTO} overlay={false} variant="photo" />);
     expect(classesOf(bare, "div", veil)).not.toContain("bg-overlay/60");
-    expect(classesOf(bare, "div", veil)).toContain("dark:bg-overlay/50");
+    expect(classesOf(bare, "div", veil)).not.toContain("dark:scrim-center");
   });
 });
 
@@ -208,8 +254,22 @@ describe("PhotoTile", () => {
       />
     );
     expect(out).toContain('alt="Una mano firma un plan"');
-    expect(out).toContain("Planeación Estratégica</h2>");
-    expect(out).toContain("bg-card/80");
+    expect(out).toContain("Planeación Estratégica</h3>");
+    // The panel covers the photo's own frost (to 52.5% of its height).
+    expect(classesOf(out, "div", "bg-card/80")).toContain("min-h-[53%]");
+  });
+
+  it("names the text's language on its panel, never on the photo", () => {
+    const out = html(
+      <PhotoTile
+        body="Construyendo una estrategia."
+        image={{ alt: "Una mano firma un plan", source: PHOTO }}
+        lang="es-MX"
+        title="Planeación Estratégica"
+      />
+    );
+    expect(out).toMatch(PANEL_LANG);
+    expect(out).not.toMatch(IMG_LANG);
   });
 });
 

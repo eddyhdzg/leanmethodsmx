@@ -1,7 +1,7 @@
 ---
 title: Consultoría
 description: Soluciones de consultoría a la medida para su empresa en Planeación Estratégica, Innovación y Diseño, Lean Six Sigma y Transformación Digital.
-updated: 2026-11-29
+updated: 2026-11-30
 ---
 Moviéndonos juntos en la dirección correcta.
 
@@ -24,14 +24,6 @@ Construyendo una estrategia que esté lista para su ejecución.
 ## Innovación y Diseño
 
 Método sistemático para innovadores procesos de productos y modelos de negocio.
-
-## Lean Six Sigma
-
-Modelo sistemático para la solución de retos (problemas y oportunidades) utilizando en forma integral y complementaria métodos y herramientas de Innovación, Diseño, Lean, Six Sigma y de Industria 4.0.
-
-Brindamos consultoría a directivos para diseñar la estrategia de implementación de la iniciativa Lean Six Sigma y el entrenamiento y certificación de su personal in-company, para la solución de retos con retorno económico.
-
-[Conozca nuestros programas de certificación Lean Six Sigma](/entrenamiento)
 
 ## Todo es posible
 

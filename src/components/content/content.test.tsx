@@ -1,17 +1,24 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { parseMarkdown } from "@/content/markdown";
+import { readContent } from "@/content/read-content";
 import type { Cohort, Program, Testimonial } from "@/content/schema";
-import { initials } from "@/lib/format";
+import { dayAndMonth, initials } from "@/lib/format";
+import { beltPhotoAlt, photoSlug } from "./belt-photo";
 import { UpcomingCohorts } from "./cohorts";
 import { ContactDetails } from "./contact-details";
 import { Markdown } from "./markdown";
 import { ProgramFacts } from "./program-facts";
 import { Testimonials } from "./testimonials";
+import { TrainingPage } from "./training-page";
 
 // Rendered as the build prerenders them: Spanish, no PUBLIC_CONTACT
 // (vitest.config.ts), so no WhatsApp link beside the call to action.
 const html = (node: React.ReactNode) => renderToStaticMarkup(node);
+
+const DL_CLASS = /^<dl class="(?<names>[^"]*)"/u;
+/** A fact's row: a div spanning both columns, on the list's own grid. */
+const SUBGRID_ROW = /<div class="[^"]*\bgrid-cols-subgrid\b[^"]*"><dt/gu;
 
 const greenBelt: Program = {
   slug: "green-belt",
@@ -59,6 +66,63 @@ describe("UpcomingCohorts", () => {
   });
 });
 
+describe("dayAndMonth", () => {
+  // tz-test.sh runs this under UTC, Chicago and Sydney: a calendar day.
+  it("reads a calendar day's day and month name, as the date tile shows them", () => {
+    expect(dayAndMonth("2027-01-05")).toEqual({ day: "5", month: "enero" });
+    expect(dayAndMonth("2027-12-31")).toEqual({
+      day: "31",
+      month: "diciembre",
+    });
+  });
+});
+
+describe("Próximos entrenamientos on /entrenamiento", () => {
+  const content = readContent();
+  const page = content.pages.find(
+    (p) => p.id === "entrenamiento" && p.locale === "es"
+  );
+  const picture = {
+    sources: { avif: "/assets/heroe.avif 390w" },
+    img: { src: "/assets/heroe.webp", w: 390, h: 260 },
+  };
+  const render = (cohorts: Cohort[]) =>
+    page
+      ? html(
+          <TrainingPage
+            data={{
+              page,
+              programs: content.programs,
+              cohorts,
+              matrix: content.matrix,
+              stats: content.stats.entrenamiento ?? [],
+              testimonials: [],
+              trail: [],
+            }}
+            hero={{ phone: picture, wide: picture }}
+          />
+        )
+      : "";
+
+  it("dates the next cohort on a tile and sends Regístrate to its program's form", () => {
+    const out = render([cohort]);
+    expect(out).toContain(">15</span>");
+    expect(out).toContain(">enero</span>");
+    expect(out).toContain("Del 15 de enero de 2027 al 14 de mayo de 2027");
+    expect(out).toContain(
+      'href="/entrenamiento/green-belt#solicitud-de-informacion"'
+    );
+    expect(out).toContain("Regístrate");
+    expect(out).not.toContain("Próximas fechas: contáctanos");
+  });
+
+  it("with none announced, asks the visitor to get in touch", () => {
+    const out = render([]);
+    expect(out).toContain("Próximas fechas: contáctanos");
+    expect(out).not.toContain("Regístrate");
+  });
+});
+
 describe("ProgramFacts", () => {
   it("shows the hours and the modality from the Sheet", () => {
     const out = html(<ProgramFacts program={greenBelt} />);
@@ -73,6 +137,49 @@ describe("ProgramFacts", () => {
       />
     );
     expect(out).toContain("Presencial o en línea");
+  });
+
+  it("is a card in two columns, each fact's name before its value", () => {
+    const out = html(<ProgramFacts program={greenBelt} />);
+    expect(DL_CLASS.exec(out)?.groups?.names?.split(" ")).toEqual(
+      expect.arrayContaining(["bg-card", "shadow-xl", "grid-cols-[auto_1fr]"])
+    );
+    // A row per fact, the modules included.
+    expect(out.match(SUBGRID_ROW)).toHaveLength(3);
+    expect(out).toContain(
+      '<dt class="text-muted-foreground">Módulos</dt><dd class="text-lg font-semibold">4</dd>'
+    );
+    expect(out.indexOf("Duración")).toBeLessThan(out.indexOf("54 horas"));
+  });
+});
+
+describe("the belt photos", () => {
+  const program = (slug: string, name: string): Program => ({
+    ...greenBelt,
+    slug,
+    name,
+  });
+  const programs = [
+    program("black-belt", "Black Belt"),
+    program("upgrade-black-belt", "Upgrade a Black Belt"),
+  ];
+
+  it("show each belt its own, and the upgrade the Black Belt's", () => {
+    expect(photoSlug("green-belt")).toBe("green-belt");
+    expect(photoSlug("upgrade-black-belt")).toBe("black-belt");
+  });
+
+  it("name the belt printed on the photo, in the text's language", () => {
+    expect(beltPhotoAlt(programs, "upgrade-black-belt", "es")).toBe(
+      "Participantes en un salón de entrenamiento, bajo el letrero Black Belt"
+    );
+    expect(beltPhotoAlt(programs, "black-belt", "en")).toBe(
+      "Participants in a training room, under a Black Belt banner"
+    );
+  });
+
+  it("leave a photo decorative when the data lacks its belt", () => {
+    expect(beltPhotoAlt([], "green-belt", "es")).toBe("");
   });
 });
 

@@ -1,28 +1,20 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { ContentPage } from "@/components/content/content-page";
-import { ProgramList } from "@/components/content/program-list";
+import phone from "@/assets/fotos/entrenamiento/hero-entrenamiento.jpg?w=390;768&quality=35&picture";
+import wide from "@/assets/fotos/entrenamiento/hero-entrenamiento.jpg?w=1280;1920&quality=45&picture";
+import { TrainingPage } from "@/components/content/training-page";
 import { loadPage, pageHead } from "@/content/page-data";
-import { m } from "@/paraglide/messages.js";
+import type { HeroPhoto } from "@/lib/hero-photo";
+
+/** The conference room with the logo on its screen, the page's LCP:
+ * preloaded in the head, drawn by the page. */
+const HERO: HeroPhoto = { phone, wide };
 
 export const Route = createFileRoute("/entrenamiento/")({
   loader: () => loadPage("entrenamiento"),
-  head: ({ loaderData }) => pageHead(loaderData),
+  head: ({ loaderData }) => pageHead(loaderData, { hero: HERO }),
   component: Entrenamiento,
 });
 
 function Entrenamiento() {
-  const data = Route.useLoaderData();
-  return (
-    <ContentPage data={data}>
-      <section aria-labelledby="certificaciones" className="mt-16">
-        <h2
-          className="font-ui scroll-mt-24 text-2xl font-semibold"
-          id="certificaciones"
-        >
-          {m.programs_title()}
-        </h2>
-        <ProgramList programs={data.programs} />
-      </section>
-    </ContentPage>
-  );
+  return <TrainingPage data={Route.useLoaderData()} hero={HERO} />;
 }

@@ -2,17 +2,19 @@ import type { Picture } from "vite-imagetools";
 import { ResponsiveImage } from "@/components/layout/responsive-image";
 
 /**
- * The rendered width of a tile, three across the page column from 768 px
- * (Container: 72rem at most, 24 px gutters and gaps), the column's width
- * below it (16 px gutters).
+ * The rendered width of a tile, three across the page column from 1024 px
+ * (Container: 72rem at most, 24 px gutters and gaps); below, one 448 px
+ * column, the screen's width less its 16 px gutters on a phone.
  */
 const SIZES =
-  "(min-width: 1152px) 352px, (min-width: 768px) calc((100vw - 96px) / 3), calc(100vw - 32px)";
+  "(min-width: 1152px) 352px, (min-width: 1024px) calc((100vw - 96px) / 3), (min-width: 480px) 448px, calc(100vw - 32px)";
 
 /**
  * A square photo with a frosted panel over its lower half holding a title
- * and a line or two (the MX home's three methods). The panel grows with
- * its text; on dark it turns to the card color. `lang` names the text's
+ * and a line or two (the MX home's three methods). The MX photos carry
+ * their own frost, to 52.5% of their height: the panel covers it (53% at
+ * least), so no second edge shows, and grows with its text; on dark it
+ * turns to the card color. Its title is an h3, under the section's h2. `lang` names the text's
  * language when it is not the page's (the photo's `alt` is the page's).
  * `eager` for tiles above the fold, which must not wait to lazy-load.
  */
@@ -39,10 +41,10 @@ export function PhotoTile({
         source={image.source}
       />
       <div
-        className="bg-card/80 dark:bg-card/90 flex min-h-1/2 flex-col gap-2 rounded-b-md p-5 backdrop-blur-sm"
+        className="bg-card/80 dark:bg-card/90 flex min-h-[53%] flex-col gap-2 rounded-b-md p-5 backdrop-blur-sm"
         lang={lang}
       >
-        <h2 className="font-ui text-ink text-lg font-semibold">{title}</h2>
+        <h3 className="font-ui text-ink text-lg font-semibold">{title}</h3>
         <p className="text-muted-foreground text-sm">{body}</p>
       </div>
     </article>

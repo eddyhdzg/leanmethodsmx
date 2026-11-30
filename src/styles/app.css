@@ -262,6 +262,24 @@
      photo band takes --band-foreground too: it sits on a dark overlay. */
   --band: var(--brand-navy);
   --band-foreground: #ffffff;
+  /* Text on a photo (PhotoHero, Band), over its veil or scrim: white in
+     both themes. */
+  --on-photo: #ffffff;
+  /* The program table's belts (content/program-matrix.json), as the MX
+     table colors them, each with the text it carries, the same in both
+     themes. Champion's orange is the MX #bb5115 darkened from 4.9:1 to
+     5.8:1 under white; Green Belt's covered cells take its paler tint. */
+  --belt-champion: #a8480f;
+  --belt-champion-foreground: #ffffff;
+  --belt-yellow: #ffff01;
+  --belt-yellow-foreground: #000000;
+  --belt-green: #92d14e;
+  --belt-green-tint: #b5e7a2;
+  --belt-green-foreground: #000000;
+  --belt-upgrade: #a02b93;
+  --belt-upgrade-foreground: #ffffff;
+  --belt-black: #000000;
+  --belt-black-foreground: #ffffff;
   color-scheme: light;
 }
 
@@ -317,6 +335,18 @@
   --color-statement: var(--statement);
   --color-band: var(--band);
   --color-band-foreground: var(--band-foreground);
+  --color-on-photo: var(--on-photo);
+  --color-belt-champion: var(--belt-champion);
+  --color-belt-champion-foreground: var(--belt-champion-foreground);
+  --color-belt-yellow: var(--belt-yellow);
+  --color-belt-yellow-foreground: var(--belt-yellow-foreground);
+  --color-belt-green: var(--belt-green);
+  --color-belt-green-tint: var(--belt-green-tint);
+  --color-belt-green-foreground: var(--belt-green-foreground);
+  --color-belt-upgrade: var(--belt-upgrade);
+  --color-belt-upgrade-foreground: var(--belt-upgrade-foreground);
+  --color-belt-black: var(--belt-black);
+  --color-belt-black-foreground: var(--belt-black-foreground);
 
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -380,6 +410,30 @@
   font-size: clamp(1.5rem, 1.363rem + 0.563vw, 1.75rem);
   font-weight: 500;
   line-height: 1.4;
+}
+
+/* Dark mode's one scrim over a photo (PhotoHero, Band): darkest where the
+   centered text sits, lighter toward the edges, so the photo is never
+   darkened whole; the photo itself is lifted a little (`dark:brightness`).
+   Measured at the lightest 2% of the pixels under each line (white text,
+   3:1 for large text): a phone's text fills most of its hero, so the
+   scrim reaches its edges there; from 768 px it hugs the text and clears.
+   Light mode keeps its own veils. */
+@utility scrim-center {
+  background-image: radial-gradient(
+    ellipse 120% 95% at 50% 50%,
+    color-mix(in oklab, var(--overlay) 72%, transparent) 0%,
+    color-mix(in oklab, var(--overlay) 66%, transparent) 60%,
+    color-mix(in oklab, var(--overlay) 30%, transparent) 100%
+  );
+  @media (width >= 48rem) {
+    background-image: radial-gradient(
+      ellipse 70% 65% at 50% 50%,
+      color-mix(in oklab, var(--overlay) 66%, transparent) 0%,
+      color-mix(in oklab, var(--overlay) 52%, transparent) 55%,
+      transparent 100%
+    );
+  }
 }
 
 @layer base {
