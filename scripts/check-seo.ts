@@ -5,8 +5,9 @@
  * properties, URLs on this site), robots.txt, sitemap.xml, llms.txt (the
  * llmstxt.org layout), the search index, _headers (the agent files' types,
  * noindex on previews), gzipped JS per page (fails over JS_GATE, logs the
- * 120 KiB target), and that the build-only fontkit, sharp and imagetools ship
- * nowhere.
+ * 120 KiB target), gzipped HTML per page (logs the pages past Lighthouse's
+ * first round trip), and that the build-only fontkit, sharp and imagetools
+ * ship nowhere.
  *
  * Usage: node scripts/check-seo.ts [assetsDir]
  */
@@ -28,6 +29,15 @@ import { FILE_TYPES } from "../src/lib/seo/asset-headers.ts";
  */
 const JS_GATE = 153_600;
 const JS_TARGET = 122_880;
+
+/**
+ * Lighthouse's slow 4G sends 14,600 bytes in a connection's first round trip
+ * (ten 1,460-byte segments), response headers included: an HTML page past it
+ * waits 150 ms more before its stylesheet starts, LCP and FCP both (AGENTS.md
+ * landmines). Logged, not failed: a page's own words decide its size. About
+ * 400 bytes go to the headers.
+ */
+const HTML_WINDOW = 14_600 - 400;
 
 /**
  * Packages that run only at build time (scripts/og-images.ts) and must never
@@ -804,6 +814,17 @@ function checkBudget(dir: string, site: Site, pages: Page[]): void {
   }
 }
 
+function reportHtml(pages: Page[]): void {
+  console.log(
+    `HTML per page, gzip (first round trip: ${kib(HTML_WINDOW)} before headers):`
+  );
+  for (const page of pages) {
+    const size = gzipSync(page.html).length;
+    const note = size > HTML_WINDOW ? " over: one more round trip" : "";
+    console.log(`  ${page.path}\t${kib(size)}${note}`);
+  }
+}
+
 /** Every file under `dir` with one of `extensions`; none when it is missing. */
 function filesIn(dir: string, extensions: string[]): string[] {
   if (!existsSync(dir)) {
@@ -900,6 +921,7 @@ function main(): void {
   checkSearchIndex(dir, pages);
   checkHeaders(dir, site);
   checkBudget(dir, site, pages);
+  reportHtml(pages);
   checkBuildOnly(dir);
   for (const failure of failures) {
     console.error(failure);
