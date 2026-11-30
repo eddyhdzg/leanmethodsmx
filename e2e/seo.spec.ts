@@ -5,7 +5,8 @@ import { parseBuildEnv, siteFor } from "../src/lib/build-env";
 
 // The site the build under test was made for: a PR preview when the quality
 // job passes PR_NUMBER, production otherwise.
-const site = siteFor(parseBuildEnv(process.env));
+const env = parseBuildEnv(process.env);
+const site = siteFor(env);
 
 const TEXT_PLAIN = /^text\/plain/u;
 const XML = /xml/u;
@@ -18,6 +19,29 @@ const ENDPOINT = /^\s*endpoint:.*\/\.well-known\/search/mu;
 const INDEX_MD = /\/index\.md$/u;
 const PNG = /^image\/png/u;
 const LOC = /<loc>(?<loc>[^<]+)<\/loc>/gu;
+const HTML = /^text\/html/u;
+const URL_BLOCK = /<url>(?<body>[\s\S]*?)<\/url>/gu;
+const ONE_LOC = /<loc>(?<loc>[^<]+)<\/loc>/u;
+const XHTML_LINK = /<xhtml:link\b[^>]*>/gu;
+const LINK_TAG = /<link\b[^>]*>/gu;
+const ATTR = /(?<name>[\w:-]+)="(?<value>[^"]*)"/gu;
+const MD_LINK = /\[[^\]]+\]\((?<url>[^\s)]+)\)/gu;
+
+// sitemapXml (src/lib/seo/agent-files.ts) lists a page in each enabled
+// locale it exists in, then x-default, the Spanish page.
+const HREFLANGS = env.FEATURE_EN
+  ? ["en", "es-MX", "x-default"]
+  : ["es-MX", "x-default"];
+
+// The prerendered agent files. The asset router answers them, so their types
+// come from the build's _headers, which vite preview's miniflare applies as
+// a deployed Worker does.
+const AGENT_FILES = [
+  "/robots.txt",
+  "/sitemap.xml",
+  "/llms.txt",
+  "/llms-full.txt",
+];
 
 // A local build's absolute links point at production, so follow them by
 // pathname on whatever baseURL serves this run.
@@ -28,6 +52,44 @@ function pathOf(url: string): string {
 async function text(request: APIRequestContext, path: string) {
   const response = await request.get(path);
   return { response, body: await response.text() };
+}
+
+/** A tag's double-quoted attributes, as TanStack and sitemapXml write them. */
+function attrs(tag: string): Partial<Record<string, string>> {
+  return Object.fromEntries(
+    [...tag.matchAll(ATTR)].map((match) => [
+      match.groups?.name ?? "",
+      match.groups?.value ?? "",
+    ])
+  );
+}
+
+/** Each sitemap `<url>`: its loc and its hreflang alternates. */
+async function sitemapUrls(request: APIRequestContext) {
+  const { body } = await text(request, "/sitemap.xml");
+  return [...body.matchAll(URL_BLOCK)].map((match) => {
+    const block = match.groups?.body ?? "";
+    return {
+      loc: ONE_LOC.exec(block)?.groups?.loc ?? "",
+      alternates: [...block.matchAll(XHTML_LINK)].map((tag) => attrs(tag[0])),
+    };
+  });
+}
+
+/** Front matter as agent-files.test.ts reads it: each value JSON, a string. */
+function frontMatter(markdown: string): Record<string, unknown> {
+  const [, front = ""] = markdown.split("---\n");
+  return Object.fromEntries(
+    front
+      .trimEnd()
+      .split("\n")
+      .filter((line) => !line.endsWith(":"))
+      .map((line) => {
+        const [key = "", ...rest] = line.trim().split(": ");
+        const value: unknown = JSON.parse(rest.join(": "));
+        return [key, value];
+      })
+  );
 }
 
 test("robots.txt names the sitemap and matches the environment", async ({
@@ -49,6 +111,111 @@ test("sitemap.xml lists public pages only", async ({ request }) => {
   const locs = [...body.matchAll(LOC)].map((m) => pathOf(m.groups?.loc ?? ""));
   for (const path of locs) {
     expect(path).not.toMatch(PRIVATE_OR_MD);
+  }
+});
+
+test("every sitemap URL answers 200 HTML with the build's hreflang alternates", async ({
+  request,
+}) => {
+  const urls = await sitemapUrls(request);
+  expect(urls.length).toBeGreaterThan(0);
+  // A redirect is a failure: the sitemap must list the final URL.
+  const pages = await Promise.all(
+    urls.map(async (url) => ({
+      ...url,
+      response: await request.get(pathOf(url.loc), { maxRedirects: 0 }),
+    }))
+  );
+  for (const { loc, alternates, response } of pages) {
+    expect(response.status(), loc).toBe(200);
+    expect(response.headers()["content-type"], loc).toMatch(HTML);
+    // Each once, only enabled ones, Spanish and x-default always: with
+    // English off, exactly es-MX and x-default.
+    const hreflangs = alternates.map((link) => link.hreflang);
+    expect([...new Set(hreflangs)].sort(), loc).toEqual([...hreflangs].sort());
+    expect(HREFLANGS, loc).toEqual(expect.arrayContaining(hreflangs));
+    expect(hreflangs, loc).toEqual(
+      expect.arrayContaining(["es-MX", "x-default"])
+    );
+    // The page's own language is the loc, x-default the Spanish page: with
+    // English off, every alternate is the loc.
+    const own = alternates.filter(
+      (link) => link.hreflang !== "x-default" && link.href === loc
+    );
+    expect(own, loc).toHaveLength(1);
+    const href = (hreflang: string) =>
+      alternates.find((link) => link.hreflang === hreflang)?.href;
+    expect(href("x-default"), loc).toBe(href("es-MX"));
+  }
+});
+
+test("every sitemap page links a Markdown twin whose canonical is the page", async ({
+  request,
+}) => {
+  const twins = await Promise.all(
+    (await sitemapUrls(request)).map(async ({ loc }) => {
+      const { body: html } = await text(request, pathOf(loc));
+      const href = [...html.matchAll(LINK_TAG)]
+        .map((tag) => attrs(tag[0]))
+        .find(
+          (link) => link.rel === "alternate" && link.type === "text/markdown"
+        )?.href;
+      return { loc, href, ...(await text(request, pathOf(href ?? ""))) };
+    })
+  );
+  expect(twins.length).toBeGreaterThan(0);
+  for (const { loc, href, response, body } of twins) {
+    expect(href, loc).toBeTruthy();
+    expect(response.status(), href).toBe(200);
+    expect(response.headers()["content-type"], href).toBe(
+      "text/markdown; charset=utf-8"
+    );
+    expect(body.startsWith("---\n"), href).toBe(true);
+    const front = frontMatter(body);
+    for (const [key, value] of Object.entries(front)) {
+      expect(typeof value, `${href} ${key}`).toBe("string");
+    }
+    expect(front.canonical, href).toBe(loc);
+  }
+});
+
+test("every llms.txt link answers 200, in Markdown for the twins and the search", async ({
+  request,
+}) => {
+  const { body } = await text(request, "/llms.txt");
+  const links = [...body.matchAll(MD_LINK)].map(
+    (match) => new URL(match.groups?.url ?? "", site.url)
+  );
+  expect(links.length).toBeGreaterThan(0);
+  const responses = await Promise.all(
+    links.map((url) =>
+      request.get(url.pathname + url.search, { maxRedirects: 0 })
+    )
+  );
+  for (const [index, response] of responses.entries()) {
+    expect(response.status(), links[index]?.href).toBe(200);
+  }
+  // The `.md` twins and /.well-known/search?q=... answer in Markdown.
+  const markdown = responses.filter((_, index) => {
+    const path = links[index]?.pathname ?? "";
+    return path.endsWith(".md") || path === "/.well-known/search";
+  });
+  expect(markdown.length).toBeGreaterThan(1);
+  for (const response of markdown) {
+    expect(response.headers()["content-type"], response.url()).toMatch(
+      MARKDOWN
+    );
+  }
+});
+
+test("the agent files declare UTF-8", async ({ request }) => {
+  const responses = await Promise.all(
+    AGENT_FILES.map((path) => request.get(path))
+  );
+  for (const [index, response] of responses.entries()) {
+    const path = AGENT_FILES[index];
+    expect(response.status(), path).toBe(200);
+    expect(response.headers()["content-type"], path).toContain("charset=utf-8");
   }
 });
 
@@ -115,7 +282,8 @@ test("noindex appears exactly when the site is not indexable", async ({
   page,
   request,
 }) => {
-  const paths = ["/", "/index.md"];
+  // The Worker's answers, and a static asset (_headers on a preview).
+  const paths = ["/", "/index.md", "/llms.txt"];
   const responses = await Promise.all(paths.map((path) => request.get(path)));
   for (const [index, response] of responses.entries()) {
     const header = response.headers()["x-robots-tag"] ?? "";

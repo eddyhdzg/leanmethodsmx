@@ -126,7 +126,8 @@ export default defineConfig({
       sitemap: { enabled: false },
     }),
     viteReact(),
-    // After the prerender: a 1200x630 card per page, `_headers` on previews.
+    // After the prerender: a 1200x630 card per page, and `_headers` (the
+    // agent files' UTF-8 types; noindex on previews).
     ogImages(site),
   ],
 });

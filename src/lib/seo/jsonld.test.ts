@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
+import { upcomingCohorts } from "@/content/cohort";
 import { greenBelt, greenBeltNov2024 } from "@/content/fixtures";
+import { readContent } from "@/content/read-content";
 import type { Cohort, Contact, Program } from "@/content/schema";
 import type { Site } from "@/lib/build-env";
 import {
@@ -361,5 +363,53 @@ describe("eventsJsonLd", () => {
     expect(
       events([onlineCohort], new Date(Date.UTC(2026, 11, 16, 6, 30)))
     ).toEqual([]);
+  });
+});
+
+describe("JSON-LD from content/", () => {
+  const { programs, cohorts } = readContent();
+  // The fixtures' day and the first day of every real cohort, noon in
+  // Monterrey: whatever the Sheet lists on one of them keeps these shapes.
+  const days = [
+    NOW,
+    ...cohorts.map((cohort) => new Date(`${cohort.start}T18:00:00Z`)),
+  ];
+
+  it.each(programs)(
+    "describes $slug as a Course on each of those days",
+    (program) => {
+      for (const now of days) {
+        const ld = Course.parse(
+          courseJsonLd(SITE, {
+            program,
+            path: programPath(program.slug),
+            locale: "es",
+            cohorts,
+            now,
+          })
+        );
+        expect(ld.name).toBe(program.name);
+        const listed = upcomingCohorts(
+          cohorts.filter((cohort) => cohort.program === program.slug),
+          now
+        );
+        // Its listed cohorts, else one instance per modality.
+        expect(ld.hasCourseInstance).toHaveLength(
+          listed.length || program.modalities.length
+        );
+        for (const instance of ld.hasCourseInstance) {
+          expect(instance.courseWorkload).toBe(`PT${program.hours}H`);
+        }
+      }
+    }
+  );
+
+  it("emits an Event for every cohort the pages list on each of those days", () => {
+    for (const now of days) {
+      const ld = z
+        .array(Event)
+        .parse(eventsJsonLd(SITE, { cohorts, programs, programPath, now }));
+      expect(ld).toHaveLength(upcomingCohorts(cohorts, now).length);
+    }
   });
 });
