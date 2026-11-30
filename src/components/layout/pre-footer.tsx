@@ -18,11 +18,7 @@ export function PreFooter() {
     return null;
   }
   return (
-    <Band
-      className="mt-auto py-16 md:py-24"
-      title={m.cta_title()}
-      variant="navy"
-    >
+    <Band className="py-16 md:py-24" title={m.cta_title()} variant="navy">
       <p className="max-w-2xl text-lg text-balance">{m.contact_intro()}</p>
       <Link
         className={buttonVariants({

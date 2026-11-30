@@ -16,8 +16,8 @@ const HERO_NEXT_ID = "siguiente";
  * hydration the plain link jumps.
  */
 function goNext(event: MouseEvent<HTMLAnchorElement>) {
-  const next = document.getElementById(HERO_NEXT_ID);
-  if (!next) {
+  const next = document.querySelector(`#${HERO_NEXT_ID}`);
+  if (!(next instanceof HTMLElement)) {
     return;
   }
   event.preventDefault();

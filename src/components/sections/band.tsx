@@ -32,8 +32,8 @@ type BandProps = Omit<ComponentProps<"section">, "title"> & {
         image: Picture;
         /**
          * The veil under the band's text: navy at 60%, which keeps even
-         * small white text at 4.7:1 over pure white. Off for a band with no
-         * text on it; dark mode always darkens the photo.
+         * small white text at 4.55:1 over pure white, just past AA. Off for
+         * a band with no text on it; dark mode always darkens the photo.
          */
         overlay?: boolean;
       }

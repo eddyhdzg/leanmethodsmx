@@ -64,7 +64,7 @@ export function Header() {
             {NAV_LINKS.map((link) => (
               <li key={link.to}>
                 <Link
-                  className="font-ui text-ink hover:text-primary focus-visible:ring-ring aria-[current=page]:text-primary inline-flex h-12 items-center rounded-md px-3 text-base font-medium whitespace-nowrap outline-none focus-visible:ring-3 aria-[current=page]:underline aria-[current=page]:decoration-2 aria-[current=page]:underline-offset-8"
+                  className="font-ui text-ink hover:text-ink-strong focus-visible:ring-ring aria-[current=page]:text-ink-strong inline-flex h-12 items-center rounded-md px-3 text-base font-medium whitespace-nowrap outline-none focus-visible:ring-3 aria-[current=page]:underline aria-[current=page]:decoration-2 aria-[current=page]:underline-offset-8"
                   to={link.to}
                 >
                   {link.label()}

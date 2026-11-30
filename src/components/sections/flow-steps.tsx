@@ -12,7 +12,7 @@ export function FlowSteps({
     <ol className="flex flex-col items-center gap-4 md:flex-row md:items-stretch md:justify-center">
       {steps.map((step, index) => (
         <li
-          className="flex flex-col items-center gap-4 md:flex-row"
+          className="flex w-full flex-col items-center gap-4 md:w-auto md:flex-row"
           key={step.title}
         >
           {index > 0 ? (

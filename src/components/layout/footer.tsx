@@ -12,7 +12,10 @@ import { NAV_LINKS } from "./nav-links";
 const LINK =
   "focus-visible:ring-ring inline-flex min-h-11 items-center gap-2 rounded-md px-3 text-sm outline-none focus-visible:ring-3 [&_svg]:size-4 [&_svg]:shrink-0";
 const GRAY_LINK = cn(LINK, "text-muted-foreground hover:text-foreground");
-const BLUE_LINK = cn(LINK, "font-ui text-ink hover:text-primary font-medium");
+const BLUE_LINK = cn(
+  LINK,
+  "font-ui text-ink hover:text-ink-strong font-medium"
+);
 
 /**
  * The US footer, white on light: the logo and the site map on the left, the
@@ -27,7 +30,7 @@ export function Footer({
   // until the next build, hence suppressHydrationWarning.
   const year = calendarDate(new Date()).slice(0, 4);
   return (
-    <footer className="bg-background">
+    <footer className="bg-background border-t">
       <Container className="flex flex-col gap-8 pt-14 pb-8 md:flex-row md:justify-between">
         <div className="flex flex-col gap-6">
           <Link

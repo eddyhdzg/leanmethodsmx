@@ -129,14 +129,15 @@ function SiteShell({ children }: Readonly<{ children: ReactNode }>) {
       </a>
       <div className="flex min-h-dvh flex-col">
         <Header />
-        {/* A column, so a short page's spare height opens above the call to
-            action, never between it and the footer. */}
+        {/* A column whose page part grows, so a short page's spare height
+            opens above the call to action, never between it and the
+            footer; the page itself keeps an ordinary block. */}
         <main
           className="flex flex-1 flex-col outline-none"
           id="contenido"
           tabIndex={-1}
         >
-          {children}
+          <div className="flex-1">{children}</div>
           <PreFooter />
         </main>
         {/* PUBLIC_CONTACT, never in the repo (src/content/contact.ts). */}

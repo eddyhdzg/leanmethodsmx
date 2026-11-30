@@ -105,9 +105,9 @@ describe("Footer", () => {
     address: ["Calle Ejemplo 100", "Monterrey, NL 64000", "México"],
   };
 
-  it("is white on light, not the muted gray", async () => {
+  it("is white on light, not the muted gray, with a top edge", async () => {
     const out = await renderAt("/", <Footer contact={contact} />);
-    expect(classesOf(out, "footer")).toEqual(["bg-background"]);
+    expect(classesOf(out, "footer")).toEqual(["bg-background", "border-t"]);
   });
 
   it("shows the logo, the site map, and the contact block in brand blue", async () => {

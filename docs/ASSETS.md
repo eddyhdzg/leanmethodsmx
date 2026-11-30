@@ -28,9 +28,11 @@ node scripts/shrink-photos.ts <source> src/assets/fotos/<page>/<name>.jpg
   about six times. A photo with transparency (rounded corners, a faded
   band, the map) keeps a lossless `.png`; the script refuses a `.jpg` for
   it. Metadata is dropped.
-- Import it with `?w=640;1280;1920&picture` and pass it to `ResponsiveImage`
-  with `sizes` set. vite-imagetools never upscales: a source narrower than
-  1920 px also comes out at its own width.
+- Import it with `?w=...&picture` and pass it to `ResponsiveImage` with
+  `sizes` set. List widths up to the source's own only: vite-imagetools
+  never upscales, so a larger width repeats the source's in `srcset`. A
+  source 1920 px or wider takes `?w=640;1280;1920&picture`, a 1024 px one
+  `?w=640;1024&picture`, one under 640 px plain `?picture`.
 - Content photos get a Spanish `alt` from the page's content; a decorative
   band gets `alt=""`.
 - Add a row here.

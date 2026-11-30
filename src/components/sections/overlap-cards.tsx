@@ -71,6 +71,9 @@ export function OverlapCards({
                   to={card.to}
                 >
                   {card.cta}
+                  {/* "Más información" twice is no link text: the title
+                      makes each one say where it goes. */}
+                  <span className="sr-only"> {card.title}</span>
                   <ChevronRightIcon aria-hidden />
                 </Link>
               </article>

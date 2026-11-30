@@ -252,6 +252,8 @@
      blue, 4.1:1: AA only as large text, so only text from 24 px wears it
      (statements, card titles, numerals). */
   --ink: #3e708f;
+  /* Ink's emphasis (the current page, hover): navy here, brighter on dark. */
+  --ink-strong: var(--brand-navy);
   --statement: var(--brand-blue);
   /* A navy band (Band, the pre-footer): navy with white text. Text on a
      photo band takes --band-foreground too: it sits on a dark overlay. */
@@ -283,6 +285,7 @@
   --logo-tile: #ffffff;
   --wordmark: var(--brand-pale);
   --ink: var(--brand-pale);
+  --ink-strong: var(--foreground);
   --statement: var(--brand-pale);
   /* Navy bands become cards, with a steel top edge (Band). */
   --band: var(--card);
@@ -307,6 +310,7 @@
   --color-brand-pale: var(--brand-pale);
   --color-wordmark: var(--wordmark);
   --color-ink: var(--ink);
+  --color-ink-strong: var(--ink-strong);
   --color-statement: var(--statement);
   --color-band: var(--band);
   --color-band-foreground: var(--band-foreground);
@@ -346,7 +350,8 @@
    color is the caller's (text-primary, navy, on white). Newsreader italic,
    font-display, stays the accent voice: eyebrows, taglines, button labels,
    never a page's h1. Not `text-*` sizes: cn() reads those as colors.
-   Callers add text-balance. */
+   Callers add text-balance. At 28 px, tracked, ENTRENAMIENTO is 316 px:
+   wider than a 320 px phone's line, so a long word hyphenates. */
 @utility font-display-caps {
   font-family: var(--font-ui);
   font-size: clamp(1.75rem, 1.146rem + 2.476vw, 3.375rem);
@@ -354,6 +359,8 @@
   line-height: 1.2;
   text-transform: uppercase;
   letter-spacing: 0.17em;
+  hyphens: auto;
+  overflow-wrap: break-word;
 }
 @utility font-title-caps {
   font-family: var(--font-ui);
@@ -362,6 +369,8 @@
   line-height: 1.25;
   text-transform: uppercase;
   letter-spacing: 0.17em;
+  hyphens: auto;
+  overflow-wrap: break-word;
 }
 @utility font-statement {
   font-family: var(--font-ui);

@@ -177,6 +177,10 @@ describe("OverlapCards", () => {
     const pill = classesOf(out, "a", 'href="/entrenamiento"');
     expect(pill).toContain("rounded-full");
     expect(pill).toContain("mt-auto");
+    // Two "Más información" links would say nothing: each names its card.
+    expect(out).toContain(
+      'Más información<span class="sr-only"> Entrenamiento</span>'
+    );
     expect(out).toContain('alt=""');
   });
 
