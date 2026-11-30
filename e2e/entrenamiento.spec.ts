@@ -46,19 +46,25 @@ const WIDTH = /\s(?<width>\d+w)$/u;
 const PHONE_WIDTHS = ["390w", "768w"];
 /**
  * Each program page's hero: its belt's photo (`/assets/<photo>-<hash>`) and
- * its wide set, the source's own width.
+ * its wide set, up to the source's own width (1280 px, the Black Belt's
+ * 1024).
  */
+const BELT_WIDE = ["1024w", "1280w"];
 const PROGRAM_HEROES = [
-  { slug: "champion", photo: "fechas-champion", wide: ["1280w"] },
-  { slug: "yellow-belt", photo: "fechas-yellow-belt", wide: ["1280w"] },
-  { slug: "green-belt", photo: "fechas-green-belt", wide: ["1280w"] },
-  { slug: "black-belt", photo: "fechas-black-belt", wide: ["1024w"] },
+  { slug: "champion", photo: "fechas-champion", wide: BELT_WIDE },
+  { slug: "yellow-belt", photo: "fechas-yellow-belt", wide: BELT_WIDE },
+  { slug: "green-belt", photo: "fechas-green-belt", wide: BELT_WIDE },
+  { slug: "black-belt", photo: "fechas-black-belt", wide: ["768w", "1024w"] },
   // No photo of its own: the Black Belt's, the belt it leads to.
-  { slug: "upgrade-black-belt", photo: "fechas-black-belt", wide: ["1024w"] },
+  {
+    slug: "upgrade-black-belt",
+    photo: "fechas-black-belt",
+    wide: ["768w", "1024w"],
+  },
   {
     slug: "master-black-belt",
     photo: "fechas-master-black-belt",
-    wide: ["1280w"],
+    wide: BELT_WIDE,
   },
 ];
 const PAGES = [
@@ -357,8 +363,12 @@ test("/entrenamiento runs the hero, the call on navy, the modalities, the belt m
   // brand pill to its page.
   await Promise.all(
     content.programs.map(async (program) => {
-      const card = main.locator("article", {
-        has: page.getByRole("heading", { name: program.name, exact: true }),
+      const card = main.locator("li > article", {
+        has: page.getByRole("heading", {
+          level: 3,
+          name: program.name,
+          exact: true,
+        }),
       });
       await expect(card.locator("img")).toHaveAttribute("alt", BELT_PHOTO);
       await expect(card).toContainText(`${program.hours} horas`);
