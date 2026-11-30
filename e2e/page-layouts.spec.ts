@@ -1,5 +1,5 @@
 import type { Locator, Page } from "@playwright/test";
-import { expect, test } from "@playwright/test";
+import { expect, test as it, test } from "@playwright/test";
 import {
   firstLink,
   outline,
@@ -7,6 +7,7 @@ import {
   plainText,
 } from "../src/content/markdown";
 import { readContent } from "../src/content/read-content";
+import { englishPath } from "../src/i18n/url-patterns";
 import { parseBuildEnv } from "../src/lib/build-env";
 
 // Brief 07, section D: Inicio and Contacto composed from the section blocks
@@ -24,8 +25,25 @@ const PALETTE = "Buscar en el sitio";
 const FIRST_OPEN_MS = 15_000;
 /** `--muted` (#f3f7fa): the form's panel on light. */
 const MUTED = "rgb(243, 247, 250)";
+/**
+ * A Suspense boundary the prerender did not finish in place: a pending one
+ * (its placeholder, and the inline `$RC` script that moves the content in
+ * from after the footer) or one that threw (left for the browser, `$RX`).
+ * Without JavaScript that content never shows.
+ */
+const OUT_OF_ORDER = /<!--\$[?!]-->|\$R[CX]\(/u;
 
-const home = readContent().pages.find(
+const content = readContent();
+/** The pages the build prerenders, as vite.config.ts lists them. */
+const spanishPages = content.sources.pages.map((page) => page.path);
+const PRERENDERED = [
+  ...spanishPages,
+  ...(env.FEATURE_EN
+    ? spanishPages.flatMap((path) => englishPath(path) ?? [])
+    : []),
+];
+
+const home = content.pages.find(
   (page) => page.id === "inicio" && page.locale === "es"
 );
 const { intro, sections } = outline(home?.blocks ?? []);
@@ -147,6 +165,41 @@ test("the home's blocks come in the MX order", async ({ page }) => {
   );
   // The emphasis is the page's own (**…** in content/es/inicio.md).
   await expect(main.getByText(STATEMENT).locator("strong")).toHaveCount(1);
+});
+
+test.describe("the prerendered home, with JavaScript off", () => {
+  it.use({ javaScriptEnabled: false });
+
+  // What a visitor or a crawler without JavaScript gets: the HTML as
+  // prerendered, on the desktop and the phone project alike.
+  it("holds the statement inside <main>, no boundary left to fill", async ({
+    page,
+  }) => {
+    const response = await page.goto("/");
+    await expect(page.getByRole("main").getByText(STATEMENT)).toBeVisible();
+    expect(await response?.text()).not.toMatch(OUT_OF_ORDER);
+  });
+});
+
+test("no prerendered page leaves a boundary for a script to fill", async ({
+  request,
+}) => {
+  const pages = await Promise.all(
+    PRERENDERED.map(async (path) => {
+      // Each path served as itself: a redirect or a 404 would test another
+      // page.
+      const response = await request.get(path, { maxRedirects: 0 });
+      return { path, status: response.status(), html: await response.text() };
+    })
+  );
+  expect(pages.length).toBeGreaterThan(0);
+  // Paths, so a failure names every page at once.
+  expect(
+    pages.filter(({ status }) => status !== 200).map(({ path }) => path)
+  ).toEqual([]);
+  expect(
+    pages.filter(({ html }) => OUT_OF_ORDER.test(html)).map(({ path }) => path)
+  ).toEqual([]);
 });
 
 test("at 1440 the first screen is the logo, the hero photo and the tiles' tops", async ({
