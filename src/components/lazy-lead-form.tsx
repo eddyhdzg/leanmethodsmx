@@ -8,7 +8,7 @@ import type { LeadFormProps } from "./lead-form";
 // live by the time the visitor reaches it.
 const NEAR = "600px 0px";
 
-/** Resolves once any form nears the viewport or is touched; the server never waits. */
+/** Resolves once any form nears the viewport; the server never waits. */
 let wanted: () => void = () => {
   // Replaced below, in the browser.
 };
@@ -38,6 +38,10 @@ const LeadForm = lazy(
       const module = await import("./lead-form");
       return { default: module.LeadForm };
     } catch (error) {
+      // A tab older than the last deploy now finds out mid-visit, as the
+      // form comes near: the reload costs the scroll position, and any text
+      // typed in the moments the fetch took. Unavailable would lose that
+      // text too, and leave the visitor no form.
       if (reloadForStaleChunk(error)) {
         return await new Promise<never>(() => {
           // The page is reloading.
@@ -50,7 +54,9 @@ const LeadForm = lazy(
 
 /**
  * The lead form (brief 04), on the program pages and /contacto, loaded a
- * screen before it scrolls into view or on its first touch.
+ * screen before it scrolls into view. Tab and a link to the form scroll it
+ * there too. A focus or tap listener would never fire: React stops those
+ * events at its root while the form waits to hydrate.
  */
 export function LazyLeadForm(props: LeadFormProps) {
   const watch = useCallback((element: HTMLDivElement | null) => {
@@ -70,12 +76,8 @@ export function LazyLeadForm(props: LeadFormProps) {
       { rootMargin: NEAR }
     );
     observer.observe(element);
-    element.addEventListener("focusin", wanted);
-    element.addEventListener("pointerdown", wanted);
     return () => {
       observer.disconnect();
-      element.removeEventListener("focusin", wanted);
-      element.removeEventListener("pointerdown", wanted);
     };
   }, []);
 

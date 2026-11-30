@@ -14,6 +14,8 @@ const SUCCESS = "Gracias, te contactaremos pronto.";
 const CONSENT = /Acepto el aviso/u;
 const LEAD_FORM_CHUNK = /\/assets\/lead-form-[\w-]+\.js$/u;
 const PHONE = { width: 360, height: 740 };
+/** How far ahead of the viewport the form's code starts loading (lazy-lead-form.tsx). */
+const NEAR_PX = 600;
 
 // Hands out a token at render and a fresh one on every reset, like the real
 // widget does once a challenge passes.
@@ -227,14 +229,24 @@ test("a program page fetches the form's code as the form nears, not with the pag
       scripts.push(request.url());
     }
   });
+  const leadChunks = () => scripts.filter((url) => LEAD_FORM_CHUNK.test(url));
   await page.setViewportSize(PHONE);
   await page.goto("/entrenamiento/green-belt");
-  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-  // Prerendered all along, far below the first screen.
-  await expect(page.getByLabel("Nombre")).toBeAttached();
-  expect(scripts.filter((url) => LEAD_FORM_CHUNK.test(url))).toEqual([]);
-  const submit = page.getByRole("button", { name: "Enviar" });
-  await submit.scrollIntoViewIfNeeded();
-  await expect(submit).toBeEnabled();
-  expect(scripts.filter((url) => LEAD_FORM_CHUNK.test(url))).toHaveLength(1);
+  // Hydrated (TanStack deletes its bootstrap global then): a chunk the page
+  // fetches on its own has been asked for by now.
+  await page.waitForFunction(() => !("$_TSR" in window));
+  const form = page.locator('form[action="/api/lead"]');
+  // Out of range at first: below the first screen and the margin before it.
+  const box = await form.boundingBox();
+  expect(box?.y).toBeGreaterThan(PHONE.height + NEAR_PX);
+  expect(leadChunks()).toEqual([]);
+  // Typed into while still the prerendered HTML (filling scrolls it into
+  // range): hydrating keeps that very node, and the text in it.
+  await form.evaluate((node) => node.setAttribute("data-prerendered", ""));
+  const name = page.getByLabel("Nombre");
+  await name.fill("Ana López");
+  await expect(page.getByRole("button", { name: "Enviar" })).toBeEnabled();
+  await expect(page.locator("form[data-prerendered]")).toHaveCount(1);
+  await expect(name).toHaveValue("Ana López");
+  expect(leadChunks()).toHaveLength(1);
 });

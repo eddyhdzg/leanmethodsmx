@@ -27,6 +27,7 @@ const CALENDARIO_RESULTS = /^# Search results for: "calendario"\n/u;
 const SEARCH_ERROR = /^# Search error/u;
 const COPY_EMAIL = /^Copiar correo/u;
 const FIRST_OPEN_MS = 15_000;
+const CYCLE_MS = 20_000;
 /** The email PUBLIC_CONTACT gave this build (CI's is made up), or null. */
 const PUBLIC_EMAIL = parseBuildEnv(process.env).PUBLIC_CONTACT?.email ?? null;
 
@@ -64,6 +65,18 @@ async function keyStaysInside(page: Page, key: string) {
       palette(page).evaluate((node) => node.contains(document.activeElement))
     )
     .toBe(true);
+}
+
+/**
+ * Presses `key` until focus comes back around to the palette's input,
+ * checking after every press that it ends inside the palette.
+ */
+async function cyclesBackInside(page: Page, key: string) {
+  const input = page.getByRole("combobox");
+  await expect(async () => {
+    await keyStaysInside(page, key);
+    await expect(input).toBeFocused({ timeout: 500 });
+  }).toPass({ timeout: CYCLE_MS });
 }
 
 async function openWithKeys(page: Page, keys: string) {
@@ -140,13 +153,9 @@ test.describe("the search palette", () => {
     await trigger.click();
     await expect(palette(page)).toBeVisible({ timeout: FIRST_OPEN_MS });
     await expect(page.getByRole("combobox")).toBeFocused();
-    // Past the last stop and back past the first.
-    await keyStaysInside(page, "Tab");
-    await keyStaysInside(page, "Tab");
-    await keyStaysInside(page, "Tab");
-    await keyStaysInside(page, "Shift+Tab");
-    await keyStaysInside(page, "Shift+Tab");
-    await keyStaysInside(page, "Shift+Tab");
+    // Around to the input again both ways, however many stops it has.
+    await cyclesBackInside(page, "Tab");
+    await cyclesBackInside(page, "Shift+Tab");
     await page.keyboard.press("Escape");
     await expect(palette(page)).toBeHidden();
     await expect(trigger).toBeFocused();

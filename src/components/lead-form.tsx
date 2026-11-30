@@ -8,7 +8,7 @@ import {
 } from "react";
 import { z } from "zod/mini";
 // The variants, not Base UI's Button: native buttons keep Base UI out of the
-// chunk every program page and /contacto load up front.
+// form's own chunk (lazy-lead-form.tsx).
 import { buttonVariants } from "@/components/ui/button-variants";
 import { useTurnstile } from "@/hooks/use-turnstile";
 import type { LeadField, LeadProgram } from "@/lib/lead-schema";
