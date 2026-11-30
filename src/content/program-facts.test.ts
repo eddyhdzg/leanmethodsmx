@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
+import { plainText } from "./markdown";
 import { readContent } from "./read-content";
 import type { Modality } from "./schema";
+import { splitSections } from "./sections";
+
+const MODULE = /^Módulo\b/u;
 
 // Brief 09 P3: a program page's facts card (hours, modality, modules, from
 // the Sheet) stays, but each fact must be one its own page states. Here,
@@ -78,6 +82,16 @@ describe("each program page states its facts card", () => {
       expect(stated?.hours).toContain(`${program.hours} horas`);
       expect(body).toContain(stated?.hours);
       expect(body).toContain(stated?.modules);
+      // The card's count is the page's: its contents list one item per
+      // "Módulo ...", or, with none, are one module's ("Contenidos del
+      // Módulo").
+      const contents = splitSections(page?.blocks ?? []).sections.find(
+        (section) => section.heading.text.startsWith("Contenidos")
+      );
+      const listed = (contents?.blocks ?? [])
+        .flatMap((block) => (block.type === "list" ? block.items : []))
+        .filter((item) => MODULE.test(plainText(item.children))).length;
+      expect(Math.max(listed, 1)).toBe(program.modules);
       // Every modality the card shows has its words, or is an open question.
       expect(Object.keys(stated?.modalities ?? {}).sort()).toEqual(
         [...program.modalities].sort()

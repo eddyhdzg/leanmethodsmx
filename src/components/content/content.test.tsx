@@ -1,14 +1,16 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { parseMarkdown } from "@/content/markdown";
+import { readContent } from "@/content/read-content";
 import type { Cohort, Program, Testimonial } from "@/content/schema";
-import { initials } from "@/lib/format";
+import { dayAndMonth, initials } from "@/lib/format";
 import { beltPhotoAlt, photoSlug } from "./belt-photo";
 import { UpcomingCohorts } from "./cohorts";
 import { ContactDetails } from "./contact-details";
 import { Markdown } from "./markdown";
 import { ProgramFacts } from "./program-facts";
 import { Testimonials } from "./testimonials";
+import { TrainingPage } from "./training-page";
 
 // Rendered as the build prerenders them: Spanish, no PUBLIC_CONTACT
 // (vitest.config.ts), so no WhatsApp link beside the call to action.
@@ -61,6 +63,63 @@ describe("UpcomingCohorts", () => {
     expect(out).toContain("En línea");
     expect(out).toContain('href="/entrenamiento/green-belt"');
     expect(out).not.toContain("contáctanos");
+  });
+});
+
+describe("dayAndMonth", () => {
+  // tz-test.sh runs this under UTC, Chicago and Sydney: a calendar day.
+  it("reads a calendar day's day and month name, as the date tile shows them", () => {
+    expect(dayAndMonth("2027-01-05")).toEqual({ day: "5", month: "enero" });
+    expect(dayAndMonth("2027-12-31")).toEqual({
+      day: "31",
+      month: "diciembre",
+    });
+  });
+});
+
+describe("Próximos entrenamientos on /entrenamiento", () => {
+  const content = readContent();
+  const page = content.pages.find(
+    (p) => p.id === "entrenamiento" && p.locale === "es"
+  );
+  const picture = {
+    sources: { avif: "/assets/heroe.avif 390w" },
+    img: { src: "/assets/heroe.webp", w: 390, h: 260 },
+  };
+  const render = (cohorts: Cohort[]) =>
+    page
+      ? html(
+          <TrainingPage
+            data={{
+              page,
+              programs: content.programs,
+              cohorts,
+              matrix: content.matrix,
+              stats: content.stats.entrenamiento ?? [],
+              testimonials: [],
+              trail: [],
+            }}
+            hero={{ phone: picture, wide: picture }}
+          />
+        )
+      : "";
+
+  it("dates the next cohort on a tile and sends Regístrate to its program's form", () => {
+    const out = render([cohort]);
+    expect(out).toContain(">15</span>");
+    expect(out).toContain(">enero</span>");
+    expect(out).toContain("Del 15 de enero de 2027 al 14 de mayo de 2027");
+    expect(out).toContain(
+      'href="/entrenamiento/green-belt#solicitud-de-informacion"'
+    );
+    expect(out).toContain("Regístrate");
+    expect(out).not.toContain("Próximas fechas: contáctanos");
+  });
+
+  it("with none announced, asks the visitor to get in touch", () => {
+    const out = render([]);
+    expect(out).toContain("Próximas fechas: contáctanos");
+    expect(out).not.toContain("Regístrate");
   });
 });
 

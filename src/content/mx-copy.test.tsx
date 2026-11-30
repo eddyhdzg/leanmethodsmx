@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
   createMemoryHistory,
@@ -18,6 +18,7 @@ import { TrainingPage } from "@/components/content/training-page";
 import type { LoadedPage } from "@/content/page-data";
 import type { HeroPhoto } from "@/lib/hero-photo";
 import { readContent } from "./read-content";
+import { FixSetSchema } from "./schema";
 
 // Brief 09 §5.1, for the pages this PR restores: every line of the MX page
 // (a frozen copy of leanmethods.com.mx, test/fixtures/mx-copy/) is on the
@@ -44,9 +45,42 @@ const FixesSchema = z.array(
 const AllowlistSchema = z.array(
   z.strictObject({ page: z.string(), line: z.string(), why: z.string() })
 );
+/** The MX pages this PR answers for, and the pages that replaced each. */
+const PAGES: Record<string, string[]> = {
+  "entrenamiento.md": ["entrenamiento"],
+  "que-programa-elegir.md": ["que-programa-elegir"],
+  "champion-detalle.md": ["champion"],
+  "yellow-belt-detalle.md": ["yellow-belt"],
+  "green-belt-detalle.md": ["green-belt"],
+  "black-belt-detalle.md": ["black-belt"],
+  "master-black-belt-detalle.md": ["master-black-belt"],
+  "que-programa-elegir--upgrade.md": ["upgrade-black-belt"],
+  "planeacion-estrategica-2.md": ["consultoria", "planeacion-estrategica"],
+};
+
+/**
+ * content/fixes/*.json's corrections, while enabled: a held fix the owner
+ * turns on is an error fix too, on the MX pages its page replaced.
+ */
+function heldFixes() {
+  const dir = join(process.cwd(), "content/fixes");
+  return readdirSync(dir)
+    .filter((name) => name.endsWith(".json"))
+    .map((name) =>
+      FixSetSchema.parse(JSON.parse(readFileSync(join(dir, name), "utf8")))
+    )
+    .filter((set) => set.enabled)
+    .flatMap((set) =>
+      Object.entries(PAGES)
+        .filter(([, ids]) => ids.includes(set.page))
+        .flatMap(([page]) => set.fixes.map((fix) => ({ ...fix, page })))
+    );
+}
+
 const FIXES = [
   ...FixesSchema.parse(JSON.parse(fixture("fixes.json"))),
   ...FixesSchema.parse(JSON.parse(fixture("planeacion-b.json"))),
+  ...heldFixes(),
 ];
 const ALLOWED = AllowlistSchema.parse(JSON.parse(fixture("allowlist.json")));
 
@@ -170,19 +204,6 @@ const VIEWS: Record<string, (data: LoadedPage) => ReactNode> = {
   ),
   consultoria: (data) => <ConsultoriaPage data={data} hero={HERO} />,
   "planeacion-estrategica": (data) => <PlanningPage data={data} hero={HERO} />,
-};
-
-/** The MX pages this PR answers for, and the pages that replaced each. */
-const PAGES: Record<string, string[]> = {
-  "entrenamiento.md": ["entrenamiento"],
-  "que-programa-elegir.md": ["que-programa-elegir"],
-  "champion-detalle.md": ["champion"],
-  "yellow-belt-detalle.md": ["yellow-belt"],
-  "green-belt-detalle.md": ["green-belt"],
-  "black-belt-detalle.md": ["black-belt"],
-  "master-black-belt-detalle.md": ["master-black-belt"],
-  "que-programa-elegir--upgrade.md": ["upgrade-black-belt"],
-  "planeacion-estrategica-2.md": ["consultoria", "planeacion-estrategica"],
 };
 
 /** The page's text as the prerender writes it, tags out. */

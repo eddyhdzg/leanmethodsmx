@@ -7,7 +7,7 @@ import { z } from "zod";
  * `scripts/sync-content.ts`.
  *
  * Field names are English; the Sheet's Spanish columns map onto them in the
- * sync (Programas: slug, programa, horas, modalidades, módulos, resumen;
+ * sync (Programas: slug, programa, horas, modalidades, módulos;
  * Fechas: programa, horas, formato, inicio, fin, ciudad, modalidad, estado;
  * Testimonios: nombre, puesto, empresa, texto, foto_url). `notas` and `fuente`
  * stay in the Sheet.

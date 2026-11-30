@@ -38,7 +38,7 @@ export function LanguageSwitch({
         }
         className={cn(
           look,
-          "text-muted-foreground hover:text-muted-foreground cursor-not-allowed hover:bg-transparent",
+          "text-muted-foreground hover:text-muted-foreground cursor-not-allowed hover:bg-transparent dark:hover:bg-transparent",
           className
         )}
         lang={locale}

@@ -404,6 +404,10 @@ function applyFixes(files: ContentFiles, problems: string[]): ContentFiles {
       problems.push(...(set ? [`${file} page: no ${pageFile}`] : []));
       continue;
     }
+    // Committed is public, on or off: no contact details in a fix either.
+    if (hasContactData(JSON.stringify(set.fixes))) {
+      problems.push(`${file}: ${PRIVATE_DATA}`);
+    }
     let text = page;
     for (const fix of set.fixes) {
       const count = text.split(fix.mx).length - 1;
@@ -541,7 +545,10 @@ export function loadContent(files: ContentFiles): Content {
     ? parsePages(applyFixes(files, problems), sources, problems)
     : [];
   crossCheck(data, problems);
-  const summarized = withSummaries(programs ?? [], pages, problems);
+  // Without sources.json no page parsed: one problem, not one per program.
+  const summarized = sources
+    ? withSummaries(programs ?? [], pages, problems)
+    : [];
   if (
     !(sources && programs && cohorts && stats && matrix) ||
     problems.length > 0

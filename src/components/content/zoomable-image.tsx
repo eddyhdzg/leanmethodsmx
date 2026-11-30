@@ -10,9 +10,9 @@ import { m } from "@/paraglide/messages.js";
 import type { LightboxDialog as LightboxPanel } from "./lightbox-dialog";
 
 /**
- * The file the lightbox opens: the original's largest build width
- * (`import full from "./diagrama.png?w=<natural>&format=webp"`), with its
- * natural size.
+ * The file the lightbox opens: the original's largest build width, with its
+ * natural size (`import full from "./diagrama.png?w=<natural>&lightbox"`,
+ * vite.config.ts).
  */
 export interface FullImage {
   height: number;

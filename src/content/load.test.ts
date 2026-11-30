@@ -225,10 +225,14 @@ describe("content/fixes/hours.json (Q2 to Q4, waiting on the owner)", () => {
       (page) => page.id === "que-programa-elegir" && page.locale === "es"
     )?.body ?? "";
 
-  it("off, as committed: the page holds the MX text byte for byte", () => {
+  it("off: the page holds the MX text byte for byte", () => {
     const files = readContentFiles();
     const fixes = JSON.parse(text(files, "content/fixes/hours.json"));
-    expect(fixes.enabled).toBe(false);
+    // Whatever is committed: the owner may have turned it on.
+    files["content/fixes/hours.json"] = JSON.stringify({
+      ...fixes,
+      enabled: false,
+    });
     const shown = body(files);
     const { "content/fixes/hours.json": _set, ...unfixed } = files;
     expect(shown).toBe(body(unfixed));
@@ -249,6 +253,27 @@ describe("content/fixes/hours.json (Q2 to Q4, waiting on the owner)", () => {
       expect(shown).toContain(line);
       expect(shown).not.toContain(MX[index]);
     }
+  });
+
+  it("fails a fix that holds contact details, even off", () => {
+    const problems = problemsWith((files) => {
+      const fixes = JSON.parse(text(files, "content/fixes/hours.json"));
+      files["content/fixes/hours.json"] = JSON.stringify({
+        ...fixes,
+        enabled: false,
+        fixes: [
+          ...fixes.fixes,
+          {
+            id: "Q9",
+            mx: "Los YB son normalmente operadores del proceso.",
+            fixed: "Informes al +52 81 0000 0000",
+          },
+        ],
+      });
+    });
+    expect(problems).toEqual([
+      "content/fixes/hours.json: an email address or phone number: the site shows contact details from PUBLIC_CONTACT, never from the text",
+    ]);
   });
 
   it("fails when a fix's MX text is no longer on its page, on or off", () => {

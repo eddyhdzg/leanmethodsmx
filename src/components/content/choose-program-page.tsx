@@ -12,6 +12,7 @@ import type { Section } from "@/content/sections";
 import { splitSections } from "@/content/sections";
 import type { HeroPhoto } from "@/lib/hero-photo";
 import { HTML_LANG } from "@/lib/i18n";
+import { jumpWithoutHash } from "@/lib/jump";
 import { cn } from "@/lib/utils";
 import { m } from "@/paraglide/messages.js";
 import { localizeHref } from "@/paraglide/runtime.js";
@@ -37,13 +38,16 @@ function onlyLink(block: Block | undefined): Link | null {
   return words.length === 1 && link?.type === "link" ? link : null;
 }
 
-/** Every link of the section's blocks' paragraphs, in order. */
-function paragraphLinks(blocks: Block[]): Link[] {
-  return blocks.flatMap((block) =>
-    block.type === "paragraph"
-      ? block.children.filter((node): node is Link => node.type === "link")
-      : []
+/** A paragraph's links when it holds nothing else (the jump row), or null. */
+function linkRow(block: Block): Link[] | null {
+  if (block.type !== "paragraph") {
+    return null;
+  }
+  const words = block.children.filter(
+    (node) => !(node.type === "text" && node.value.trim() === "")
   );
+  const links = words.filter((node): node is Link => node.type === "link");
+  return links.length > 0 && links.length === words.length ? links : null;
 }
 
 /**
@@ -56,11 +60,9 @@ function ProgramsSection({
   matrix,
   section,
 }: Readonly<{ locale: Locale; matrix: ProgramMatrix; section: Section }>) {
-  const jumps = paragraphLinks(section.blocks);
-  const rest = section.blocks.filter(
-    (block) =>
-      block.type !== "paragraph" || paragraphLinks([block]).length === 0
-  );
+  // Any other text of the section stays text, under the row.
+  const jumps = section.blocks.flatMap((block) => linkRow(block) ?? []);
+  const rest = section.blocks.filter((block) => linkRow(block) === null);
   return (
     <section className="py-16 md:py-24" id={section.heading.id}>
       <Container className="flex flex-col items-center gap-10 text-center">
@@ -75,6 +77,8 @@ function ProgramsSection({
                   <a
                     className={buttonVariants({ variant: "outline-brand" })}
                     href={link.href}
+                    // The router would refetch the page on a hash change.
+                    onClick={jumpWithoutHash}
                   >
                     {plainText(link.children)}
                   </a>
@@ -121,7 +125,8 @@ function ProgramSection({
   const text = link ? plainText(link.children) : "";
   return (
     <section
-      className={cn("py-16 md:py-24", muted && "bg-muted")}
+      // A jump lands here and takes focus (src/lib/jump.ts): no ring.
+      className={cn("py-16 outline-hidden md:py-24", muted && "bg-muted")}
       id={section.heading.id}
     >
       <Container className="grid gap-x-16 gap-y-6 lg:grid-cols-[2fr_3fr]">

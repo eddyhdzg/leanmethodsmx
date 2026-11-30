@@ -1,30 +1,14 @@
 import { ChevronDownIcon } from "lucide-react";
-import type { MouseEvent, ReactNode } from "react";
+import type { ReactNode } from "react";
 import type { Picture } from "vite-imagetools";
 import { Container } from "@/components/layout/container";
 import { ResponsiveImage } from "@/components/layout/responsive-image";
+import { jumpWithoutHash } from "@/lib/jump";
 import { cn } from "@/lib/utils";
 import { m } from "@/paraglide/messages.js";
 
 /** Where the hero's chevron lands: the top of whatever follows the hero. */
 const HERO_NEXT_ID = "siguiente";
-
-/**
- * The chevron's jump, done by hand: scroll there and move focus there, as
- * the browser would, but without changing the hash, which the router takes
- * for a navigation and answers by fetching the page's data again. Before
- * hydration the plain link jumps.
- */
-function goNext(event: MouseEvent<HTMLAnchorElement>) {
-  const next = document.querySelector(`#${HERO_NEXT_ID}`);
-  if (!(next instanceof HTMLElement)) {
-    return;
-  }
-  event.preventDefault();
-  const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  next.scrollIntoView({ behavior: still ? "auto" : "smooth" });
-  next.focus({ preventScroll: true });
-}
 
 // Every line is 24 px or more, so AA asks 3:1 of it. Measured on the hero
 // photos at 390 and 1440 px, at the lightest or darkest 2% of the pixels
@@ -145,7 +129,8 @@ export function PhotoHero({
                 colors.subtitle
               )}
               href={`#${HERO_NEXT_ID}`}
-              onClick={goNext}
+              // The router would refetch the page on a hash change.
+              onClick={jumpWithoutHash}
             >
               <ChevronDownIcon aria-hidden className="size-9" />
             </a>

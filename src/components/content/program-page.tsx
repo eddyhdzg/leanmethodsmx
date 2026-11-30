@@ -84,9 +84,9 @@ export function ProgramPage({
           phone: hero.phone,
           source: hero.wide,
         }}
-        // At 28 px with the caps' 0.17em, "Master Black Belt" and "Upgrade
-        // de Green" are wider than a 390 px phone's line, so those titles
-        // took three lines; 0.08em fits two, on a 375 px phone too.
+        // At 28 px with the caps' 0.17em, "Lean Six Sigma Master Black
+        // Belt" and the other belts' titles run past a 390 px phone's two
+        // lines; 0.08em keeps them to two, on a 375 px phone too.
         title={
           <span className="tracking-[0.08em] sm:tracking-[inherit]">
             {page.title}
