@@ -24,7 +24,9 @@ import {
 // on the first load (146 KiB), main's CI scored ¿Qué programa elegir?
 // 0.94. The server renders it all in place; the browser keeps the
 // prerendered markup until each chunk arrives (keepPrerendered). A tap on
-// the table's or the diagram's button before then does nothing.
+// the table's or the diagram's button before then does nothing. Nothing
+// re-renders these pages after hydration; a prop change before a chunk
+// lands would make React drop that markup until the chunk arrives.
 const blocks = createIsomorphicFn()
   .server(() => ({
     ProgramSections: ProgramSectionsNow,

@@ -17,8 +17,8 @@ const HERO_NEXT_ID = "siguiente";
 // On dark, one scrim, never stacked: `scrim-center` (app.css), darkest
 // under the centered text and lighter toward the edges, the photo itself a
 // little brighter, and a shadow on the light text only. From 768 px the
-// scrim clears before the edges; on a phone, whose text fills the hero, it
-// covers it all, lighter (app.css has the numbers).
+// scrim clears in the corners; on a phone, whose text fills the hero, it
+// covers it all (app.css has the numbers).
 const DARK_TEXT =
   "dark:text-on-photo dark:text-shadow-lg dark:text-shadow-overlay";
 const TONES = {

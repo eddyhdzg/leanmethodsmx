@@ -132,7 +132,7 @@ function ProgramMatrixTable({
   );
 }
 
-export type ProgramMatrixBlockProps = Readonly<{
+type ProgramMatrixBlockProps = Readonly<{
   children?: ReactNode;
   locale: Locale;
   matrix: ProgramMatrix;

@@ -213,11 +213,13 @@ Git and PRs:
   `keepPrerendered` from `src/lib/chunk-reload.ts` as its catch), as
   `lazy-lead-form.tsx` and `home-page.tsx` do.
   `src/components/content/prerender.test.tsx` and
-  `e2e/page-layouts.spec.ts` fail on a page that leaves a boundary. Take
-  the block's props by `import type`: Start's compiler counts a `typeof`
-  the static import as a use, `verbatimModuleSyntax` then keeps that
-  import in the browser build, and it puts the block's code back on the
-  first load (`e2e/entrenamiento.spec.ts` checks the program table's).
+  `e2e/page-layouts.spec.ts` fail on a page that leaves a boundary. Until
+  its chunk lands, a lazy block is its prerendered markup: a button in it
+  (the program table's, the diagram's) does nothing yet. Take the block's
+  props by `import type`: Start's compiler counts a `typeof` the static
+  import as a use, `verbatimModuleSyntax` then keeps that import in the
+  browser build, and it puts the block's code back on the first load
+  (`e2e/entrenamiento.spec.ts` checks the program table's).
 - A page whose LCP is a photo pays, in Lighthouse's simulation, for every
   request that finishes before that photo paints (the shared JS and fonts
   included); a text LCP counts only render-blocking ones. So a photo hero

@@ -66,7 +66,7 @@ const MATRIX_HEADERS = [
   "Black Belt",
 ];
 /** The table in a Markdown twin: its caption, then the GFM head. */
-const GFM_TABLE = `## ${"Programas: fases que cubre cada certificación"}\n\n| Nivel | Fase | ${MATRIX_HEADERS.join(" | ")} |`;
+const GFM_TABLE = `## ${MATRIX}\n\n| Nivel | Fase | ${MATRIX_HEADERS.join(" | ")} |`;
 /** A covered cell in the GFM table ("No incluido" starts lowercase). */
 const GFM_COVERED = /\| Incluido(?= \|)/gu;
 /** The table's entry in the search index (messages: matrix_search_title). */
@@ -631,12 +631,19 @@ for (const path of TABLE_PAGES) {
         matrix.getByRole("cell", { name: "Incluido", exact: true })
       ).toHaveCount(27);
       await expect(matrix.getByRole("columnheader")).toHaveText(MATRIX_HEADERS);
-      // As the 390 fit test: against the requested width too.
-      const overflow = await page.evaluate((wide) => {
-        const { clientWidth, scrollWidth } = document.documentElement;
-        return scrollWidth - Math.min(clientWidth, wide);
+      // The table itself, not the page: on /entrenamiento it sits in
+      // BelowTheFold, whose content-visibility clips what would spill.
+      const fits = await matrix.evaluate((table, wide) => {
+        const rect = table.getBoundingClientRect();
+        return (
+          rect.left >= 0 &&
+          rect.right <= wide &&
+          [...table.querySelectorAll("th, td")].every(
+            (cell) => cell.scrollWidth <= cell.clientWidth + 1
+          )
+        );
       }, width);
-      expect(overflow).toBeLessThanOrEqual(0);
+      expect(fits).toBe(true);
     });
   }
 }

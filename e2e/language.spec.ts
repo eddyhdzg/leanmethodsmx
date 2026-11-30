@@ -55,6 +55,11 @@ async function gotoIn(page: Page, path: string, theme: "light" | "dark") {
   }
   await page.goto(path);
   await waitForHydration(page);
+  // The stored choice took: a broken init script would scan light twice.
+  const dark = await page.evaluate(() =>
+    document.documentElement.classList.contains("dark")
+  );
+  expect(dark).toBe(theme === "dark");
 }
 
 /** TanStack deletes its bootstrap global once the page has hydrated. */

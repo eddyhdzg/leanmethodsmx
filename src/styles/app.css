@@ -414,12 +414,14 @@
 
 /* Dark mode's one scrim over a photo (PhotoHero, Band): darkest where the
    centered text sits, lighter toward the edges, and the photo itself
-   lifted a little (`dark:brightness`). From 768 px it hugs the text and
-   clears before the edges. A phone's text fills its hero top to bottom,
-   so there it covers the whole photo, but lighter than the flat 70% veil
-   it replaced: 60% at the center, about 47% in the corners. Measured at
-   the lightest 2% of the pixels under each line, the text hidden: every
-   line 4.6:1 or more at 390 px (3:1 for large text, 4.5:1 for small).
+   lifted a little (`dark:brightness`). From 768 px: 66% at the center,
+   about 33% at the side edges and 27% at the top and bottom, clear in the
+   corners. A phone's text fills its hero top to bottom, so there it
+   covers the whole photo: 60% at the center, about 47% in the corners.
+   Measured on the heroes and the two photo bands (19 lines), at the
+   lightest 2% of the pixels under each line with the text and its shadow
+   hidden: every line 4.6:1 or more at 390 px and 1440 px, 3:1 needed for
+   large text; the one small line (Quiénes somos' band) 7.4:1 against 4.5.
    Light mode keeps its own veils. */
 @utility scrim-center {
   background-image: radial-gradient(
