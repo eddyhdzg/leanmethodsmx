@@ -52,6 +52,20 @@ async function axeViolations(page: Page) {
   return results.violations.map((v) => `${v.id}: ${v.help}`);
 }
 
+/**
+ * Presses `key` and checks focus ends in the palette. Past either end it
+ * lands on one of Base UI's focus guards, just outside the dialog, which hand
+ * it back inside on the next frame; focus that escaped would stay out.
+ */
+async function keyStaysInside(page: Page, key: string) {
+  await page.keyboard.press(key);
+  await expect
+    .poll(() =>
+      palette(page).evaluate((node) => node.contains(document.activeElement))
+    )
+    .toBe(true);
+}
+
 async function openWithKeys(page: Page, keys: string) {
   await page.keyboard.press(keys);
   // A key can come before hydration (the launcher counts it, React shows it
@@ -109,6 +123,30 @@ test.describe("the search palette", () => {
     });
     await trigger.click();
     await expect(palette(page)).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(palette(page)).toBeHidden();
+    await expect(trigger).toBeFocused();
+  });
+
+  // Each project's own viewport: Desktop Chrome, then Pixel 7. The dialog is
+  // Base UI's (cmdk's Radix one is a stub that throws if anything renders it).
+  it("keeps Tab and Shift+Tab inside, closes on Esc and gives focus back", async ({
+    page,
+  }) => {
+    await page.goto("/");
+    const trigger = page
+      .getByRole("banner")
+      .getByRole("button", { name: "Buscar" });
+    await trigger.click();
+    await expect(palette(page)).toBeVisible({ timeout: FIRST_OPEN_MS });
+    await expect(page.getByRole("combobox")).toBeFocused();
+    // Past the last stop and back past the first.
+    await keyStaysInside(page, "Tab");
+    await keyStaysInside(page, "Tab");
+    await keyStaysInside(page, "Tab");
+    await keyStaysInside(page, "Shift+Tab");
+    await keyStaysInside(page, "Shift+Tab");
+    await keyStaysInside(page, "Shift+Tab");
     await page.keyboard.press("Escape");
     await expect(palette(page)).toBeHidden();
     await expect(trigger).toBeFocused();
