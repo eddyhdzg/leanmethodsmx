@@ -24,8 +24,12 @@ import {
 import { HTML_LANG } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { m } from "@/paraglide/messages.js";
-import { Inlines, Markdown } from "./markdown";
-import { COLUMN_TEXT, OtherSections, StatementSection } from "./page-sections";
+import { Inlines } from "./markdown";
+import {
+  ColumnMarkdown,
+  OtherSections,
+  StatementSection,
+} from "./page-sections";
 
 /**
  * The MX method photos (the home's tiles) carry a frosted panel over
@@ -131,11 +135,11 @@ function BandText({ blocks }: Readonly<{ blocks: Block[] }>) {
   const at = blocks.findIndex((block) => block.type === "list");
   const list = blocks[at];
   if (list?.type !== "list") {
-    return <Markdown blocks={blocks} className={COLUMN_TEXT} />;
+    return <ColumnMarkdown blocks={blocks} />;
   }
   return (
     <>
-      <Markdown blocks={blocks.slice(0, at)} className={COLUMN_TEXT} />
+      <ColumnMarkdown blocks={blocks.slice(0, at)} />
       <ChevronRow items={list.items} />
       <BandText blocks={blocks.slice(at + 1)} />
     </>

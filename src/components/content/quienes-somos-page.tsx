@@ -22,8 +22,12 @@ import { HTML_LANG } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { m } from "@/paraglide/messages.js";
 import { ClientLogoBand } from "./client-logos";
-import { Inlines, Markdown } from "./markdown";
-import { COLUMN_TEXT, OtherSections, StatementSection } from "./page-sections";
+import { Inlines } from "./markdown";
+import {
+  ColumnMarkdown,
+  OtherSections,
+  StatementSection,
+} from "./page-sections";
 import { Testimonials } from "./testimonials";
 
 /** Links in white text, on navy or on a photo's veil. */
@@ -105,9 +109,9 @@ function Solution({ section }: Readonly<{ section?: Section }>) {
       title={section.heading.text}
       variant="photo"
     >
-      <Markdown
+      <ColumnMarkdown
         blocks={splitSections(section.blocks, 3).lead}
-        className={cn("max-w-3xl text-xl text-balance", COLUMN_TEXT, ON_BAND)}
+        className={cn("max-w-3xl text-xl text-balance", ON_BAND)}
       />
     </Band>
   );
@@ -130,7 +134,7 @@ function Principles({ section }: Readonly<{ section?: Section }>) {
           <h2 className="font-title-caps text-balance hyphens-manual">
             {section.heading.text}
           </h2>
-          <Markdown blocks={lead} className={cn(COLUMN_TEXT, ON_BAND)} />
+          <ColumnMarkdown blocks={lead} className={ON_BAND} />
         </div>
       </Band>
       {parts.length > 0 ? (
@@ -145,12 +149,9 @@ function Principles({ section }: Readonly<{ section?: Section }>) {
                   />
                   {part.heading.text}
                 </h3>
-                <Markdown
+                <ColumnMarkdown
                   blocks={part.blocks}
-                  className={cn(
-                    "text-muted-foreground mt-3 text-base",
-                    COLUMN_TEXT
-                  )}
+                  className="text-muted-foreground mt-3 text-base"
                 />
               </li>
             ))}
@@ -172,7 +173,7 @@ function Presence({ section }: Readonly<{ section?: Section }>) {
       image={{ alt: m.about_map_alt(), source: mapa }}
       title={section.heading.text}
     >
-      <Markdown blocks={section.blocks} className={COLUMN_TEXT} />
+      <ColumnMarkdown blocks={section.blocks} />
     </ImageText>
   );
 }
@@ -192,9 +193,9 @@ function DirectorMessage({ section }: Readonly<{ section?: Section }>) {
           <h2 className="font-title-caps text-primary text-balance">
             {section.heading.text}
           </h2>
-          <Markdown
+          <ColumnMarkdown
             blocks={section.blocks}
-            className={cn("text-muted-foreground", COLUMN_TEXT)}
+            className="text-muted-foreground"
           />
         </div>
         <div className="order-first">
