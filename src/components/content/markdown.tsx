@@ -75,7 +75,8 @@ function List({
   );
 }
 
-function Inlines({ nodes }: Readonly<{ nodes: Inline[] }>) {
+/** A paragraph's inline nodes alone, for a block that sets its own type. */
+export function Inlines({ nodes }: Readonly<{ nodes: Inline[] }>) {
   return nodes.map((node) => <InlineNode key={node.key} node={node} />);
 }
 
