@@ -4,6 +4,7 @@ import type { ComponentProps, ComponentType } from "react";
 import { lazy, Suspense, useCallback, useRef, useState } from "react";
 import { SearchLauncher } from "@/components/search/search-launcher";
 import { buttonVariants } from "@/components/ui/button-variants";
+import { contact } from "@/content/contact";
 import { chunkFallback } from "@/lib/chunk-reload";
 import { m } from "@/paraglide/messages.js";
 import { Container } from "./container";
@@ -54,9 +55,9 @@ export function Header() {
           </ul>
         </nav>
         <SearchButton />
-        {/* ponytail: no public email until brief 02 wires PUBLIC_CONTACT
-            (src/content/contact.ts); then pass it, as the footer gets it. */}
-        <SearchLauncher email={null} />
+        {/* Copiar correo only once PUBLIC_CONTACT gives the site an email
+            (src/content/contact.ts), as the footer prints it. */}
+        <SearchLauncher email={contact?.email ?? null} />
         {__FEATURE_EN__ ? (
           <LanguageSwitch className="hidden md:inline-flex" />
         ) : null}

@@ -25,6 +25,10 @@ const GREEN_BELT_PROGRAM = /^Green Belt/u;
 const PLANEACION = /planeación estratégica/iu;
 const CALENDARIO_RESULTS = /^# Search results for: "calendario"\n/u;
 const SEARCH_ERROR = /^# Search error/u;
+const COPY_EMAIL = /^Copiar correo/u;
+const FIRST_OPEN_MS = 15_000;
+/** The email PUBLIC_CONTACT gave this build (CI's is made up), or null. */
+const PUBLIC_EMAIL = parseBuildEnv(process.env).PUBLIC_CONTACT?.email ?? null;
 
 const Index = z.object({
   locale: z.literal("es"),
@@ -50,7 +54,10 @@ async function axeViolations(page: Page) {
 
 async function openWithKeys(page: Page, keys: string) {
   await page.keyboard.press(keys);
-  await expect(palette(page)).toBeVisible();
+  // A key can come before hydration (the launcher counts it, React shows it
+  // after), then the first open fetches the palette's chunk: on a cold,
+  // busy server that has run past the default 5 s.
+  await expect(palette(page)).toBeVisible({ timeout: FIRST_OPEN_MS });
 }
 
 test.describe("the search palette", () => {
@@ -173,6 +180,35 @@ test.describe("the search palette", () => {
     await expect(page).toHaveURL(CONTACTO);
     await expect(palette(page)).toBeHidden();
   });
+
+  // Copiar correo exists only once PUBLIC_CONTACT gives the build an email
+  // (CI's is made up), so each build runs the case it has.
+  for (const email of PUBLIC_EMAIL ? [PUBLIC_EMAIL] : []) {
+    it("copies the site's email", async ({ context, page }) => {
+      await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+      await page.setViewportSize(DESKTOP);
+      await page.goto("/");
+      await openWithKeys(page, "Control+k");
+      await page.getByRole("combobox").fill("copiar");
+      const copy = palette(page).getByRole("option", { name: COPY_EMAIL });
+      await expect(copy).toContainText(email);
+      await page.keyboard.press("Enter");
+      // The row stays, its hint says so, and the email is on the clipboard.
+      await expect(copy).toContainText("Correo copiado");
+      expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
+        email
+      );
+    });
+  }
+  for (const build of PUBLIC_EMAIL ? [] : ["without PUBLIC_CONTACT"]) {
+    it(`offers no Copiar correo ${build}`, async ({ page }) => {
+      await page.setViewportSize(DESKTOP);
+      await page.goto("/");
+      await openWithKeys(page, "Control+k");
+      await page.getByRole("combobox").fill("copiar");
+      await expect(palette(page).getByText(COPY_EMAIL)).toHaveCount(0);
+    });
+  }
 
   it("has no axe violations, open with results", async ({ page }) => {
     await page.setViewportSize(DESKTOP);
