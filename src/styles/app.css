@@ -76,8 +76,10 @@
    (Spanish needs nothing else). The body (Nunito Sans) and UI (Montserrat)
    are the variable files, their latin ones preloaded in __root.tsx.
    Newsreader italic is the static cut at 400, the only weight the site sets
-   it in: 24 KB where the variable file was 65 KB, and it loads with a photo
-   hero's tagline, before the hero paints. */
+   it in: 24 KB where the variable file was 65 KB. It is not preloaded, and
+   with JavaScript on it waits until the hero has painted
+   (src/lib/accent-font.ts and the rule after the fallbacks below), so it
+   never races the hero photo. */
 @font-face {
   font-family: "Nunito Sans Variable";
   font-style: normal;
@@ -211,6 +213,16 @@
   ascent-override: 75.25%;
   descent-override: 27.13%;
   line-gap-override: 0%;
+}
+
+/* Until the hero has painted (src/lib/accent-font.ts puts the class on
+   <html> and takes it off after `load`), the accent italic draws in its
+   metric-matched fallback alone: with no "Newsreader" in the stack, the
+   browser does not fetch the font while the page's photo and its own fonts
+   load. Then the font loads and swaps in at the same size. */
+.accent-font-pending .font-display {
+  font-family:
+    "Newsreader Fallback", "Newsreader Fallback Android", Georgia, serif;
 }
 
 /* Light first. Every text pair passes WCAG AA (4.5:1), hover states
