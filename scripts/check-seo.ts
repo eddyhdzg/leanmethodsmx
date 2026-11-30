@@ -487,9 +487,9 @@ function mapSources(file: string): string[] {
 }
 
 /**
- * fontkit and sharp are approved for build-time OG cards only: fail when
- * either appears in the Worker bundle (its code or its sourcemaps' sources)
- * or in a client bundle.
+ * sharp and fontkit (OG cards) and imagetools (`?picture` images) run at
+ * build time only: fail when the Worker's code or sourcemaps name one, or a
+ * client chunk carries sharp's or fontkit's marker.
  */
 function checkBuildOnly(dir: string): void {
   const bundle = join(dir, "..", "bundle");

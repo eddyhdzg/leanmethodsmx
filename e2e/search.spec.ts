@@ -94,6 +94,19 @@ test.describe("the search palette", () => {
     ).toBeFocused();
   });
 
+  it("the 404 page's search button opens it", async ({ page }) => {
+    await page.setViewportSize(DESKTOP);
+    await page.goto("/no-existe-esta-pagina");
+    const trigger = page.getByRole("main").getByRole("button", {
+      name: "Buscar",
+    });
+    await trigger.click();
+    await expect(palette(page)).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(palette(page)).toBeHidden();
+    await expect(trigger).toBeFocused();
+  });
+
   it("the mobile menu's search button swaps the menu for it", async ({
     page,
   }) => {
