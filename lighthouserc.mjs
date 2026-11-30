@@ -65,11 +65,12 @@ function skippedAudits() {
 }
 const skipAudits = skippedAudits();
 
-// No base URL means the local build: LHCI starts `vite preview` itself.
+// No base URL means the local build: LHCI starts `vite preview` itself,
+// behind gzip as Cloudflare serves it (scripts/preview-compressed.ts).
 const server = process.env.LHCI_BASE_URL
   ? {}
   : {
-      startServerCommand: "pnpm preview --port 4173 --strictPort",
+      startServerCommand: "node scripts/preview-compressed.ts --port 4173",
       startServerReadyPattern: "Local",
       startServerReadyTimeout: 60_000,
     };

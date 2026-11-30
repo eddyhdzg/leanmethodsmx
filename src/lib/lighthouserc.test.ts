@@ -69,7 +69,8 @@ describe("lighthouserc.mjs", () => {
     expect(collect.urls).toContain(`${BASE}/`);
     expect(collect.urls).toContain(`${BASE}${SUBPAGE}`);
     expect(collect.settings).toEqual({ chromeFlags: "--no-sandbox" });
-    expect(collect.server).not.toBeNull();
+    // Gzipped as Cloudflare serves it, not `vite preview` as it is.
+    expect(collect.server).toContain("scripts/preview-compressed.ts");
     expect(collect.outputDir).toBe(".lighthouseci");
   });
 
