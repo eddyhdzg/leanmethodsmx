@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
+import { loadContent } from "@/content/load";
+import type { IndexLabels } from "@/lib/search/build-index";
+import { buildSearchIndex } from "@/lib/search/build-index";
 import type { SearchDoc, SearchIndex } from "@/lib/search/score";
+import { m } from "@/paraglide/messages.js";
+import type { Locale } from "@/paraglide/runtime.js";
 import { answerSearch } from "./agent-search";
 
 // Runs in workerd: the Request, the streams and the QUERY method are the
@@ -11,8 +16,13 @@ const PRIVATE_SECTION = /## \/(?:admin|api)\b/u;
 const MISSING = /^# Search error\n\nMissing query/u;
 const ERROR = /^# Search error/u;
 
+/** What a visitor types without accents: NFD, marks stripped, lowercase. */
+function accentFree(text: string): string {
+  return text.normalize("NFD").replace(DIACRITICS, "").toLowerCase();
+}
+
 function doc(path: string, title: string, extra: Partial<SearchDoc> = {}) {
-  const words = title.normalize("NFD").replace(DIACRITICS, "").toLowerCase();
+  const words = accentFree(title);
   const made: SearchDoc = {
     kind: "page",
     path,
@@ -89,6 +99,12 @@ describe("GET /.well-known/search", () => {
   it("lists each page once, the home as /index.md", async () => {
     const paths = sectionPaths(await (await get("black belt")).text());
     expect(paths).toEqual(["/entrenamiento/black-belt.md", "/index.md"]);
+  });
+
+  it("is accent blind: certificacion leads with Certificación Black Belt", async () => {
+    const body = await (await get("certificacion")).text();
+    expect(sectionPaths(body)[0]).toBe("/entrenamiento/black-belt.md");
+    expect(body).toContain("**Certificación Black Belt**");
   });
 
   it.each(["admin", "health", "black belt"])(
@@ -217,4 +233,79 @@ describe("other methods", () => {
     expect(response.status).toBe(405);
     expect(response.headers.get("allow")).toBe("GET, HEAD, QUERY");
   });
+});
+
+// content/** inlined the way src/content/bundled.ts does (that module carries
+// Start's server-only marker, so this file runs the same glob itself).
+const FILES = import.meta.glob<string>("/content/**/*.{md,json}", {
+  eager: true,
+  query: "?raw",
+  import: "default",
+});
+// indexLabels (scripts/build-search-index.ts) reads messages/es.json with
+// node:fs, which workerd cannot reach: the same catalog strings as Paraglide
+// compiles them, and the same calendar-day format.
+const DAY = new Intl.DateTimeFormat("es-MX", {
+  day: "numeric",
+  month: "long",
+  year: "numeric",
+  timeZone: "UTC",
+});
+const day = (value: string) => DAY.format(new Date(`${value}T00:00:00Z`));
+const ES: { locale: Locale } = { locale: "es" };
+const LABELS: IndexLabels = {
+  hours: (hours) => m.program_hours({ hours }, ES),
+  modality: {
+    online: m.modality_online({}, ES),
+    "in-person": m.modality_in_person({}, ES),
+    hybrid: m.modality_hybrid({}, ES),
+  },
+  dates: (start, end) =>
+    m.search_cohort_dates({ start: day(start), end: day(end) }, ES),
+};
+
+/** A page's Markdown twin: `/` is /index.md, the rest their path plus .md. */
+function twinOf(path: string): string {
+  return path === "/" ? "/index.md" : `${path}.md`;
+}
+
+describe("GET /.well-known/search over the site's content", () => {
+  // The site's own index, as the build makes it, on one clock.
+  const content = loadContent(
+    Object.fromEntries(
+      Object.entries(FILES).map(([path, text]) => [path.slice(1), text])
+    )
+  );
+  const today = new Date();
+  const index = buildSearchIndex(content, "es", LABELS, today);
+  const spanish = content.pages.filter((p) => p.locale === "es");
+  // A program leads to its own page, else to /entrenamiento (build-index.ts).
+  const queries = [
+    ...spanish.map((p) => ({
+      query: accentFree(p.title),
+      twin: twinOf(p.path),
+    })),
+    ...content.programs.map((p) => ({
+      query: accentFree(p.name),
+      twin: twinOf(
+        spanish.find((s) => s.id === p.slug)?.path ?? "/entrenamiento"
+      ),
+    })),
+  ];
+
+  it.each(queries)(
+    "answers $query with $twin first",
+    async ({ query, twin }) => {
+      const response = await answerSearch(
+        new Request(`${ENDPOINT}?q=${encodeURIComponent(query)}`),
+        index,
+        today
+      );
+      expect(response.status).toBe(200);
+      expect(response.headers.get("content-type")).toBe(
+        "text/markdown; charset=utf-8"
+      );
+      expect(sectionPaths(await response.text())[0]).toBe(twin);
+    }
+  );
 });

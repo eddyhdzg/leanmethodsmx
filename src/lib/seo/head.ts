@@ -51,7 +51,8 @@ export interface PageHeadInput {
 
 const OG_LOCALE: Record<Locale, string> = { es: "es_MX", en: "en_US" };
 
-function documentTitle(title: string): string {
+/** "Page | Lean Methods México", or the site name alone for the home. */
+export function documentTitle(title: string): string {
   return title === SITE_NAME ? title : `${title} | ${SITE_NAME}`;
 }
 

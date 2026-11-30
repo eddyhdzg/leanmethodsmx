@@ -15,8 +15,8 @@ laptop runs a remote D1 command.
 
 Repository settings, Secrets and variables, Actions. Without the first two
 secrets, `pr-preview.yml` and `release.yml` end green with a notice and deploy
-nothing. All are set except `GOOGLE_SERVICE_ACCOUNT_JSON`, `PUBLIC_CONTACT`
-and `ADMIN_EMAILS` (new with brief 05). Production declares
+nothing. All are set except `GOOGLE_SERVICE_ACCOUNT_JSON` (checked Nov 29
+2026; `FEATURE_EN` stays unset until M3). Production declares
 `BETTER_AUTH_SECRET`, `ADMIN_EMAILS` and `CF_ANALYTICS_API_TOKEN`, so a
 release refuses to upload until all three are set. The content sync opens
 its pull requests with `GITHUB_TOKEN`, so it also needs Settings, Actions,
@@ -75,10 +75,14 @@ starts no `pull_request` run without an approval):
 2. `cf deploy --prebuilt --no-provision` (never creates a resource), then
    pushes the Worker secrets onto it ([Secrets](#secrets)).
 3. Smokes it (`scripts/smoke.mjs`), runs Playwright + axe and Lighthouse
-   (mobile, at least 95 in every category, `llms.txt` valid) against the
-   preview URL, one page per template the sitemap lists (`lighthouserc.mjs`).
-   The JS budget is gated on the build instead: `scripts/check-seo.ts` fails
-   any page over `JS_GATE` of gzipped JS and logs the 120 KiB target.
+   (mobile, at least 95 in every category, Lighthouse's own `llms-txt` audit
+   passing) against the preview URL: one page per public template, each of
+   which the sitemap must list (`lighthouserc.mjs`), then the 404 and
+   `/admin/entrar` in a second pass (`LHCI_NOINDEX=1`) that skips only the
+   two SEO audits asking for an indexable 200 (`is-crawlable`,
+   `http-status-code`). CI runs both passes on the local build too. The JS
+   budget is gated on the build instead: `scripts/check-seo.ts` fails any page
+   over `JS_GATE` of gzipped JS and logs the 120 KiB target.
 4. Writes the URL into one sticky PR comment (`<!-- pr-preview -->`). A
    dispatched run also reports a "PR preview" commit status on the branch's
    head: a pull request leaves a dispatched run's checks out of its checks
@@ -87,10 +91,16 @@ starts no `pull_request` run without an approval):
 A preview never gets indexed: its build (`PR_NUMBER` set) points every
 canonical, OG card, sitemap and llms.txt link at its own host, ships a
 disallow-all `robots.txt`, a `<meta name="robots" content="noindex">` and a
-`_headers` file that sends `X-Robots-Tag: noindex, nofollow` on static
+`_headers` rule that sends `X-Robots-Tag: noindex, nofollow` on static
 assets, and the Worker adds the same header to everything it answers whenever
 the build is a preview or it runs as `DEPLOY_ENV=preview` (`withIndexing`,
 `src/lib/seo/agent-files.ts`). Production stays indexable.
+
+Every build writes `_headers` (`scripts/og-images.ts`, from
+`src/lib/seo/asset-headers.ts`): the asset router answers the prerendered
+`robots.txt`, `sitemap.xml`, `llms.txt` and `llms-full.txt` before the Worker
+runs, with no charset, so a rule gives each its `charset=utf-8` type.
+`check-seo` and the e2e check it.
 
 Closing the PR deletes the Worker and sweeps any other `leanmethodsmx-pr-*`
 Worker whose PR is closed (`scripts/sweep-preview-workers.mjs`). A PR whose
@@ -138,8 +148,9 @@ and, in order: limits the sender before anything else (`limitFirst`, then
 `limitStrictly`, `src/server/rate-limit.ts`), so a flood gets 429 and never
 reaches the body or Turnstile; drops a filled honeypot with a 200; refuses another site's
 `Origin` (403); validates the body with the form's own schema (400); checks
-Turnstile when the build has a site key and the Worker the secret (403);
-then writes the D1 row and sends the email at once. The email goes from
+Turnstile whenever the build has a site key (403), and in production refuses
+every lead the same way if the Worker has lost the secret, rather than take
+any token; then writes the D1 row and sends the email at once. The email goes from
 `leads@eddyhdzg.com`, Reply-To the visitor.
 
 Both key on the route and a SHA-256 of the address (IPv6: its /64), so no
@@ -248,7 +259,9 @@ Optional features stay off until their flag is set at build time
   the secret set whenever the variable is: a release that declares a secret
   refuses to upload without it. The lead form shows the widget once it nears
   the viewport, and `/api/lead` enforces it when the build has the site key
-  and the Worker the secret. Every preview uses Cloudflare's always-pass test
+  (a built Worker without the secret answers 403 to every lead and logs
+  `lead.turnstile_failed`; only `pnpm dev` takes leads without one, logging
+  `lead.turnstile_off`). Every preview uses Cloudflare's always-pass test
   keys instead (site key `1x00000000000000000000AA`, secret
   `1x0000000000000000000000000000000AA`, both public): the build ships the
   test site key (`turnstileSiteKey`) and the Worker verifies with the test

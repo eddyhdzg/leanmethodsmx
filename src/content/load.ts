@@ -220,22 +220,34 @@ function duplicates(values: string[]): string[] {
   return values.filter((value, index) => values.indexOf(value) !== index);
 }
 
-function parsePages(
+/**
+ * sources.json against itself and content/es: each page listed once, with
+ * its Spanish file and a `docs` key. The key is required even while the Doc
+ * does not exist (null), so /admin lists every page's Doc.
+ */
+function checkSources(
   files: ContentFiles,
   sources: Sources,
   problems: string[]
-): PageContent[] {
-  const byId = new Map(sources.pages.map((page) => [page.id, page]));
-  const knownPaths = new Set(sources.pages.map((page) => page.path));
+) {
+  const pageIds = new Set(sources.pages.map((page) => page.id));
+  const docIds = new Set(Object.keys(sources.docs));
   for (const id of duplicates(sources.pages.map((page) => page.id))) {
     problems.push(`content/sources.json: page id "${id}" is listed twice`);
   }
   for (const path of duplicates(sources.pages.map((page) => page.path))) {
     problems.push(`content/sources.json: path "${path}" is listed twice`);
   }
-  for (const id of Object.keys(sources.docs)) {
-    if (!byId.has(id)) {
+  for (const id of docIds) {
+    if (!pageIds.has(id)) {
       problems.push(`content/sources.json docs.${id}: not a page in pages`);
+    }
+  }
+  for (const id of pageIds) {
+    if (!docIds.has(id)) {
+      problems.push(
+        `content/sources.json docs.${id}: missing (null until its Doc exists)`
+      );
     }
   }
   for (const page of sources.pages) {
@@ -245,6 +257,16 @@ function parsePages(
       );
     }
   }
+}
+
+function parsePages(
+  files: ContentFiles,
+  sources: Sources,
+  problems: string[]
+): PageContent[] {
+  checkSources(files, sources, problems);
+  const byId = new Map(sources.pages.map((page) => [page.id, page]));
+  const knownPaths = new Set(sources.pages.map((page) => page.path));
   const pages: PageContent[] = [];
   for (const [file, raw] of Object.entries(files)) {
     const match = PAGE_FILE.exec(file)?.groups;

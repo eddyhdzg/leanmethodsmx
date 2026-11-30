@@ -28,6 +28,7 @@ export const Route = createFileRoute("/admin/entrar")({
   head: () => ({
     meta: [
       { title: m.admin_signin_head_title() },
+      { name: "description", content: m.admin_signin_body() },
       { name: "robots", content: "noindex, nofollow" },
       // The token is in this page's address: never send it to another site.
       // Not `no-referrer`: then the Entrar POST carries `Origin: null` and

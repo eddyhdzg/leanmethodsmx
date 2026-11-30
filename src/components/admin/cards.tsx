@@ -191,9 +191,20 @@ export function ContentCard({ content }: Readonly<{ content: ContentLinks }>) {
         </li>
         {content.docs.map((doc) => (
           <li key={doc.page}>
-            <a className={LINK} href={doc.url} rel="noreferrer" target="_blank">
-              {m.admin_content_doc({ page: doc.page })}
-            </a>
+            {doc.url === null ? (
+              <span className="text-muted-foreground">
+                {m.admin_content_doc_pending({ page: doc.page })}
+              </span>
+            ) : (
+              <a
+                className={LINK}
+                href={doc.url}
+                rel="noreferrer"
+                target="_blank"
+              >
+                {m.admin_content_doc({ page: doc.page })}
+              </a>
+            )}
           </li>
         ))}
         <li>
