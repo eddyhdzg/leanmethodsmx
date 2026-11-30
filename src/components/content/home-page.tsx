@@ -1,4 +1,3 @@
-import { lazy, Suspense } from "react";
 import metodologias from "@/assets/fotos/inicio/banda-metodologias.jpg?w=640;1280;1920&picture";
 import servicios from "@/assets/fotos/inicio/banda-servicios.jpg?w=640;1280;1920&picture";
 import hero from "@/assets/fotos/inicio/hero-consultoria.jpg?w=390;768&quality=40&picture";
@@ -16,22 +15,12 @@ import type { LoadedPage } from "@/content/page-data";
 import { isPagePath } from "@/i18n/url-patterns";
 import { HTML_LANG } from "@/lib/i18n";
 import { m } from "@/paraglide/messages.js";
-
-// Code for blocks below the fold loads after the page's own, never on the
-// hero's critical path; the prerendered HTML shows them meanwhile. The
-// testimonials' code (and the formatting it imports) loads only when the
-// Sheet has approved rows: none yet.
-const Inlines = lazy(() =>
-  import("./markdown").then((module) => ({ default: module.Inlines }))
-);
-const ClientLogoBand = lazy(() =>
-  import("./client-logos").then((module) => ({
-    default: module.ClientLogoBand,
-  }))
-);
-const Testimonials = lazy(() =>
-  import("./testimonials").then((module) => ({ default: module.Testimonials }))
-);
+// Static on purpose: a `lazy` block suspends during the prerender, and the
+// HTML then carries it after the footer, hidden until an inline script moves
+// it (e2e/page-layouts.spec.ts fails on that).
+import { ClientLogoBand } from "./client-logos";
+import { Inlines } from "./markdown";
+import { Testimonials } from "./testimonials";
 
 /** The methods' photos, in the order content/es/inicio.md lists them. */
 const TILE_PHOTOS = [
@@ -93,9 +82,7 @@ export function HomePage({ data }: Readonly<{ data: LoadedPage }>) {
             className="font-statement text-statement max-w-4xl text-balance"
             lang={lang}
           >
-            <Suspense fallback={null}>
-              <Inlines nodes={statement} />
-            </Suspense>
+            <Inlines nodes={statement} />
           </p>
         </Band>
       ) : null}
@@ -121,14 +108,10 @@ export function HomePage({ data }: Readonly<{ data: LoadedPage }>) {
           {m.home_methods_title()}
         </h2>
       </Band>
-      <Suspense fallback={null}>
-        <ClientLogoBand />
-      </Suspense>
+      <ClientLogoBand />
       {testimonials.length > 0 ? (
         <Container className="pb-16">
-          <Suspense fallback={null}>
-            <Testimonials items={testimonials} limit={3} more />
-          </Suspense>
+          <Testimonials items={testimonials} limit={3} more />
         </Container>
       ) : null}
     </>
