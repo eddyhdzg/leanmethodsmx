@@ -43,6 +43,7 @@ Node 24 or newer; pnpm comes from `packageManager`. Local dev uses a local D1, n
 - 🌐 No DNS, MX or domain changes until M4. Hostinger keeps the domain and its mailboxes until then.
 - 🇺🇸 English is behind `FEATURE_EN` until M3: `/en` is a 404 without it.
 - 📇 Contact details never go in the repo: the `PUBLIC_CONTACT` variable carries them ([setup](docs/sop/deploy.md#one-time-setup)).
+- 📷 The US photos and method icons are Lean Methods Group's licensed stock: confirm Lean Methods México may reuse them before launch ([assets](docs/ASSETS.md#licenses-confirm-before-launch)).
 
 ## 🏛️ Architecture
 
@@ -59,7 +60,8 @@ TanStack Start and React 19 on Cloudflare Workers, prerendered, with server rout
 | --- | --- |
 | Logo | The 2017 “LEAN METHODS GROUP” lockup ([`docs/repo-logo.svg`](docs/repo-logo.svg), dark: [`docs/repo-logo-dark.svg`](docs/repo-logo-dark.svg)) |
 | Colors | `#116498` primary, `#4183AD`, `#70A2C1`, `#A0C1D6` |
-| Fonts | Montserrat (UI), Nunito Sans (body), Newsreader italic (display), self-hosted |
+| Fonts | Montserrat (UI, and the light tracked caps of titles), Nunito Sans (body), Newsreader italic (the accent), self-hosted |
+| Photos | US and MX site photos in `src/assets/fotos/`: sources and the license check before launch in [`docs/ASSETS.md`](docs/ASSETS.md) |
 
 ## 📚 Docs
 
@@ -71,5 +73,6 @@ TanStack Start and React 19 on Cloudflare Workers, prerendered, with server rout
 | ☁️ | [`docs/sop/deploy.md`](docs/sop/deploy.md) | previews, releases, secrets, migrations, smoke, rollback, toggles |
 | 🚀 | [`docs/sop/launch-checklist.md`](docs/sop/launch-checklist.md) | every M1 and M2 criterion, the check that proves it, and who signs off the manual ones |
 | 🔎 | [`docs/search.md`](docs/search.md) | the search palette, the index and `/.well-known/search` for agents |
+| 🖼️ | [`docs/ASSETS.md`](docs/ASSETS.md) | where each photo and icon came from, how to add one, the license check before launch |
 | 🗄️ | [`migrations/README.md`](migrations/README.md) | D1 migrations |
 | 📝 | [`.github/pull_request_template.md`](.github/pull_request_template.md) | the PR body |

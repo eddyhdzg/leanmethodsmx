@@ -1,0 +1,128 @@
+import { ChevronDownIcon } from "lucide-react";
+import type { MouseEvent, ReactNode } from "react";
+import type { Picture } from "vite-imagetools";
+import { Container } from "@/components/layout/container";
+import { ResponsiveImage } from "@/components/layout/responsive-image";
+import { cn } from "@/lib/utils";
+import { m } from "@/paraglide/messages.js";
+
+/** Where the hero's chevron lands: the top of whatever follows the hero. */
+const HERO_NEXT_ID = "siguiente";
+
+/**
+ * The chevron's jump, done by hand: scroll there and move focus there, as
+ * the browser would, but without changing the hash, which the router takes
+ * for a navigation and answers by fetching the page's data again. Before
+ * hydration the plain link jumps.
+ */
+function goNext(event: MouseEvent<HTMLAnchorElement>) {
+  const next = document.querySelector(`#${HERO_NEXT_ID}`);
+  if (!(next instanceof HTMLElement)) {
+    return;
+  }
+  event.preventDefault();
+  const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  next.scrollIntoView({ behavior: still ? "auto" : "smooth" });
+  next.focus({ preventScroll: true });
+}
+
+// Every line is 24 px or more, so AA asks 3:1 of it. Measured on the four
+// hero photos at 390, 1024 and 1440 px, at the lightest or darkest 2% of
+// the pixels under the text.
+const TONES = {
+  // On the photo's own light side (home, about): navy, and the subtitle in
+  // ink, no veil. Worst spot: 3.9:1 navy, 3.3:1 ink (the about clouds).
+  light: {
+    veil: "dark:bg-overlay/70",
+    text: "text-primary dark:text-band-foreground",
+    subtitle: "text-ink dark:text-band-foreground",
+  },
+  // White on a navy veil (contact, training): 5.2:1 at worst.
+  overlay: {
+    veil: "bg-overlay/60 dark:bg-overlay/70",
+    text: "text-band-foreground",
+    subtitle: "",
+  },
+};
+
+/**
+ * A page's top: a full-bleed photo (its LCP image, loaded eagerly at high
+ * priority), the page's h1 in centered light caps, a sans subtitle, the
+ * italic tagline, and a chevron that scrolls to what comes next. On dark,
+ * a veil darkens the photo and the text turns light.
+ */
+export function PhotoHero({
+  className,
+  image,
+  subtitle,
+  tagline,
+  title,
+  tone = "light",
+}: Readonly<{
+  className?: string;
+  /** `alt` describes the photo, in the page's language. */
+  image: { alt: string; source: Picture };
+  subtitle?: ReactNode;
+  tagline?: ReactNode;
+  title: ReactNode;
+  tone?: keyof typeof TONES;
+}>) {
+  const colors = TONES[tone];
+  return (
+    <>
+      <section
+        className={cn(
+          "relative isolate flex min-h-90 items-center overflow-hidden py-14 md:min-h-140",
+          className
+        )}
+      >
+        <ResponsiveImage
+          alt={image.alt}
+          className="absolute inset-0 -z-10 size-full object-cover"
+          priority
+          sizes="100vw"
+          source={image.source}
+        />
+        <div
+          aria-hidden="true"
+          className={cn("absolute inset-0 -z-10", colors.veil)}
+        />
+        <Container
+          className={cn(
+            "flex flex-col items-center gap-4 text-center",
+            colors.text
+          )}
+        >
+          <h1 className="font-display-caps text-balance">{title}</h1>
+          {subtitle ? (
+            <p
+              className={cn(
+                "font-ui text-2xl font-medium text-balance md:text-[1.75rem]",
+                colors.subtitle
+              )}
+            >
+              {subtitle}
+            </p>
+          ) : null}
+          {tagline ? (
+            <p className="font-display mt-4 text-2xl text-balance italic md:text-[1.75rem]">
+              {tagline}
+            </p>
+          ) : null}
+          <a
+            aria-label={m.hero_next()}
+            className={cn(
+              "focus-visible:ring-ring inline-flex size-11 items-center justify-center rounded-full outline-none focus-visible:ring-3",
+              colors.subtitle
+            )}
+            href={`#${HERO_NEXT_ID}`}
+            onClick={goNext}
+          >
+            <ChevronDownIcon aria-hidden className="size-9" />
+          </a>
+        </Container>
+      </section>
+      <div className="outline-none" id={HERO_NEXT_ID} tabIndex={-1} />
+    </>
+  );
+}

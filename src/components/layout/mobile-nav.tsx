@@ -15,7 +15,7 @@ import { SearchButton } from "./search-button";
 import { ThemeToggle } from "./theme-toggle";
 
 /**
- * The menu below 768 px, loaded on the first tap of the hamburger
+ * The menu below 1024 px, loaded on the first tap of the hamburger
  * (header.tsx). Base UI's Dialog traps focus, closes on Esc and hands focus
  * back to the hamburger (`finalFocus`); a link tap or any navigation closes it.
  */

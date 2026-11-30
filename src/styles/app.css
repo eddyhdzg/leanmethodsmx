@@ -246,6 +246,19 @@
   /* Client logos are drawn for white paper, in both themes. */
   --logo-tile: #ffffff;
   --wordmark: var(--brand-navy);
+  /* Brand-tinted text. The logo's steel is 2.8:1 on white, under AA at any
+     size, so `--ink` is that steel darkened to 5.4:1 (4.5:1 on accent): the
+     nav, eyebrows, small links and labels. `--statement` is the logo's mid
+     blue, 4.1:1: AA only as large text, so only text from 24 px wears it
+     (statements, card titles, numerals). */
+  --ink: #3e708f;
+  /* Ink's emphasis (the current page, hover): navy here, brighter on dark. */
+  --ink-strong: var(--brand-navy);
+  --statement: var(--brand-blue);
+  /* A navy band (Band, the pre-footer): navy with white text. Text on a
+     photo band takes --band-foreground too: it sits on a dark overlay. */
+  --band: var(--brand-navy);
+  --band-foreground: #ffffff;
   color-scheme: light;
 }
 
@@ -271,6 +284,12 @@
   --overlay: #000000;
   --logo-tile: #ffffff;
   --wordmark: var(--brand-pale);
+  --ink: var(--brand-pale);
+  --ink-strong: var(--foreground);
+  --statement: var(--brand-pale);
+  /* Navy bands become cards, with a steel top edge (Band). */
+  --band: var(--card);
+  --band-foreground: var(--card-foreground);
   color-scheme: dark;
 }
 
@@ -290,6 +309,11 @@
   --color-brand-steel: var(--brand-steel);
   --color-brand-pale: var(--brand-pale);
   --color-wordmark: var(--wordmark);
+  --color-ink: var(--ink);
+  --color-ink-strong: var(--ink-strong);
+  --color-statement: var(--statement);
+  --color-band: var(--band);
+  --color-band-foreground: var(--band-foreground);
 
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -316,6 +340,43 @@
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
+}
+
+/* Display type, the US site's light tracked caps in Montserrat 300:
+   font-display-caps is a hero's h1 (28 px on a phone, 54 px at 1440),
+   font-title-caps a band's or a section's h2 (28 to 40 px). font-statement
+   is the Montserrat 500 statement, 24 to 28 px (text-statement is AA only
+   from 24 px). Type only, so they never fight a color class in cn(): the
+   color is the caller's (text-primary, navy, on white). Newsreader italic,
+   font-display, stays the accent voice: eyebrows, taglines, button labels,
+   never a page's h1. Not `text-*` sizes: cn() reads those as colors.
+   Callers add text-balance. At 28 px, tracked, ENTRENAMIENTO is 316 px:
+   wider than a 320 px phone's line, so a long word hyphenates. */
+@utility font-display-caps {
+  font-family: var(--font-ui);
+  font-size: clamp(1.75rem, 1.146rem + 2.476vw, 3.375rem);
+  font-weight: 300;
+  line-height: 1.2;
+  text-transform: uppercase;
+  letter-spacing: 0.17em;
+  hyphens: auto;
+  overflow-wrap: break-word;
+}
+@utility font-title-caps {
+  font-family: var(--font-ui);
+  font-size: clamp(1.75rem, 1.471rem + 1.143vw, 2.5rem);
+  font-weight: 300;
+  line-height: 1.25;
+  text-transform: uppercase;
+  letter-spacing: 0.17em;
+  hyphens: auto;
+  overflow-wrap: break-word;
+}
+@utility font-statement {
+  font-family: var(--font-ui);
+  font-size: clamp(1.5rem, 1.363rem + 0.563vw, 1.75rem);
+  font-weight: 500;
+  line-height: 1.4;
 }
 
 @layer base {

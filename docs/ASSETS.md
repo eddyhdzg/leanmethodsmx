@@ -1,0 +1,110 @@
+# Assets
+
+Where every photo in [`src/assets/fotos/`](../src/assets/fotos) and every
+method icon came from. Pages show photos only through `ResponsiveImage`
+([`src/components/layout/responsive-image.tsx`](../src/components/layout/responsive-image.tsx)),
+which serves AVIF and WebP made at build time; no source file ships.
+
+## Licenses: confirm before launch
+
+- **US photos and icons** (rows from `leanmethods.com`): stock (Adobe Stock
+  and Envato-style `-utc` names) licensed to Lean Methods Group in the US,
+  and icons drawn for its site. **Manual step before the public launch:**
+  Lean Methods Group confirms that Lean Methods México may reuse them. Not
+  confirmed by this repo or its PRs.
+- **MX photos** (rows from `leanmethods.com.mx`): from the Mexico site's own
+  media library, as it shows them today.
+- The director's portrait is 150 x 179 px: a larger original is needed.
+
+## Adding a photo
+
+```sh
+node scripts/shrink-photos.ts <source> src/assets/fotos/<page>/<name>.jpg
+```
+
+- A source wider than 3000 px comes out 2400 px wide; the repo keeps
+  nothing bigger.
+- `.jpg` is JPEG at quality 90: the opaque PNG exports from WordPress shrink
+  about six times. A photo with transparency (rounded corners, a faded
+  band, the map) keeps a lossless `.png`; the script refuses a `.jpg` for
+  it. Metadata is dropped.
+- Import it with `?w=...&picture` and pass it to `ResponsiveImage` with
+  `sizes` set. List widths up to the source's own only: vite-imagetools
+  never upscales, so a larger width repeats the source's in `srcset`. A
+  source 1920 px or wider takes `?w=640;1280;1920&picture`, a 1024 px one
+  `?w=640;1024&picture`, one under 640 px plain `?picture`.
+- Content photos get a Spanish `alt` from the page's content; a decorative
+  band gets `alt=""`.
+- Add a row here.
+
+## Photos
+
+### `inicio/`
+
+| File | Source | Original | Notes |
+| --- | --- | --- | --- |
+| `hero-consultoria.jpg` | https://leanmethods.com.mx/wp-content/uploads/2023/03/LeanMethodsMain.png | 1600 x 762 | Home hero (the MX one; US original: `TrainingLoginScreen1.png`, 1936 x 922) |
+| `planeacion-estrategica.png` | https://leanmethods.com.mx/wp-content/uploads/2024/03/planeacion8-1-1024x1019-1.png | 1024 x 1019 | Home tile. The frosted lower half is in the photo |
+| `innovacion-y-diseno.png` | https://leanmethods.com.mx/wp-content/uploads/2024/03/Picture4-1024x1019-1.png | 1024 x 1019 | Home tile, same |
+| `lean-six-sigma.png` | https://leanmethods.com.mx/wp-content/uploads/2024/03/Picture6-1024x1018-1.png | 1024 x 1018 | Home tile, same |
+| `banda-servicios.jpg` | https://leanmethods.com/wp-content/uploads/2022/05/successful-team-2021-09-01-09-41-25-utc1.png | 1932 x 571 | Band behind the Entrenamiento and Consultoría cards. Sharper than the MX copy (`successful-team-1024x303-1.png`) |
+| `banda-metodologias.jpg` | https://leanmethods.com/wp-content/uploads/2022/05/AdobeStock_2556631881.png | 2033 x 631 | "Metodologías que funcionan" band. The 18 px transparent strip on its left edge was cut off |
+| `banda-contacto.jpg` | https://leanmethods.com/wp-content/uploads/2022/05/smiling-engineers-shaking-hands-together-in-a-ship-2021-08-26-17-26-25-utc1.png | 1935 x 785 | US home call-to-action band |
+| `metodo-innovacion.png` | https://leanmethods.com/wp-content/uploads/2022/05/manufacturing-equipment-in-factory-2021-08-29-00-15-12-utc1.png | 291 x 162 | US method card: Innovation |
+| `metodo-lean.png` | https://leanmethods.com/wp-content/uploads/2022/05/the-believe-in-constant-innovation-2021-08-27-17-05-42-utc1.png | 291 x 162 | US method card: Lean |
+| `metodo-analitica-de-datos.png` | https://leanmethods.com/wp-content/uploads/2022/05/trader-using-mobile-phone-app-analytics-for-stock-2022-02-04-12-45-30-utc1.png | 291 x 164 | US method card: Data Analytics |
+| `metodo-lean-six-sigma.png` | https://leanmethods.com/wp-content/uploads/2022/05/speaker-giving-a-talk-on-corporate-business-confer-2021-08-29-16-27-05-utc1.png | 291 x 163 | US method card: Lean Six Sigma |
+| `metodo-planeacion-estrategica.png` | https://leanmethods.com/wp-content/uploads/2022/08/business-training-in-seminar-2021-09-24-04-07-53-utc2.png | 291 x 164 | US method card: Strategic Planning |
+| `metodo-desarrollo-de-estrategia.png` | https://leanmethods.com/wp-content/uploads/2022/05/two-arab-architects-looking-at-the-plan-outdoors-2022-01-27-20-58-19-utc1.png | 291 x 163 | US method card: Strategy Development |
+
+### `quienes-somos/`
+
+| File | Source | Original | Notes |
+| --- | --- | --- | --- |
+| `hero-quienes-somos.jpg` | https://leanmethods.com/wp-content/uploads/2022/05/AdobeStock_2725164661-1.png | 1936 x 857 | Mountain climber. The MX copy (`banner2-e1687243664417-1024x652-1.png`) is a 1024 px crop |
+| `banda-solucion.jpg` | https://leanmethods.com/wp-content/uploads/2022/05/inspiration-2021-09-01-10-35-02-utc@2x.png | 3912 x 1644 | "La solución está dentro de su empresa" band, shrunk to 2400 px. MX copy: `inspiration-1024x430-1.png` |
+| `mapa.png` | https://leanmethods.com.mx/wp-content/uploads/2024/03/mapa-1024x603-1.png | 1024 x 603 | "Presencia global" map, on a transparent background |
+| `director.jpg` | https://leanmethods.com.mx/wp-content/uploads/2016/08/alberto-hernandez-luna.jpg | 150 x 179 | Mensaje del director portrait |
+
+### `entrenamiento/`
+
+| File | Source | Original | Notes |
+| --- | --- | --- | --- |
+| `hero-entrenamiento.jpg` | https://leanmethods.com/wp-content/uploads/2022/05/ConferenceRoomEdited1.png | 1920 x 931 | Conference room with the logo on the screen. Full size of the MX `ConferenceRoomEdited1-1024x497-1.png` |
+| `en-linea.png` | https://leanmethods.com.mx/wp-content/uploads/2024/03/online-course.png | 374 x 175 | Modalidad: en línea |
+| `presencial.jpg` | https://leanmethods.com.mx/wp-content/uploads/2024/03/reunion.png | 745 x 461 | Modalidad: presencial |
+| `fechas-champion.jpg` | https://leanmethods.com.mx/wp-content/uploads/2025/07/Fechas-CH.jpg | 1280 x 720 | Certification card. The belt's name is printed on the photo |
+| `fechas-yellow-belt.jpg` | https://leanmethods.com.mx/wp-content/uploads/2025/07/Fechas-YB.jpg | 1280 x 720 | Same |
+| `fechas-green-belt.jpg` | https://leanmethods.com.mx/wp-content/uploads/2024/03/Fechas-GB.jpg | 1280 x 720 | Same |
+| `fechas-black-belt.jpg` | https://leanmethods.com.mx/wp-content/uploads/2024/03/Fechas-BB-1024x576-1.jpg | 1024 x 576 | Same |
+| `fechas-master-black-belt.jpg` | https://leanmethods.com.mx/wp-content/uploads/2025/07/Fechas-MBB.jpg | 1280 x 720 | Same |
+| `banner-fechas.jpg` | https://leanmethods.com.mx/wp-content/uploads/2024/03/banner-fechas-1024x682-1.jpg | 1024 x 682 | Cohort card photo |
+| `banner-fechas-4.jpg` | https://leanmethods.com.mx/wp-content/uploads/2024/03/banner-fechas4-1024x452-1.png | 1024 x 452 | Cohort card photo, a crop of the contact hero |
+| `programas.jpg` | https://leanmethods.com.mx/wp-content/uploads/2025/04/programas.jpg | 796 x 900 | Belt matrix, a table drawn as an image: it needs a text alternative |
+
+### `contacto/`
+
+| File | Source | Original | Notes |
+| --- | --- | --- | --- |
+| `hero-contacto.jpg` | https://leanmethods.com/wp-content/uploads/2022/05/AdobeStock_4746763571.png | 1920 x 848 | "Ready to see what's possible?" hero (MX contact has none) |
+
+### `consultoria/`
+
+| File | Source | Original | Notes |
+| --- | --- | --- | --- |
+| `hero-consultoria.jpg` | https://leanmethods.com/wp-content/uploads/2022/02/hero-image.jpg | 1783 x 1358 | US consulting hero |
+| `banda-equipo.png` | https://leanmethods.com/wp-content/uploads/2022/05/SMworking-as-a-team-2021-09-01-18-21-28-utc1.png | 1920 x 828 | US consulting band. The whole photo is 21% opaque, a faded band |
+| `profesionista.jpg` | https://leanmethods.com/wp-content/uploads/2022/05/business-professional-at-work-2021-08-28-16-49-02-utc.png | 1304 x 822 | Full size of the MX `business-professional-1024x645-1.png` |
+| `joven-ejecutivo.png` | https://leanmethods.com.mx/wp-content/uploads/2024/03/young-business-man-1024x415-1.png | 1024 x 415 | Double exposure, fading at the bottom edge |
+
+## Method icons
+
+Inline SVG in [`src/components/sections/method-icons.tsx`](../src/components/sections/method-icons.tsx),
+recolored with the brand tokens.
+
+| Component | Source |
+| --- | --- |
+| `StrategicThinkingIcon` | https://leanmethods.com/wp-content/uploads/2022/05/Group-3393.svg |
+| `BuildingStrategyIcon` | https://leanmethods.com/wp-content/uploads/2022/05/Group-3394.svg |
+| `ImplementationIcon` | https://leanmethods.com/wp-content/uploads/2022/05/Group-3395.svg |
+| `DailyManagementIcon` | https://leanmethods.com/wp-content/uploads/2022/05/Group-3396.svg |

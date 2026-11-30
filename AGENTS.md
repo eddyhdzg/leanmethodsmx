@@ -20,7 +20,8 @@ their installed sources or docs before framework work, never guess an API.
 | Path                      | Holds                                                                                   |
 | ------------------------- | --------------------------------------------------------------------------------------- |
 | `src/routes/`             | One thin file per route. `api/` holds server routes. `routeTree.gen.ts` is generated   |
-| `src/components/`         | React components; `ui/` is shadcn on Base UI (`components.json`), `layout/` the site shell (header, mobile menu, footer, theme) and page blocks, `search/` the search palette |
+| `src/components/`         | React components; `ui/` is shadcn on Base UI (`components.json`), `layout/` the site shell (header, mobile menu, the navy pre-footer, footer, theme) and page blocks, `sections/` the US-site primitives pages compose (PhotoHero, Band, the cards, the method icons), `search/` the search palette |
+| `src/assets/`             | Client logos and page photos (`fotos/<page>/`), imported with `?picture` for `ResponsiveImage`. Sources and licenses: [`docs/ASSETS.md`](docs/ASSETS.md) |
 | `content/`                | Every page's text (`es/*.md`), programs, class dates, testimonials, Doc and Sheet ids. Synced from Google Docs and a Sheet: [`CONTRIBUTING.md`](CONTRIBUTING.md) |
 | `src/content/`            | The content schemas, the loader that validates `content/` at build, the Markdown subset, the cohort date rules, the Docs and Sheet mapping |
 | `src/i18n/`               | English slugs per page, typed by the route tree, compiled into Paraglide's URL patterns |
@@ -32,8 +33,8 @@ their installed sources or docs before framework work, never guess an API.
 | `migrations/`             | D1 migrations from `pnpm db:generate`. The release applies them                         |
 | `e2e/`                    | Playwright + axe                                                                        |
 | `test/`                   | Vitest's workerd setup: the stub Worker and the migration runner. Also the old WordPress URLs, written out by hand, that the unit test and the e2e both walk |
-| `scripts/`                | Smoke, secrets, observability, preview cleanup, the TZ matrix, the content sync, the search index build, `sop.sh` (Node, CI) |
-| `docs/`                   | `STACK.md`, runbooks in `sop/`, the architecture drawing                               |
+| `scripts/`                | Smoke, secrets, observability, preview cleanup, the TZ matrix, the content sync, the search index build, the photo import, `sop.sh` (Node, CI) |
+| `docs/`                   | `STACK.md`, `ASSETS.md`, runbooks in `sop/`, the architecture drawing                  |
 
 ## Rules
 
@@ -184,10 +185,14 @@ Git and PRs:
   committed.
 - workers.dev and preview URLs stay on until the domain moves (M4). Turn both
   off in `cloudflare.config.ts` then.
+- `cn()` reads any `text-<name>` it does not know as a color, and any
+  `font-<name>` as a family: `cn("text-display text-primary")` drops
+  `text-display`. A custom type style is an `@utility` in `app.css` that
+  sets its own size (`font-display-caps`), never a `text-*` size token.
 - cmdk's own `Command.Dialog` throws: `vite.config.ts` aliases its Radix
   Dialog to `src/lib/radix-dialog-stub.ts`. Use `CommandDialog` from
   `src/components/ui/command.tsx` (Base UI).
-- Pages sit 10 to 14 KiB under `JS_GATE`, which stays at 150 KiB. Shell
+- Pages sit 9 to 13 KiB under `JS_GATE`, which stays at 150 KiB. Shell
   and page code style links and native buttons with `buttonVariants` from
   `src/components/ui/button-variants.ts`; importing `button.tsx` puts Base
   UI's Button in every page's first chunk. Code a page needs only later is
@@ -204,4 +209,5 @@ Git and PRs:
 | Turnstile, Email Sending, English, workers.dev at M4      | [`docs/sop/deploy.md#toggles`](docs/sop/deploy.md#toggles) |
 | How to run it, and the architecture drawing               | [`README.md`](README.md)                     |
 | Search: the palette, the index, `/.well-known/search`, M4 | [`docs/search.md`](docs/search.md)           |
+| Photos and icons: sources, licenses, adding one           | [`docs/ASSETS.md`](docs/ASSETS.md)           |
 | Each M1 and M2 criterion, its evidence, the manual steps  | [`docs/sop/launch-checklist.md`](docs/sop/launch-checklist.md) |

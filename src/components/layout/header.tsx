@@ -30,22 +30,41 @@ const MobileNav = lazy(
   }
 );
 
+/**
+ * From 1024 px, the US header: the logo centered at 180 px, search and the
+ * theme at the right of its row, the nav spread evenly on a row beneath.
+ * Below, the logo on the left (144 px) and the hamburger. No bottom border:
+ * a page's hero starts right under it.
+ */
 export function Header() {
   return (
-    <header className="border-b">
-      <Container className="flex h-16 items-center gap-1">
+    <header className="bg-background">
+      <Container className="flex h-18 items-center gap-1 lg:grid lg:h-auto lg:grid-cols-[1fr_auto_1fr] lg:pt-5">
         <Link
-          className="focus-visible:ring-ring mr-auto flex min-h-11 shrink-0 items-center rounded-md outline-none focus-visible:ring-3"
+          className="focus-visible:ring-ring mr-auto flex min-h-11 shrink-0 items-center rounded-md outline-none focus-visible:ring-3 lg:col-start-2 lg:mr-0"
           to="/"
         >
-          <Logo className="h-9 w-auto" />
+          <Logo className="h-auto w-36 lg:w-45" />
         </Link>
-        <nav aria-label={m.nav_label()} className="hidden md:block">
-          <ul className="flex items-center">
+        <div className="flex items-center gap-1 lg:col-start-3 lg:justify-self-end">
+          <SearchButton />
+          {/* Copiar correo only once PUBLIC_CONTACT gives the site an email
+              (src/content/contact.ts), as the footer prints it. */}
+          <SearchLauncher email={contact?.email ?? null} />
+          {__FEATURE_EN__ ? (
+            <LanguageSwitch className="hidden lg:inline-flex" />
+          ) : null}
+          <ThemeToggle className="hidden lg:inline-flex" />
+          <MobileMenu />
+        </div>
+      </Container>
+      <nav aria-label={m.nav_label()} className="hidden lg:block">
+        <Container>
+          <ul className="flex justify-evenly">
             {NAV_LINKS.map((link) => (
               <li key={link.to}>
                 <Link
-                  className="font-ui text-foreground hover:bg-muted focus-visible:ring-ring aria-[current=page]:text-primary inline-flex h-11 items-center rounded-md px-2 text-sm font-medium whitespace-nowrap outline-none focus-visible:ring-3 aria-[current=page]:underline aria-[current=page]:decoration-2 aria-[current=page]:underline-offset-8 lg:px-3"
+                  className="font-ui text-ink hover:text-ink-strong focus-visible:ring-ring aria-[current=page]:text-ink-strong inline-flex h-12 items-center rounded-md px-3 text-base font-medium whitespace-nowrap outline-none focus-visible:ring-3 aria-[current=page]:underline aria-[current=page]:decoration-2 aria-[current=page]:underline-offset-8"
                   to={link.to}
                 >
                   {link.label()}
@@ -53,22 +72,13 @@ export function Header() {
               </li>
             ))}
           </ul>
-        </nav>
-        <SearchButton />
-        {/* Copiar correo only once PUBLIC_CONTACT gives the site an email
-            (src/content/contact.ts), as the footer prints it. */}
-        <SearchLauncher email={contact?.email ?? null} />
-        {__FEATURE_EN__ ? (
-          <LanguageSwitch className="hidden md:inline-flex" />
-        ) : null}
-        <ThemeToggle className="hidden md:inline-flex" />
-        <MobileMenu />
-      </Container>
+        </Container>
+      </nav>
     </header>
   );
 }
 
-/** The hamburger, below 768 px, and the lazily loaded menu it opens. */
+/** The hamburger, below 1024 px, and the lazily loaded menu it opens. */
 function MobileMenu() {
   const trigger = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
@@ -97,7 +107,7 @@ function MobileMenu() {
         className={buttonVariants({
           variant: "ghost",
           size: "icon",
-          className: "md:hidden",
+          className: "lg:hidden",
         })}
         onClick={show}
         ref={trigger}
