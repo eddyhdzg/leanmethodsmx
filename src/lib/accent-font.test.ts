@@ -66,9 +66,12 @@ describe("ACCENT_FONT_SCRIPT", () => {
     expect(ACCENT_FONT_SCRIPT.startsWith("{let ")).toBe(true);
   });
 
-  it("lets it load only after `load` and the frame that follows", () => {
+  it("lets it load only two frames after `load`", () => {
     const page = runScript();
     page.load();
+    expect(page.classes.has(ACCENT_FONT_PENDING)).toBe(true);
+    page.frame();
+    page.task();
     expect(page.classes.has(ACCENT_FONT_PENDING)).toBe(true);
     page.frame();
     expect(page.classes.has(ACCENT_FONT_PENDING)).toBe(true);

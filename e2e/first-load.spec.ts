@@ -48,28 +48,37 @@ async function accentFontLoaded(page: Page) {
   });
 }
 
-/** When the page loaded, painted its LCP, and asked for the accent font. */
+/**
+ * When the page loaded and painted its LCP, and when the accent font's
+ * request started and finished (Lighthouse counts a request that finished
+ * before the LCP painted).
+ */
 function timings(page: Page) {
   return page.evaluate(
     (pattern) =>
-      new Promise<{ font: number | null; lcp: number; load: number }>(
-        (resolve) => {
-          new PerformanceObserver((list) => {
-            const [navigation] = performance.getEntriesByType("navigation");
-            const font = performance
-              .getEntriesByType("resource")
-              .find((entry) => new RegExp(pattern, "u").test(entry.name));
-            resolve({
-              font: font?.startTime ?? null,
-              lcp: list.getEntries().at(-1)?.startTime ?? 0,
-              load:
-                navigation instanceof PerformanceNavigationTiming
-                  ? navigation.loadEventStart
-                  : 0,
-            });
-          }).observe({ type: "largest-contentful-paint", buffered: true });
-        }
-      ),
+      new Promise<{
+        font: { end: number; start: number } | null;
+        lcp: number;
+        load: number;
+      }>((resolve) => {
+        new PerformanceObserver((list) => {
+          const [navigation] = performance.getEntriesByType("navigation");
+          const font = performance
+            .getEntriesByType("resource")
+            .find((entry) => new RegExp(pattern, "u").test(entry.name));
+          resolve({
+            font:
+              font instanceof PerformanceResourceTiming
+                ? { start: font.startTime, end: font.responseEnd }
+                : null,
+            lcp: list.getEntries().at(-1)?.startTime ?? 0,
+            load:
+              navigation instanceof PerformanceNavigationTiming
+                ? navigation.loadEventStart
+                : 0,
+          });
+        }).observe({ type: "largest-contentful-paint", buffered: true });
+      }),
     ACCENT_FONT.source
   );
 }
@@ -110,11 +119,13 @@ for (const path of PHOTO_HERO_PAGES) {
     ).toHaveCount(0);
     await accentFontLoaded(page);
     const { font, lcp, load } = await timings(page);
-    // A page that sets no accent italic in reach never asks for it.
+    // A page that sets no accent italic in reach never asks for it. When it
+    // does, the request starts after `load` and is still running when the
+    // hero paints, so Lighthouse's LCP never counts it.
     expect({
-      afterLoad: (font ?? load) >= load,
-      afterHero: (font ?? Number.POSITIVE_INFINITY) > lcp,
-    }).toEqual({ afterLoad: true, afterHero: true });
+      startsAfterLoad: (font?.start ?? load) >= load,
+      endsAfterHero: (font?.end ?? Number.POSITIVE_INFINITY) > lcp,
+    }).toEqual({ startsAfterLoad: true, endsAfterHero: true });
   });
 }
 
