@@ -1,7 +1,7 @@
 import { ChevronRightIcon } from "lucide-react";
-import solucion from "@/assets/fotos/quienes-somos/banda-solucion.jpg?w=640;768;1280;1920&picture";
+import { lazy, Suspense } from "react";
+import solucion from "@/assets/fotos/quienes-somos/banda-solucion.jpg?w=768;1280;1920&quality=40&picture";
 import director from "@/assets/fotos/quienes-somos/director.jpg?picture";
-import hero from "@/assets/fotos/quienes-somos/hero-quienes-somos.jpg?w=640;768;1280;1920&picture";
 import mapa from "@/assets/fotos/quienes-somos/mapa.png?w=640;1024&picture";
 import { Container } from "@/components/layout/container";
 import { ResponsiveImage } from "@/components/layout/responsive-image";
@@ -14,18 +14,26 @@ import type { LoadedPage } from "@/content/page-data";
 import type { Locale } from "@/content/schema";
 import type { Section } from "@/content/sections";
 import { listStats, splitSections, takeParagraphs } from "@/content/sections";
+import type { HeroPhoto } from "@/lib/hero-photo";
 import { HTML_LANG } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { m } from "@/paraglide/messages.js";
 import { ClientLogoBand } from "./client-logos";
 import { Inlines } from "./markdown";
 import {
+  BelowTheFold,
   ColumnMarkdown,
   ExtraLead,
   OtherSections,
   StatementSection,
 } from "./page-sections";
-import { Testimonials } from "./testimonials";
+
+// Its code, and the format and message chunks it pulls, loads only when the
+// Sheet has approved rows: none today.
+const Testimonials = lazy(async () => {
+  const module = await import("./testimonials");
+  return { default: module.Testimonials };
+});
 
 /** Links in white text, on navy or on a photo's veil. */
 const ON_BAND = "[&_a]:text-band-foreground";
@@ -227,7 +235,10 @@ function DirectorMessage({
  * photos' alt text follows the text's language, `page.locale`: Spanish
  * while /en shows the Spanish page.
  */
-export function QuienesSomosPage({ data }: Readonly<{ data: LoadedPage }>) {
+export function QuienesSomosPage({
+  data,
+  hero,
+}: Readonly<{ data: LoadedPage; hero: HeroPhoto }>) {
   const { page, testimonials } = data;
   const { locale } = page;
   const { lead, sections } = splitSections(page.blocks);
@@ -241,7 +252,11 @@ export function QuienesSomosPage({ data }: Readonly<{ data: LoadedPage }>) {
     <>
       <article lang={HTML_LANG[locale]}>
         <PhotoHero
-          image={{ alt: m.about_hero_alt({}, { locale }), source: hero }}
+          image={{
+            alt: m.about_hero_alt({}, { locale }),
+            phone: hero.phone,
+            source: hero.wide,
+          }}
           subtitle={
             subtitle ? (
               // The climber stands right of center: two lines keep the
@@ -255,18 +270,24 @@ export function QuienesSomosPage({ data }: Readonly<{ data: LoadedPage }>) {
         />
         <ExtraLead blocks={rest} />
         {roots ? <StatementSection section={roots} /> : null}
-        <Track section={find(TRACK)} />
-        <Steps section={find(SOLUTION)} />
-        <Solution section={find(SOLUTION)} />
-        <Principles section={find(PRINCIPLES)} />
-        <Presence locale={locale} section={find(PRESENCE)} />
-        <DirectorMessage locale={locale} section={find(MESSAGE)} />
-        <OtherSections
-          sections={sections.filter((s) => !LAID_OUT.has(s.heading.id))}
-        />
-        <Container>
-          <Testimonials items={testimonials} />
-        </Container>
+        <BelowTheFold height={5000}>
+          <Track section={find(TRACK)} />
+          <Steps section={find(SOLUTION)} />
+          <Solution section={find(SOLUTION)} />
+          <Principles section={find(PRINCIPLES)} />
+          <Presence locale={locale} section={find(PRESENCE)} />
+          <DirectorMessage locale={locale} section={find(MESSAGE)} />
+          <OtherSections
+            sections={sections.filter((s) => !LAID_OUT.has(s.heading.id))}
+          />
+          {testimonials.length > 0 ? (
+            <Container>
+              <Suspense fallback={null}>
+                <Testimonials items={testimonials} />
+              </Suspense>
+            </Container>
+          ) : null}
+        </BelowTheFold>
       </article>
       {/* Not the page's text: the clients' band speaks the site's language. */}
       <ClientLogoBand />

@@ -13,6 +13,9 @@ const content = readContent();
 const PHONE = { width: 390, height: 844 };
 const DESKTOP = { width: 1280, height: 800 };
 const WHITESPACE = /\s+/gu;
+/** A page's hero photo, any set, any width. */
+const HERO_FILE =
+  /\/assets\/hero-(?:quienes-somos|consultoria)-[\w-]+\.(?:avif|webp)$/u;
 /** `--brand-navy` (#116498): a navy band on light. */
 const NAVY = "rgb(17, 100, 152)";
 // messages/es.json: the pre-footer, the clients and testimonials titles,
@@ -81,6 +84,37 @@ async function headings(page: Page): Promise<string[]> {
   return texts.map(squash);
 }
 
+/**
+ * For each hero preload, whether its srcset, sizes and priority match the
+ * hero's <source> for the same viewports (the phone set has `media`; the
+ * wide one is the source without it).
+ */
+function preloadsMatchSources(page: Page) {
+  return page.evaluate(() =>
+    [...document.querySelectorAll('link[rel="preload"][as="image"]')].map(
+      (link) => {
+        const media = link.getAttribute("media") ?? "";
+        const picture = document.querySelector(
+          "main article > section picture"
+        );
+        const source = [
+          ...(picture?.querySelectorAll('source[type="image/avif"]') ?? []),
+        ].find((candidate) =>
+          media.includes("max-width")
+            ? candidate.getAttribute("media") === media
+            : !candidate.hasAttribute("media")
+        );
+        return (
+          Boolean(source) &&
+          link.getAttribute("imagesrcset") === source?.getAttribute("srcset") &&
+          link.getAttribute("imagesizes") === source?.getAttribute("sizes") &&
+          link.getAttribute("fetchpriority") === "high"
+        );
+      }
+    )
+  );
+}
+
 /** The LCP candidate so far: its tag, its fetchpriority, and if it is in the
  * page's first section, the hero. */
 function largestPaint(page: Page) {
@@ -126,9 +160,15 @@ for (const { path, id } of PAGES) {
     );
   });
 
-  test(`${path}'s LCP is the hero photo, fetched at high priority`, async ({
+  test(`${path}'s LCP is the hero photo, preloaded and fetched once at high priority`, async ({
     page,
   }) => {
+    const heroes: string[] = [];
+    page.on("request", (request) => {
+      if (HERO_FILE.test(request.url())) {
+        heroes.push(request.url());
+      }
+    });
     await page.goto(path);
     const priority = page.locator('img[fetchpriority="high"]');
     await expect(priority).toHaveCount(1);
@@ -136,6 +176,49 @@ for (const { path, id } of PAGES) {
     await expect
       .poll(() => largestPaint(page))
       .toEqual({ hero: true, priority: "high", tag: "IMG" });
+    // A preload per set, each the twin of its <source> (media, srcset,
+    // sizes): the browser reuses it, so the photo downloads once.
+    expect(await preloadsMatchSources(page)).toEqual([true, true]);
+    expect(heroes).toHaveLength(1);
+  });
+
+  test(`${path} weighs under 600 KB of images on a 390 px phone at 3x`, async ({
+    browser,
+  }) => {
+    const context = await browser.newContext({
+      viewport: PHONE,
+      deviceScaleFactor: 3,
+      isMobile: true,
+    });
+    const phone = await context.newPage();
+    await phone.goto(path);
+    // Every photo, lazy ones included: the most a visitor can download.
+    await phone.evaluate(() => {
+      for (const img of document.querySelectorAll("img")) {
+        img.loading = "eager";
+      }
+    });
+    await phone.waitForLoadState("networkidle");
+    // The photos (<img> and <source> load as "img") and the icon sprite.
+    const bytes = await phone.evaluate(() =>
+      performance
+        .getEntriesByType("resource")
+        .filter(
+          (entry) =>
+            entry instanceof PerformanceResourceTiming &&
+            (entry.initiatorType === "img" || entry.name.endsWith(".svg"))
+        )
+        .reduce(
+          (sum, entry) =>
+            sum +
+            (entry instanceof PerformanceResourceTiming
+              ? entry.encodedBodySize
+              : 0),
+          0
+        )
+    );
+    await context.close();
+    expect(bytes).toBeLessThan(600 * 1024);
   });
 
   test(`${path} fits a 390 px phone, its title in two lines at most`, async ({
@@ -143,6 +226,11 @@ for (const { path, id } of PAGES) {
   }) => {
     await page.setViewportSize(PHONE);
     await page.goto(path);
+    // Lay out what content-visibility skips below the first screen, or its
+    // overflow would go unmeasured.
+    await page.addStyleTag({
+      content: "* { content-visibility: visible !important; }",
+    });
     const overflow = await page.evaluate(
       () =>
         document.documentElement.scrollWidth -
@@ -222,6 +310,10 @@ test("/consultoria runs the opening, the four method icons, then each service be
   await page.setViewportSize(DESKTOP);
   await page.goto("/consultoria");
   expect(await headings(page)).toEqual([...titles.all, PRE_FOOTER]);
+  // The four method names under their icons, which draw from the sprite
+  // once the row comes near; a <use> that found nothing (a sprite that
+  // fails to load or parse) has an empty box.
+  await page.getByText(METHODS[0] ?? "").scrollIntoViewIfNeeded();
   const methods = page
     .getByRole("listitem")
     .filter({ has: page.locator("svg") });
@@ -230,8 +322,6 @@ test("/consultoria runs the opening, the four method icons, then each service be
       expect(methods.filter({ hasText: name })).toHaveCount(1)
     )
   );
-  // Each icon draws its symbol from the sprite: a <use> that found nothing
-  // (a sprite that fails to load or parse) has an empty box.
   await expect
     .poll(() =>
       page
@@ -246,7 +336,7 @@ test("/consultoria runs the opening, the four method icons, then each service be
     )
     .toBe(METHODS.length);
   // Photo left, then right, and so on: each band's photo against its h2.
-  const bands = page.locator("main article > section[id]:has(img)");
+  const bands = page.locator("main article section[id]:has(img)");
   const sides = await bands.evaluateAll((sections) =>
     sections.map((section) => {
       const photo = section.querySelector("img")?.getBoundingClientRect();

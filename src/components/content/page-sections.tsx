@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { Container } from "@/components/layout/container";
 import { Band } from "@/components/sections/band";
 import { SplitStatement } from "@/components/sections/split-statement";
@@ -38,6 +39,27 @@ export function ExtraLead({ blocks }: Readonly<{ blocks: Block[] }>) {
         className="text-muted-foreground max-w-3xl"
       />
     </Container>
+  );
+}
+
+/**
+ * Part of a page below its first screen, left out of the first layout
+ * (`content-visibility: auto`) until the visitor nears it: its lazy photos
+ * then load after the hero paints, not beside it. The text stays in the DOM
+ * and the accessibility tree, and anchors and find in page still reach it.
+ * `height`, a rough guess in px, holds the scrollbar until it renders.
+ */
+export function BelowTheFold({
+  children,
+  height,
+}: Readonly<{ children: ReactNode; height: number }>) {
+  return (
+    <div
+      className="[content-visibility:auto]"
+      style={{ containIntrinsicSize: `auto ${height}px` }}
+    >
+      {children}
+    </div>
   );
 }
 

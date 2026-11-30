@@ -45,12 +45,14 @@ export function ImageText({
             <div className="text-muted-foreground">{children}</div>
           ) : null}
         </div>
-        {/* The grid item: ResponsiveImage's <picture> takes no class. */}
+        {/* The grid item: ResponsiveImage's <picture> takes no class. Its
+            width: half the 1104 px column less the gap, half the viewport
+            less the gutters and gap, or the phone's width less its gutters. */}
         <div className={cn("order-first", reverse && "md:order-last")}>
           <ResponsiveImage
             alt={image.alt}
             className="w-full rounded-md"
-            sizes="(min-width: 768px) 50vw, 100vw"
+            sizes="(min-width: 1152px) 520px, (min-width: 768px) calc(50vw - 56px), calc(100vw - 32px)"
             source={image.source}
           />
         </div>

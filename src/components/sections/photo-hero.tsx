@@ -60,8 +60,11 @@ export function PhotoHero({
   tone = "light",
 }: Readonly<{
   className?: string;
-  /** `alt` describes the photo, in the page's language. */
-  image: { alt: string; source: Picture };
+  /**
+   * `alt` describes the photo, in the page's language. `phone`, a lighter
+   * set for viewports under 768 px (src/lib/hero-photo.ts).
+   */
+  image: { alt: string; phone?: Picture; source: Picture };
   subtitle?: ReactNode;
   tagline?: ReactNode;
   title: ReactNode;
@@ -79,6 +82,7 @@ export function PhotoHero({
         <ResponsiveImage
           alt={image.alt}
           className="absolute inset-0 -z-10 size-full object-cover"
+          phone={image.phone}
           priority
           sizes="100vw"
           source={image.source}
