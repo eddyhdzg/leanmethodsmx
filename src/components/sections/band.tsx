@@ -1,0 +1,91 @@
+import type { ComponentProps, ReactNode } from "react";
+import type { Picture } from "vite-imagetools";
+import { Container } from "@/components/layout/container";
+import { ResponsiveImage } from "@/components/layout/responsive-image";
+import { cn } from "@/lib/utils";
+
+const VARIANTS = {
+  white: "bg-background",
+  // The pale steel tint.
+  muted: "bg-muted",
+  // Navy with white text; on dark, a card with a steel top edge.
+  navy: "bg-band text-band-foreground dark:border-t-2 dark:border-brand-steel",
+  photo: "text-band-foreground",
+};
+
+/** On a light band the title is navy; on navy or a photo it takes the text. */
+const TITLE = {
+  white: "text-primary",
+  muted: "text-primary",
+  navy: "",
+  photo: "",
+};
+
+type BandProps = Omit<ComponentProps<"section">, "title"> & {
+  /** The band's h2, in light caps. */
+  title?: ReactNode;
+} & (
+    | { variant?: "white" | "muted" | "navy"; image?: never; overlay?: never }
+    | {
+        variant: "photo";
+        /** Decorative (`alt=""`): the band's text carries the meaning. */
+        image: Picture;
+        /**
+         * The veil under the band's text: navy at 60%, which keeps even
+         * small white text at 4.7:1 over pure white. Off for a band with no
+         * text on it; dark mode always darkens the photo.
+         */
+        overlay?: boolean;
+      }
+  );
+
+/**
+ * A full-width section of a page, its content centered: white, the muted
+ * tint, navy, or a photo behind a veil.
+ */
+export function Band({
+  children,
+  className,
+  image,
+  overlay = true,
+  title,
+  variant = "white",
+  ...props
+}: Readonly<BandProps>) {
+  return (
+    <section
+      className={cn(
+        "relative isolate overflow-hidden py-24 md:py-32",
+        VARIANTS[variant],
+        className
+      )}
+      {...props}
+    >
+      {image ? (
+        <>
+          <ResponsiveImage
+            alt=""
+            className="absolute inset-0 -z-10 size-full object-cover"
+            sizes="100vw"
+            source={image}
+          />
+          <div
+            aria-hidden="true"
+            className={cn(
+              "dark:bg-overlay/50 absolute inset-0 -z-10",
+              overlay && "bg-overlay/60 dark:bg-overlay/70"
+            )}
+          />
+        </>
+      ) : null}
+      <Container className="flex flex-col items-center gap-6 text-center">
+        {title ? (
+          <h2 className={cn("font-title-caps text-balance", TITLE[variant])}>
+            {title}
+          </h2>
+        ) : null}
+        {children}
+      </Container>
+    </section>
+  );
+}
