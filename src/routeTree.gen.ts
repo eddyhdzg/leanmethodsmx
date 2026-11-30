@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AvisoDePrivacidadRouteImport } from './routes/aviso-de-privacidad'
 import { Route as ContactoRouteImport } from './routes/contacto'
 import { Route as QuienesSomosRouteImport } from './routes/quienes-somos'
+import { Route as DotwellKnownSearchRouteImport } from './routes/[.]well-known/search'
 import { Route as AdminIndexRouteImport } from './routes/admin/index'
 import { Route as AdminEntrarRouteImport } from './routes/admin/entrar'
 import { Route as ApiHealthRouteImport } from './routes/api/health'
@@ -49,6 +50,11 @@ const ContactoRoute = ContactoRouteImport.update({
 const QuienesSomosRoute = QuienesSomosRouteImport.update({
   id: '/quienes-somos',
   path: '/quienes-somos',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DotwellKnownSearchRoute = DotwellKnownSearchRouteImport.update({
+  id: '/.well-known/search',
+  path: '/.well-known/search',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AdminIndexRoute = AdminIndexRouteImport.update({
@@ -146,6 +152,7 @@ export interface FileRoutesByFullPath {
   '/aviso-de-privacidad': typeof AvisoDePrivacidadRoute
   '/contacto': typeof ContactoRoute
   '/quienes-somos': typeof QuienesSomosRoute
+  '/.well-known/search': typeof DotwellKnownSearchRoute
   '/admin/entrar': typeof AdminEntrarRoute
   '/api/health': typeof ApiHealthRoute
   '/api/lead': typeof ApiLeadRoute
@@ -169,6 +176,7 @@ export interface FileRoutesByTo {
   '/aviso-de-privacidad': typeof AvisoDePrivacidadRoute
   '/contacto': typeof ContactoRoute
   '/quienes-somos': typeof QuienesSomosRoute
+  '/.well-known/search': typeof DotwellKnownSearchRoute
   '/admin/entrar': typeof AdminEntrarRoute
   '/api/health': typeof ApiHealthRoute
   '/api/lead': typeof ApiLeadRoute
@@ -193,6 +201,7 @@ export interface FileRoutesById {
   '/aviso-de-privacidad': typeof AvisoDePrivacidadRoute
   '/contacto': typeof ContactoRoute
   '/quienes-somos': typeof QuienesSomosRoute
+  '/.well-known/search': typeof DotwellKnownSearchRoute
   '/admin/entrar': typeof AdminEntrarRoute
   '/api/health': typeof ApiHealthRoute
   '/api/lead': typeof ApiLeadRoute
@@ -218,6 +227,7 @@ export interface FileRouteTypes {
     | '/aviso-de-privacidad'
     | '/contacto'
     | '/quienes-somos'
+    | '/.well-known/search'
     | '/admin/entrar'
     | '/api/health'
     | '/api/lead'
@@ -241,6 +251,7 @@ export interface FileRouteTypes {
     | '/aviso-de-privacidad'
     | '/contacto'
     | '/quienes-somos'
+    | '/.well-known/search'
     | '/admin/entrar'
     | '/api/health'
     | '/api/lead'
@@ -264,6 +275,7 @@ export interface FileRouteTypes {
     | '/aviso-de-privacidad'
     | '/contacto'
     | '/quienes-somos'
+    | '/.well-known/search'
     | '/admin/entrar'
     | '/api/health'
     | '/api/lead'
@@ -288,6 +300,7 @@ export interface RootRouteChildren {
   AvisoDePrivacidadRoute: typeof AvisoDePrivacidadRoute
   ContactoRoute: typeof ContactoRoute
   QuienesSomosRoute: typeof QuienesSomosRoute
+  DotwellKnownSearchRoute: typeof DotwellKnownSearchRoute
   AdminEntrarRoute: typeof AdminEntrarRoute
   ApiHealthRoute: typeof ApiHealthRoute
   ApiLeadRoute: typeof ApiLeadRoute
@@ -335,6 +348,13 @@ declare module '@tanstack/react-router' {
       path: '/quienes-somos'
       fullPath: '/quienes-somos'
       preLoaderRoute: typeof QuienesSomosRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/.well-known/search': {
+      id: '/.well-known/search'
+      path: '/.well-known/search'
+      fullPath: '/.well-known/search'
+      preLoaderRoute: typeof DotwellKnownSearchRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/admin/': {
@@ -464,6 +484,7 @@ const rootRouteChildren: RootRouteChildren = {
   AvisoDePrivacidadRoute: AvisoDePrivacidadRoute,
   ContactoRoute: ContactoRoute,
   QuienesSomosRoute: QuienesSomosRoute,
+  DotwellKnownSearchRoute: DotwellKnownSearchRoute,
   AdminEntrarRoute: AdminEntrarRoute,
   ApiHealthRoute: ApiHealthRoute,
   ApiLeadRoute: ApiLeadRoute,

@@ -20,19 +20,19 @@ their installed sources or docs before framework work, never guess an API.
 | Path                      | Holds                                                                                   |
 | ------------------------- | --------------------------------------------------------------------------------------- |
 | `src/routes/`             | One thin file per route. `api/` holds server routes. `routeTree.gen.ts` is generated   |
-| `src/components/`         | React components; `ui/` is shadcn on Base UI (`components.json`), `layout/` the site shell (header, mobile menu, footer, theme) and page blocks |
+| `src/components/`         | React components; `ui/` is shadcn on Base UI (`components.json`), `layout/` the site shell (header, mobile menu, footer, theme) and page blocks, `search/` the search palette |
 | `content/`                | Every page's text (`es/*.md`), programs, class dates, testimonials, Doc and Sheet ids. Synced from Google Docs and a Sheet: [`CONTRIBUTING.md`](CONTRIBUTING.md) |
 | `src/content/`            | The content schemas, the loader that validates `content/` at build, the Markdown subset, the cohort date rules, the Docs and Sheet mapping |
 | `src/i18n/`               | English slugs per page, typed by the route tree, compiled into Paraglide's URL patterns |
 | `src/server/`             | Worker-only code: env, D1 + Drizzle, handlers. Tested inside workerd                    |
-| `src/lib/`                | Shared helpers: `cn`, public env, locale helpers, the admin roles and pageview rules. `seo/`: head tags, JSON-LD, agent files |
+| `src/lib/`                | Shared helpers: `cn`, public env, locale helpers, the admin roles and pageview rules. `seo/`: head tags, JSON-LD, agent files. `search/`: the search index and ranking |
 | `src/hooks/`              | React hooks: the pageview beacon, the lazy Turnstile widget of the lead form            |
 | `src/styles/app.css`      | Tailwind 4 theme: the brand and shadcn tokens, light first                              |
 | `messages/`, `project.inlang/` | Paraglide catalog, one JSON per locale. `src/paraglide/` is generated, not committed |
 | `migrations/`             | D1 migrations from `pnpm db:generate`. The release applies them                         |
 | `e2e/`                    | Playwright + axe                                                                        |
 | `test/`                   | Vitest's workerd setup: the stub Worker and the migration runner                        |
-| `scripts/`                | Smoke, secrets, observability, preview cleanup, the TZ matrix, the content sync, `sop.sh` (Node, CI) |
+| `scripts/`                | Smoke, secrets, observability, preview cleanup, the TZ matrix, the content sync, the search index build, `sop.sh` (Node, CI) |
 | `docs/`                   | `STACK.md`, runbooks in `sop/`, the architecture drawing                               |
 
 ## Rules
@@ -44,6 +44,9 @@ Code:
   guard.
 - Semantic design tokens only (`src/styles/app.css`), never a raw color in a
   class. Breakpoints are mobile-first (min-width).
+- Tailwind reads classes from `src/` only. A shadcn component no page imports
+  is listed `@source not` in `app.css`; the PR that first imports it deletes
+  its line (`app-css.test.ts` fails until then).
 - Conditional classes go through `cn()` (shadcn's `cn` package, re-exported by
   `src/lib/utils.ts`), never a ternary.
 - Missing data is `null`, never a placeholder such as "Unknown".
@@ -95,7 +98,9 @@ Git and PRs:
 
 - `pnpm dev`, `pnpm build`, `pnpm preview` (the built Worker in local workerd).
 - CI blocks on `pnpm typecheck`, `lint`, `lint:ox`, `knip`, `react-doctor`
-  (fails on warnings, no network), `test` and `build`, then `pnpm e2e`
+  (fails on warnings, no network), `test` and `build`, then
+  `scripts/check-seo.ts` on the build (heads and agent files, each page's
+  gzipped JS under `JS_GATE`, no build-only package in a bundle), `pnpm e2e`
   (Playwright + axe) and Lighthouse (mobile, 95 or more) on the built Worker.
 - `pnpm sop` runs the gates with asserted test counts and the prerendered page
   count. Run it before saying anything is done.
@@ -163,15 +168,25 @@ Git and PRs:
   sees them, and `/`, before the static files (`assets.runWorkerFirst` in
   cloudflare.config.ts). `/` runs the Worker only for the old
   `/?sitemap.xml`; it serves the prerendered page from `ASSETS`.
-- Canonicals, OG cards, the sitemap and llms.txt use the build's own origin
-  (`siteFor` in `src/lib/build-env.ts`): a preview points at itself and is
-  noindex. Public contact details come only from `PUBLIC_CONTACT`; this repo is
-  public.
+- Canonicals, OG cards, the sitemap, llms.txt and the `agent:endpoint` tag use
+  the build's own origin (`siteFor` in `src/lib/build-env.ts`): a preview
+  points at itself and is noindex. Public contact details come only from
+  `PUBLIC_CONTACT`; this repo is public.
 - `src/paraglide/` and `.cloudflare/` are generated (`pnpm i18n`,
   `cf workers types`) and gitignored; `src/routeTree.gen.ts` is generated and
   committed.
 - workers.dev and preview URLs stay on until the domain moves (M4). Turn both
   off in `cloudflare.config.ts` then.
+- cmdk's own `Command.Dialog` throws: `vite.config.ts` aliases its Radix
+  Dialog to `src/lib/radix-dialog-stub.ts`. Use `CommandDialog` from
+  `src/components/ui/command.tsx` (Base UI).
+- Pages sit 10 to 14 KiB under `JS_GATE`, which stays at 150 KiB. Shell
+  and page code style links and native buttons with `buttonVariants` from
+  `src/components/ui/button-variants.ts`; importing `button.tsx` puts Base
+  UI's Button in every page's first chunk. Code a page needs only later is
+  a dynamic `import()`: the server function (`loadPage`), the palette, the
+  mobile menu and the lead form (`src/components/lazy-lead-form.tsx`, a
+  screen before it scrolls into view).
 
 ## Where things live
 
@@ -181,3 +196,4 @@ Git and PRs:
 | Deploys, previews, secrets, migrations, smoke, rollback   | [`docs/sop/deploy.md`](docs/sop/deploy.md)   |
 | Turnstile, Email Sending, English, workers.dev at M4      | [`docs/sop/deploy.md#toggles`](docs/sop/deploy.md#toggles) |
 | How to run it, and the architecture drawing               | [`README.md`](README.md)                     |
+| Search: the palette, the index, `/.well-known/search`, M4 | [`docs/search.md`](docs/search.md)           |

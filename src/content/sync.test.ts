@@ -320,3 +320,46 @@ describe("the sync without GOOGLE_SERVICE_ACCOUNT_JSON", () => {
     expect(run.output).toBe("");
   });
 });
+
+// The sync dispatches ci.yml and pr-preview.yml on its branch and marks their
+// commit statuses pending; each dispatched run's report job then posts its
+// result under the same context. A renamed context leaves a status pending
+// for good in the pull request's merge box, so the names are pinned here.
+const POSTED_CONTEXT_RE =
+  /-f context=(?:"(?<quoted>[^"$]+)"|(?<bare>[^\s"$]+))/gu;
+const PENDING_LOOP_RE = /for context in (?<names>(?:"[^"]+" ?)+); do/u;
+const QUOTED_RE = /"(?<name>[^"]+)"/gu;
+
+const workflow = (file: string) =>
+  readFileSync(join(".github", "workflows", file), "utf8");
+
+/** Every literal `-f context=` a workflow's `gh api` status calls post. */
+function postedContexts(yaml: string): string[] {
+  return [...yaml.matchAll(POSTED_CONTEXT_RE)].flatMap(
+    (match) => match.groups?.quoted ?? match.groups?.bare ?? []
+  );
+}
+
+/** The contexts the sync's loop marks pending. */
+function pendingContexts(yaml: string): string[] {
+  const names = PENDING_LOOP_RE.exec(yaml)?.groups?.names ?? "";
+  return [...names.matchAll(QUOTED_RE)].flatMap(
+    (match) => match.groups?.name ?? []
+  );
+}
+
+describe("the commit statuses of the sync's dispatched runs", () => {
+  it("are CI and PR preview, which the sync marks pending", () => {
+    expect(pendingContexts(workflow("sync-content.yml"))).toEqual([
+      "CI",
+      "PR preview",
+    ]);
+  });
+
+  it.each([
+    ["ci.yml", "CI"],
+    ["pr-preview.yml", "PR preview"],
+  ])("%s posts its result as %s", (file, context) => {
+    expect(postedContexts(workflow(file))).toEqual([context]);
+  });
+});

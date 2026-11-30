@@ -8,6 +8,7 @@
     "lighthouserc.mjs",
     "src/components/ui/*.tsx",
     "src/content/schema.ts",
-    "src/content/fixtures.ts"
+    "src/content/fixtures.ts",
+    "src/lib/radix-dialog-stub.ts"
   ]
 }

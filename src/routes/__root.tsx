@@ -16,6 +16,7 @@ import { RouteError } from "@/components/route-error";
 import { publicContact } from "@/content/contact";
 import { usePageviewBeacon } from "@/hooks/use-pageview-beacon";
 import { HTML_LANG } from "@/lib/i18n";
+import { agentMeta } from "@/lib/seo/agent";
 import { siteHead } from "@/lib/seo/head";
 import { THEME_SCRIPT } from "@/lib/theme";
 import { m } from "@/paraglide/messages.js";
@@ -51,6 +52,8 @@ export const Route = createRootRoute({
       // The default; each route sets its own (pageHead).
       { title: m.home_title() },
       ...siteHead().meta,
+      // How agents search the site (brief 03), on every page.
+      ...agentMeta(getLocale()),
     ],
     scripts: siteHead().scripts,
     links: [

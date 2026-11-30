@@ -73,6 +73,20 @@ describe("English URLs (FEATURE_EN=true)", () => {
     expect(`${url.pathname}${url.hash}`).toBe("/en/about#mensaje-del-director");
   });
 
+  it("gives English pages their own search for agents under /en", () => {
+    // agentBlock (src/lib/seo/agent.ts) names this endpoint on English pages,
+    // and the route answers it from the English index.
+    expect(
+      runtime.localizeUrl(at("/.well-known/search"), { locale: "en" }).pathname
+    ).toBe("/en/.well-known/search");
+    expect(runtime.extractLocaleFromUrl(at("/en/.well-known/search"))).toBe(
+      "en"
+    );
+    expect(runtime.deLocalizeUrl(at("/en/.well-known/search")).pathname).toBe(
+      "/.well-known/search"
+    );
+  });
+
   it("keeps an unknown path in its own language", () => {
     expect(runtime.extractLocaleFromUrl(at("/en/no-existe"))).toBe("en");
     expect(runtime.deLocalizeUrl(at("/en/no-existe")).pathname).toBe(

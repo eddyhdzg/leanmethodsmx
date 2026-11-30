@@ -2,15 +2,20 @@ import AxeBuilder from "@axe-core/playwright";
 import type { Page, Route } from "@playwright/test";
 import { expect, test } from "@playwright/test";
 
-// The lead form on /contacto. Every send is answered by page.route, so no run
-// (local, CI or against a PR preview) ever stores a lead or sends an email.
-// Turnstile is a stand-in too: a real widget may challenge an automated
-// browser, and the endpoint is mocked anyway.
+// The lead form on /contacto, and on a program page for when its code loads.
+// Every send is answered by page.route, so no run (local, CI or against a
+// PR preview) ever stores a lead or sends an email. Turnstile is a stand-in
+// too: a real widget may challenge an automated browser, and the endpoint
+// is mocked anyway.
 
 const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 const TURNSTILE = "https://challenges.cloudflare.com/";
 const SUCCESS = "Gracias, te contactaremos pronto.";
 const CONSENT = /Acepto el aviso/u;
+const LEAD_FORM_CHUNK = /\/assets\/lead-form-[\w-]+\.js$/u;
+const PHONE = { width: 360, height: 740 };
+/** How far ahead of the viewport the form's code starts loading (lazy-lead-form.tsx). */
+const NEAR_PX = 600;
 
 // Hands out a token at render and a fresh one on every reset, like the real
 // widget does once a challenge passes.
@@ -213,4 +218,35 @@ test("Turnstile loads only on a page with the form", async ({ page }) => {
   // A build without VITE_TURNSTILE_SITE_KEY renders no widget at all.
   const widget = (await page.locator("[data-turnstile]").count()) > 0;
   await expect.poll(() => requests.length > 0).toBe(widget);
+});
+
+test("a program page fetches the form's code as the form nears, not with the page", async ({
+  page,
+}) => {
+  const scripts: string[] = [];
+  page.on("request", (request) => {
+    if (request.resourceType() === "script") {
+      scripts.push(request.url());
+    }
+  });
+  const leadChunks = () => scripts.filter((url) => LEAD_FORM_CHUNK.test(url));
+  await page.setViewportSize(PHONE);
+  await page.goto("/entrenamiento/green-belt");
+  // Hydrated (TanStack deletes its bootstrap global then): a chunk the page
+  // fetches on its own has been asked for by now.
+  await page.waitForFunction(() => !("$_TSR" in window));
+  const form = page.locator('form[action="/api/lead"]');
+  // Out of range at first: below the first screen and the margin before it.
+  const box = await form.boundingBox();
+  expect(box?.y).toBeGreaterThan(PHONE.height + NEAR_PX);
+  expect(leadChunks()).toEqual([]);
+  // Typed into while still the prerendered HTML (filling scrolls it into
+  // range): hydrating keeps that very node, and the text in it.
+  await form.evaluate((node) => node.setAttribute("data-prerendered", ""));
+  const name = page.getByLabel("Nombre");
+  await name.fill("Ana López");
+  await expect(page.getByRole("button", { name: "Enviar" })).toBeEnabled();
+  await expect(page.locator("form[data-prerendered]")).toHaveCount(1);
+  await expect(name).toHaveValue("Ana López");
+  expect(leadChunks()).toHaveLength(1);
 });

@@ -30,17 +30,18 @@ account, `109e7b284e1891b3a16c1a649f5f3143`, pinned in the config.
 | ------------------ | ------------------------------------------------------------------------------------------------ | ---------------------------------- |
 | **React 19**       | UI                                                                                               | [docs](https://react.dev)          |
 | **TanStack Start** | SSR framework, file routes, prerender                                                            | [docs](https://tanstack.com/start) |
-| **shadcn/ui**      | Components on Base UI (`src/components/ui`, `components.json`), with lucide-react icons, tw-animate-css and cmdk (Command) | [docs](https://ui.shadcn.com)      |
+| **shadcn/ui**      | Components on Base UI (`src/components/ui`, `components.json`), with lucide-react icons, tw-animate-css and cmdk (Command; its Radix Dialog dependency is aliased to a stub in `vite.config.ts`, since the palette uses Base UI's) | [docs](https://ui.shadcn.com)      |
 | **Tailwind 4**     | Styling, semantic tokens in `src/styles/app.css`                                                 | [docs](https://tailwindcss.com)    |
 | **Paraglide JS**   | i18n: `es` at `/`, `en` at `/en` behind `FEATURE_EN`, translated slugs (`src/i18n`)               | [docs](https://inlang.com/m/gerre34r/library-inlang-paraglideJs) |
 | **Fontsource**     | Self-hosted Montserrat (UI), Nunito Sans (body), Newsreader italic (display), latin and latin-ext only | [docs](https://fontsource.org)     |
-| **vite-imagetools** | AVIF and WebP at build time for `?picture` image imports (sharp underneath), shown by `ResponsiveImage` | [docs](https://github.com/JonasKruckenberg/imagetools) |
+| **vite-imagetools** | AVIF and WebP at build time for `?picture` image imports (sharp underneath), shown by `ResponsiveImage`. Build-time only: `scripts/check-seo.ts` fails if it or sharp reaches a bundle | [docs](https://github.com/JonasKruckenberg/imagetools) |
 | **TanStack Query** | /admin reads its server functions (brief 05)                                                     | [docs](https://tanstack.com/query) |
 
 Briefs add only what they need: TanStack Query and Form (05, 04), the Command
 palette (03), Better Auth (05). The lead form (04) needed neither: native
 controls, the shared schema on `zod/mini` (the browser's copy of Zod) and
-Turnstile loaded from Cloudflare only when the form nears the viewport.
+Turnstile loaded from Cloudflare only when the form nears the viewport. The
+form's own code loads the same way (`src/components/lazy-lead-form.tsx`).
 
 ## Backend
 

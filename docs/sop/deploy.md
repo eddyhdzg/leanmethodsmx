@@ -78,7 +78,7 @@ starts no `pull_request` run without an approval):
    (mobile, at least 95 in every category, `llms.txt` valid) against the
    preview URL, one page per template the sitemap lists (`lighthouserc.mjs`).
    The JS budget is gated on the build instead: `scripts/check-seo.ts` fails
-   any page over 170 KiB of gzipped JS and logs the 120 KiB target.
+   any page over `JS_GATE` of gzipped JS and logs the 120 KiB target.
 4. Writes the URL into one sticky PR comment (`<!-- pr-preview -->`). A
    dispatched run also reports a "PR preview" commit status on the branch's
    head: a pull request leaves a dispatched run's checks out of its checks
@@ -216,9 +216,10 @@ never a static file) and that page is `noindex`, on production a sign-in POST
 is not refused with `rate-limiter-unavailable` (production fails closed without
 `AUTH_RATE_LIMITER`, so that version must not take traffic), unknown paths are
 404, `/en` follows `FEATURE_EN`, an old WordPress URL and `/?sitemap.xml`
-answer 301, and the agent files answer: robots.txt names the absolute
-sitemap, llms.txt lists `/index.md`, the twin is Markdown, and only a preview
-says noindex. It retries while isolates settle.
+answer 301, the agent files answer (robots.txt names the absolute sitemap,
+llms.txt lists `/index.md`, the twin is Markdown, and only a preview says
+noindex), `/.well-known/search` answers Markdown (and a 400 without `q`) and
+`/search/es.json` is served. It retries while isolates settle.
 
 ## Rollback
 
@@ -269,4 +270,6 @@ Optional features stay off until their flag is set at build time
   only stores on a custom domain, so it starts working then (the cards above
   it read D1 and never wait for Cloudflare). Point `PRODUCTION_URL`
   (`src/lib/build-env.ts`) at the domain in the same PR: canonicals, the
-  sitemap and llms.txt follow it.
+  sitemap, llms.txt and the `agent:endpoint` tag follow it. Search moves to
+  Cloudflare's Search for Agents
+  ([`docs/search.md`](../search.md#at-the-domain-move-m4)).

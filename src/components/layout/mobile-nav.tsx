@@ -54,7 +54,8 @@ export function MobileNav({
         </nav>
         <Separator />
         <div className="flex flex-col gap-1 px-2">
-          <SearchButton className="justify-start" withLabel />
+          {/* The menu closes and the palette opens in its place. */}
+          <SearchButton className="justify-start" onClick={close} withLabel />
           {__FEATURE_EN__ ? (
             <LanguageSwitch className="justify-start" withLabel />
           ) : null}

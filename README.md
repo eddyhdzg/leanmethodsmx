@@ -26,7 +26,7 @@ Node 24 or newer; pnpm comes from `packageManager`. Local dev uses a local D1, n
 | `pnpm typecheck`, `pnpm lint`, `pnpm lint:ox` | Types, Biome + Ultracite, oxlint + @shadcn/lint |
 | `pnpm test` | Worker tests in workerd, then unit tests under UTC, Chicago and Sydney |
 | `pnpm e2e` | Playwright + axe against `pnpm preview` |
-| `pnpm sop` | Types, lint, knip, react-doctor, tests and build, with asserted test and page counts (CI adds e2e and Lighthouse) |
+| `pnpm sop` | Types, lint, knip, react-doctor, tests and build, with asserted test and page counts, then check-seo on the build (the JS budget among it) (CI adds e2e and Lighthouse) |
 
 ## ☁️ Deploy
 
@@ -69,5 +69,6 @@ TanStack Start and React 19 on Cloudflare Workers, prerendered, with server rout
 | 🧱 | [`docs/STACK.md`](docs/STACK.md) | approved and banned packages |
 | ✍️ | [`CONTRIBUTING.md`](CONTRIBUTING.md) | the site's text: Google Docs, the Sheet, the sync, email to the bot |
 | ☁️ | [`docs/sop/deploy.md`](docs/sop/deploy.md) | previews, releases, secrets, migrations, smoke, rollback, toggles |
+| 🔎 | [`docs/search.md`](docs/search.md) | the search palette, the index and `/.well-known/search` for agents |
 | 🗄️ | [`migrations/README.md`](migrations/README.md) | D1 migrations |
 | 📝 | [`.github/pull_request_template.md`](.github/pull_request_template.md) | the PR body |

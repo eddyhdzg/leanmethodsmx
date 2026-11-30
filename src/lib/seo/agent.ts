@@ -1,6 +1,6 @@
 import type { Site } from "@/lib/build-env";
 import type { Locale } from "@/paraglide/runtime.js";
-import { absoluteUrl, SITE } from "./site";
+import { absoluteUrl, localizedPath, SITE } from "./site";
 
 /**
  * How an agent searches this site: the `agent:` block in every `.md` twin and
@@ -22,11 +22,27 @@ const INSTRUCTIONS: Record<Locale, (endpoint: string) => string> = {
 };
 
 export function agentBlock(locale: Locale, site: Site = SITE): AgentBlock {
-  const endpoint = absoluteUrl("/.well-known/search", site);
+  // In the page's language: with FEATURE_EN, /en/.well-known/search answers
+  // from the English index; with English off it is the Spanish path.
+  const endpoint = absoluteUrl(
+    localizedPath("/.well-known/search", locale),
+    site
+  );
   return {
     instructions: INSTRUCTIONS[locale](endpoint),
     endpoint,
     method: "GET",
     documentation: absoluteUrl("/llms.txt", site),
   };
+}
+
+/** The same block as `agent:*` meta tags, in every page's head (brief 03). */
+export function agentMeta(locale: Locale, site: Site = SITE) {
+  const block = agentBlock(locale, site);
+  return [
+    { name: "agent:instructions", content: block.instructions },
+    { name: "agent:endpoint", content: block.endpoint },
+    { name: "agent:method", content: block.method },
+    { name: "agent:documentation", content: block.documentation },
+  ];
 }

@@ -1,8 +1,9 @@
 /**
  * Checks the prerendered build output for the SEO and agent-readiness
  * contract (brief 06): per-page head tags, OG cards, robots.txt, sitemap.xml,
- * llms.txt and _headers, gzipped JS per page (fails over 170 KiB, logs the 120
- * KiB target), and that the build-only fontkit and sharp ship nowhere.
+ * llms.txt and _headers, gzipped JS per page (fails over JS_GATE, logs the
+ * 120 KiB target), and that the build-only fontkit, sharp and imagetools ship
+ * nowhere.
  *
  * Usage: node scripts/check-seo.ts [assetsDir]
  */
@@ -14,12 +15,13 @@ import { parseBuildEnv, siteFor } from "../src/lib/build-env.ts";
 
 /**
  * Gzipped JS per content page. The gate fails the build; the target is brief
- * 06's goal, logged beside each page's size. The gate sits about 7 KiB over
- * the largest page: 150 KiB when production served placeholders (133 to 143
- * KiB), 170 KiB once brief 02's 15 pages landed (150 to 163 KiB, the program
- * pages and /contacto with the lead form; Nov 29 2026).
+ * 06's goal, logged beside each page's size. Brief 02's 15 pages measured 150
+ * to 163 KiB; one initial chunk (vite.config.ts), the lazy page fetch,
+ * buttonVariants apart from Base UI's Button and the lead form loaded near
+ * the viewport (lazy-lead-form.tsx) brought them to 136 to 140 KiB (Nov 29
+ * 2026). The gate stays at 150 KiB.
  */
-const JS_GATE = 174_080;
+const JS_GATE = 153_600;
 const JS_TARGET = 122_880;
 
 /**
@@ -32,8 +34,10 @@ const BUILD_ONLY = [
   { name: "sharp", marker: "@img/sharp-" },
   { name: "fontkit", marker: "TODO: cmap format 14" },
 ];
+// Sourcemap sources: also vite-imagetools and its runtime, imagetools-core,
+// which turn `?picture` imports into AVIF and WebP at build time.
 const BUILD_ONLY_SOURCE_RE =
-  /(?:^|\/)node_modules\/(?:\.pnpm\/)?(?<name>sharp|fontkit)[@/]/u;
+  /(?:^|\/)node_modules\/(?:\.pnpm\/)?(?<name>sharp|fontkit|imagetools-core|vite-imagetools)[@/]/u;
 const PNG_SIGNATURE = "89504e470d0a1a0a";
 
 type Attrs = Partial<Record<string, string>>;
@@ -484,9 +488,9 @@ function mapSources(file: string): string[] {
 }
 
 /**
- * fontkit and sharp are approved for build-time OG cards only: fail when
- * either appears in the Worker bundle (its code or its sourcemaps' sources)
- * or in a client bundle.
+ * sharp and fontkit (OG cards) and imagetools (`?picture` images) run at
+ * build time only: fail when the Worker's code or sourcemaps name one, or a
+ * client chunk carries sharp's or fontkit's marker.
  */
 function checkBuildOnly(dir: string): void {
   const bundle = join(dir, "..", "bundle");
@@ -514,7 +518,7 @@ function checkBuildOnly(dir: string): void {
     }
   }
   console.log(
-    `Build-only packages (sharp, fontkit): scanned ${scripts.length} bundle files`
+    `Build-only packages (sharp, fontkit, imagetools): scanned ${scripts.length} bundle files`
   );
 }
 

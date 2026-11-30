@@ -1,6 +1,6 @@
 import { Command as CommandPrimitive } from "cmdk";
 import { cn } from "cn";
-import { CheckIcon, SearchIcon } from "lucide-react";
+import { SearchIcon } from "lucide-react";
 import type * as React from "react";
 import {
   Dialog,
@@ -11,6 +11,10 @@ import {
 } from "@/components/ui/dialog";
 import { InputGroup, InputGroupAddon } from "@/components/ui/input-group";
 import { m } from "@/paraglide/messages.js";
+
+// Trimmed to what the search palette renders (brief 03): shadcn's
+// CommandSeparator, CommandShortcut and the item's check icon shipped unused
+// CSS and JS. `shadcn add command` brings them back if a page needs them.
 
 function Command({
   className,
@@ -33,12 +37,15 @@ function CommandDialog({
   description = m.ui_search_description(),
   children,
   className,
+  finalFocus,
   showCloseButton = false,
   ...props
 }: Omit<React.ComponentProps<typeof Dialog>, "children"> & {
   title?: string;
   description?: string;
   className?: string;
+  /** Where focus goes on close: the palette opens with no Dialog trigger. */
+  finalFocus?: React.ComponentProps<typeof DialogContent>["finalFocus"];
   showCloseButton?: boolean;
   children: React.ReactNode;
 }) {
@@ -49,6 +56,7 @@ function CommandDialog({
           "top-1/3 translate-y-0 overflow-hidden rounded-xl! p-0",
           className
         )}
+        finalFocus={finalFocus}
         showCloseButton={showCloseButton}
       >
         <DialogHeader className="sr-only">
@@ -129,19 +137,6 @@ function CommandGroup({
   );
 }
 
-function CommandSeparator({
-  className,
-  ...props
-}: React.ComponentProps<typeof CommandPrimitive.Separator>) {
-  return (
-    <CommandPrimitive.Separator
-      className={cn("bg-border -mx-1 h-px", className)}
-      data-slot="command-separator"
-      {...props}
-    />
-  );
-}
-
 function CommandItem({
   className,
   children,
@@ -157,24 +152,7 @@ function CommandItem({
       {...props}
     >
       {children}
-      <CheckIcon className="ml-auto opacity-0 group-has-data-[slot=command-shortcut]/command-item:hidden group-data-[checked=true]/command-item:opacity-100" />
     </CommandPrimitive.Item>
-  );
-}
-
-function CommandShortcut({
-  className,
-  ...props
-}: React.ComponentProps<"span">) {
-  return (
-    <span
-      className={cn(
-        "text-muted-foreground group-data-selected/command-item:text-foreground ml-auto text-xs tracking-widest",
-        className
-      )}
-      data-slot="command-shortcut"
-      {...props}
-    />
   );
 }
 
@@ -186,6 +164,4 @@ export {
   CommandInput,
   CommandItem,
   CommandList,
-  CommandSeparator,
-  CommandShortcut,
 };

@@ -1,35 +1,34 @@
 import { Link, useRouterState } from "@tanstack/react-router";
 import { MenuIcon } from "lucide-react";
+import type { ComponentProps, ComponentType } from "react";
 import { lazy, Suspense, useCallback, useRef, useState } from "react";
-import { buttonVariants } from "@/components/ui/button";
+import { SearchLauncher } from "@/components/search/search-launcher";
+import { buttonVariants } from "@/components/ui/button-variants";
+import { contact } from "@/content/contact";
+import { chunkFallback } from "@/lib/chunk-reload";
 import { m } from "@/paraglide/messages.js";
 import { Container } from "./container";
 import { LanguageSwitch } from "./language-switch";
 import { Logo } from "./logo";
+import type { MobileNav as MobileNavPanel } from "./mobile-nav";
 import { NAV_LINKS } from "./nav-links";
 import { SearchButton } from "./search-button";
 import { ThemeToggle } from "./theme-toggle";
 
 // Its own chunk: the Sheet (Base UI Dialog) is fetched on the first tap of
-// the hamburger, never on page load. A tab opened before a deploy asks for a
-// chunk that no longer exists; the shell sits outside every route's error
-// boundary, so reload into the current build instead of throwing.
-const MobileNav = lazy(async () => {
-  try {
-    const module = await import("./mobile-nav");
-    return { default: module.MobileNav };
-  } catch {
-    return await reloadIntoCurrentBuild();
+// the hamburger, never on page load (chunk-reload.ts if it fails).
+const MobileNav = lazy(
+  async (): Promise<{
+    default: ComponentType<ComponentProps<typeof MobileNavPanel>>;
+  }> => {
+    try {
+      const module = await import("./mobile-nav");
+      return { default: module.MobileNav };
+    } catch (error) {
+      return await chunkFallback(error);
+    }
   }
-});
-
-/** Only ever called after a tap, in the browser. Never settles. */
-function reloadIntoCurrentBuild(): Promise<never> {
-  window.location.reload();
-  return new Promise<never>(() => {
-    // The page is reloading.
-  });
-}
+);
 
 export function Header() {
   return (
@@ -56,6 +55,9 @@ export function Header() {
           </ul>
         </nav>
         <SearchButton />
+        {/* Copiar correo only once PUBLIC_CONTACT gives the site an email
+            (src/content/contact.ts), as the footer prints it. */}
+        <SearchLauncher email={contact?.email ?? null} />
         {__FEATURE_EN__ ? (
           <LanguageSwitch className="hidden md:inline-flex" />
         ) : null}

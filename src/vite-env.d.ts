@@ -25,3 +25,12 @@ declare module "*&picture" {
   const picture: import("vite-imagetools").Picture;
   export default picture;
 }
+
+/** The search index per locale (scripts/build-search-index.ts), for the Worker. */
+declare module "virtual:search-index" {
+  type SearchIndex = import("./lib/search/score").SearchIndex;
+  export const searchIndexes: {
+    readonly en?: SearchIndex;
+    readonly es: SearchIndex;
+  };
+}

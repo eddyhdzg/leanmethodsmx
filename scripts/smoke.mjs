@@ -199,6 +199,28 @@ async function checkAuthLimiter(add) {
   );
 }
 
+// /.well-known/search runs in the Worker (brief 03): Markdown results, and a
+// Markdown 400 without a query. The palette's index is a static asset.
+async function checkSearch(add) {
+  const res = await get("/.well-known/search?q=belt");
+  const type = res.headers.get("content-type") ?? "none";
+  const body = res.status === 200 ? await res.text() : "";
+  add(
+    "/.well-known/search answers Markdown",
+    type.startsWith("text/markdown") &&
+      body.startsWith('# Search results for: "belt"'),
+    `${res.status} ${type} bytes=${body.length}`
+  );
+  const missing = await get("/.well-known/search");
+  add(
+    "/.well-known/search without q is a 400",
+    missing.status === 400,
+    `${missing.status}`
+  );
+  const index = await get("/search/es.json");
+  add("the search index is served", index.status === 200, `${index.status}`);
+}
+
 async function checkRouting(add) {
   const missing = await get("/no-existe-esta-pagina");
   add("unknown path is a 404", missing.status === 404, `${missing.status}`);
@@ -293,6 +315,7 @@ async function pass() {
     await checkLeads(add);
     await checkAdmin(add);
     await checkAuthLimiter(add);
+    await checkSearch(add);
     await checkRouting(add);
     await checkRedirects(add);
     await checkAgents(add);

@@ -6,6 +6,7 @@ import { tanstackStart } from "@tanstack/react-start/plugin/vite";
 import viteReact from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 import { imagetools } from "vite-imagetools";
+import { searchIndex } from "./scripts/build-search-index.ts";
 import { ogImages } from "./scripts/og-images.ts";
 import { readContent } from "./src/content/read-content.ts";
 import { englishPath } from "./src/i18n/url-patterns.ts";
@@ -35,7 +36,29 @@ const englishPages = buildEnv.FEATURE_EN
 // then Start, then React.
 export default defineConfig({
   resolve: {
-    alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) },
+    alias: {
+      "@": fileURLToPath(new URL("./src", import.meta.url)),
+      // cmdk bundles Radix's Dialog for a Command.Dialog the palette never
+      // renders (it sits in Base UI's): a stub keeps Radix out of the chunk.
+      "@radix-ui/react-dialog": fileURLToPath(
+        new URL("./src/lib/radix-dialog-stub.ts", import.meta.url)
+      ),
+    },
+  },
+  environments: {
+    client: {
+      build: {
+        rolldownOptions: {
+          output: {
+            // What a page loads before it hydrates, in one chunk. Without the
+            // group, Rolldown files every module the entry and a lazy chunk
+            // share on its own (each route's definition, the shell's
+            // pieces), and every page preloaded about 30 of them.
+            codeSplitting: { groups: [{ name: "app", tags: ["$initial"] }] },
+          },
+        },
+      },
+    },
   },
   // A bare global, not import.meta.env: vitest turns import.meta.env defines
   // into strings ("false" is truthy), while a global keeps the boolean.
@@ -72,6 +95,10 @@ export default defineConfig({
           ? new URLSearchParams({ format: "avif;webp", as: "picture" })
           : new URLSearchParams(),
     }),
+    // /search/<locale>.json for the palette and `virtual:search-index` for
+    // /.well-known/search; before cloudflare(), so `vite dev` serves the
+    // JSON ahead of the Worker.
+    searchIndex({ english: buildEnv.FEATURE_EN }),
     cloudflare({ viteEnvironment: { name: "ssr" } }),
     tanstackStart({
       // The pages, then the agent files, written as static files
