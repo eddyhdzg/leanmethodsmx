@@ -1,11 +1,12 @@
 import type { z } from "zod";
-import type { Block, OutlineSection } from "./markdown.ts";
+import type { Block, Inline, OutlineSection } from "./markdown.ts";
 import {
   firstLink,
   linkTargets,
   outline,
   paragraphs,
   parseMarkdown,
+  plainText,
   sectionTitles,
 } from "./markdown.ts";
 import type {
@@ -13,14 +14,20 @@ import type {
   Locale,
   Page,
   Program,
+  ProgramFile,
+  ProgramMatrix,
   Sources,
+  Stat,
   Testimonial,
 } from "./schema.ts";
 import {
   CohortSchema,
+  FixSetSchema,
   PageSchema,
-  ProgramSchema,
+  ProgramFileSchema,
+  ProgramMatrixSchema,
   SourcesSchema,
+  StatsSchema,
   TestimonialSchema,
 } from "./schema.ts";
 
@@ -44,9 +51,13 @@ export interface PageContent extends Page {
 
 export interface Content {
   cohorts: Cohort[];
+  /** The program matrix (content/program-matrix.json). */
+  matrix: ProgramMatrix;
   pages: PageContent[];
   programs: Program[];
   sources: Sources;
+  /** Each page's figures by page id (content/stats.json). */
+  stats: Record<string, Stat[]>;
   testimonials: Testimonial[];
 }
 
@@ -351,7 +362,7 @@ function parsePages(
 }
 
 function checkReferences(
-  programs: Program[],
+  programs: ProgramFile[],
   cohorts: Cohort[],
   problems: string[]
 ) {
@@ -377,46 +388,173 @@ function checkRows(file: string, rows: readonly object[], problems: string[]) {
   }
 }
 
-/** Throws a ContentError listing every problem, or returns the content. */
-export function loadContent(files: ContentFiles): Content {
-  const problems: string[] = [];
-  const sources = parseJson(
-    files,
-    "content/sources.json",
-    SourcesSchema,
-    problems
+const FIX_FILE = /^content\/fixes\/[^/]+\.json$/u;
+
+/**
+ * The Spanish page files with every enabled set in content/fixes/ applied.
+ * Each fix's MX text must be on its page exactly once, enabled or not.
+ */
+function applyFixes(files: ContentFiles, problems: string[]): ContentFiles {
+  const fixed = { ...files };
+  for (const file of Object.keys(files).filter((path) => FIX_FILE.test(path))) {
+    const set = parseJson(files, file, FixSetSchema, problems);
+    const pageFile = `content/es/${set?.page ?? ""}.md`;
+    const page = fixed[pageFile];
+    if (!set || page === undefined) {
+      problems.push(...(set ? [`${file} page: no ${pageFile}`] : []));
+      continue;
+    }
+    let text = page;
+    for (const fix of set.fixes) {
+      const count = text.split(fix.mx).length - 1;
+      if (count === 1 && set.enabled) {
+        text = text.replace(fix.mx, () => fix.fixed);
+      } else if (count !== 1) {
+        problems.push(
+          `${file} ${fix.id}: its mx text is on ${pageFile} ${count} times, not once`
+        );
+      }
+    }
+    fixed[pageFile] = text;
+  }
+  return fixed;
+}
+
+/** Whether the words hold a link, at any depth. */
+function hasLink(nodes: Inline[]): boolean {
+  return nodes.some(
+    (node) =>
+      node.type === "link" || (node.type !== "text" && hasLink(node.children))
   );
-  const programs = parseJson(
-    files,
-    "content/programs.json",
-    ProgramSchema.array(),
-    problems
-  );
-  const cohorts = parseJson(
-    files,
-    "content/cohorts.json",
-    CohortSchema.array(),
-    problems
-  );
-  const testimonials =
-    parseJson(
-      files,
-      "content/testimonials.json",
-      TestimonialSchema.array(),
-      problems
-    ) ?? [];
-  const pages = sources ? parsePages(files, sources, problems) : [];
-  // The Sheet's free text too: a pasted number would be committed.
+}
+
+/** Each paragraph's and list item's words, in reading order. */
+function textBlocks(blocks: Block[]): Inline[][] {
+  const fromItems = (
+    items: Extract<Block, { type: "list" }>["items"]
+  ): Inline[][] =>
+    items.flatMap((item) => [item.children, ...fromItems(item.items)]);
+  return blocks.flatMap((block) => {
+    if (block.type === "list") {
+      return fromItems(block.items);
+    }
+    return block.type === "paragraph" ? [block.children] : [];
+  });
+}
+
+/** Where a sentence ends: its stop, then the next one's capital. */
+const SENTENCE_END = /(?<=[.!?])\s+(?=[¿¡A-ZÁÉÍÓÚÑ])/u;
+
+/**
+ * A program's summary: the first sentence of its page's first paragraph or
+ * bullet without a link (Upgrade's first paragraph links its accreditors),
+ * so the cards always say what the page does.
+ */
+function withSummaries(
+  programs: ProgramFile[],
+  pages: PageContent[],
+  problems: string[]
+): Program[] {
+  return programs.flatMap((program) => {
+    const page = pages.find((p) => p.id === program.slug && p.locale === "es");
+    const words = textBlocks(page?.blocks ?? []).find(
+      (nodes) => !hasLink(nodes)
+    );
+    const [sentence] = plainText(words ?? [])
+      .trim()
+      .split(SENTENCE_END);
+    if (!sentence) {
+      problems.push(
+        `content/es/${program.slug}.md: needs a paragraph or bullet without a link, the program's summary`
+      );
+      return [];
+    }
+    return [{ ...program, summary: sentence }];
+  });
+}
+
+/** The matrix's and the figures' page and program references. */
+function checkData(
+  matrix: ProgramMatrix,
+  stats: Record<string, Stat[]>,
+  programs: ProgramFile[],
+  sources: Sources,
+  problems: string[]
+) {
+  const slugs = new Set(programs.map((program) => program.slug));
+  for (const slug of matrix.programs.filter((s) => !slugs.has(s))) {
+    problems.push(
+      `content/program-matrix.json programs: "${slug}" is not in content/programs.json`
+    );
+  }
+  const pageIds = new Set(sources.pages.map((page) => page.id));
+  for (const id of Object.keys(stats).filter((key) => !pageIds.has(key))) {
+    problems.push(
+      `content/stats.json ${id}: not a page in content/sources.json`
+    );
+  }
+}
+
+/** The JSON files, each checked against its schema. */
+function parseData(files: ContentFiles, problems: string[]) {
+  const json = <T>(file: string, schema: z.ZodType<T>) =>
+    parseJson(files, file, schema, problems);
+  return {
+    sources: json("content/sources.json", SourcesSchema),
+    programs: json("content/programs.json", ProgramFileSchema.array()),
+    cohorts: json("content/cohorts.json", CohortSchema.array()),
+    testimonials:
+      json("content/testimonials.json", TestimonialSchema.array()) ?? [],
+    stats: json("content/stats.json", StatsSchema),
+    matrix: json("content/program-matrix.json", ProgramMatrixSchema),
+  };
+}
+
+type Data = ReturnType<typeof parseData>;
+
+/**
+ * Checks between files, only between files that parsed: one broken file is
+ * one problem, not one per row that points at it. The Sheet's free text
+ * too: a pasted number would be committed.
+ */
+function crossCheck(
+  { sources, programs, cohorts, testimonials, stats, matrix }: Data,
+  problems: string[]
+) {
   checkRows("content/testimonials.json", testimonials, problems);
   checkRows("content/programs.json", programs ?? [], problems);
   checkRows("content/cohorts.json", cohorts ?? [], problems);
-  // Cross-file checks only between files that parsed: one broken file is
-  // one problem, not one per row that points at it.
   if (programs && cohorts) {
     checkReferences(programs, cohorts, problems);
   }
-  if (!(sources && programs && cohorts) || problems.length > 0) {
+  if (programs && sources && stats && matrix) {
+    checkData(matrix, stats, programs, sources, problems);
+  }
+}
+
+/** Throws a ContentError listing every problem, or returns the content. */
+export function loadContent(files: ContentFiles): Content {
+  const problems: string[] = [];
+  const data = parseData(files, problems);
+  const { sources, programs, cohorts, testimonials, stats, matrix } = data;
+  const pages = sources
+    ? parsePages(applyFixes(files, problems), sources, problems)
+    : [];
+  crossCheck(data, problems);
+  const summarized = withSummaries(programs ?? [], pages, problems);
+  if (
+    !(sources && programs && cohorts && stats && matrix) ||
+    problems.length > 0
+  ) {
     throw new ContentError(problems);
   }
-  return { sources, pages, programs, cohorts, testimonials };
+  return {
+    sources,
+    pages,
+    programs: summarized,
+    cohorts,
+    testimonials,
+    stats,
+    matrix,
+  };
 }

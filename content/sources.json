@@ -34,7 +34,6 @@
         "Cada problema requiere una solución a la medida",
         "Planeación Estratégica",
         "Innovación y Diseño",
-        "Lean Six Sigma",
         "Todo es posible"
       ]
     },
@@ -61,12 +60,13 @@
       "id": "que-programa-elegir",
       "path": "/entrenamiento/que-programa-elegir",
       "sections": [
-        "Champion",
-        "Yellow Belt",
-        "Green Belt",
-        "Upgrade a Black Belt",
-        "Black Belt",
-        "Master Black Belt"
+        "Programas",
+        "Champion (CH)",
+        "Yellow Belt (YB)",
+        "Green Belt (GB)",
+        "Upgrade",
+        "Black Belt (BB)",
+        "Master Black Belt (MBB)"
       ]
     },
     {
@@ -75,7 +75,7 @@
       "sections": [
         "Características de la certificación",
         "Material de la certificación",
-        "Contenidos por módulo",
+        "Contenidos del Módulo",
         "Requisitos de certificación"
       ]
     },
@@ -113,8 +113,8 @@
       "id": "upgrade-black-belt",
       "path": "/entrenamiento/upgrade-black-belt",
       "sections": [
-        "Características de la certificación",
-        "Material de la certificación",
+        "Características del Curso",
+        "Material del Curso",
         "Contenidos por módulo"
       ]
     },

@@ -1,7 +1,7 @@
 ---
-title: Certificación Black Belt
+title: Lean Six Sigma Black Belt
 description: Certificación Lean Six Sigma Black Belt para liderar proyectos complejos y estratégicos. Características, material, contenidos por módulo y requisitos.
-updated: 2026-11-29
+updated: 2026-11-30
 ---
 **Black Belt** es un experto en la metodología de mejora continua Lean Six Sigma, altamente capacitado para liderar proyectos complejos y estratégicos que impacten de manera significativa en la eficiencia y la calidad de los procesos organizacionales. Con un dominio avanzado de herramientas estadísticas y técnicas de análisis de datos, un Black Belt tiene la capacidad de identificar, analizar y resolver problemas críticos a nivel organizacional, impulsando mejoras sostenibles a largo plazo.
 
@@ -90,7 +90,7 @@ Si su objetivo es transformar procesos clave, reducir variabilidad y lograr mejo
   - Generación y evaluación de soluciones
 - Módulo Control BB
   - EVOP/PLEX
-  - Introducción Control Estadístico Procesos (SPC)
+  - Introducción al Control Estadístico de Procesos (SPC)
   - Métodos de Control
   - SPC Variables Continuas
   - SPC Variables Atributos

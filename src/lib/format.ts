@@ -24,6 +24,11 @@ const DAY = {
   }),
 } satisfies Record<Locale, Intl.DateTimeFormat>;
 
+const MONTH = {
+  es: new Intl.DateTimeFormat(HTML_LANG.es, { month: "long", timeZone: "UTC" }),
+  en: new Intl.DateTimeFormat(HTML_LANG.en, { month: "long", timeZone: "UTC" }),
+} satisfies Record<Locale, Intl.DateTimeFormat>;
+
 const OR = {
   es: new Intl.ListFormat(HTML_LANG.es, { type: "disjunction" }),
   en: new Intl.ListFormat(HTML_LANG.en, { type: "disjunction" }),
@@ -40,6 +45,14 @@ const WORD = /\s+/u;
 /** `2027-01-15` → "15 de enero de 2027". A calendar day: no time zone. */
 export function dayText(date: string): string {
   return DAY[getLocale()].format(new Date(`${date}T12:00:00Z`));
+}
+
+/** `2027-01-15` → its day and month, "15" and "enero", a date tile's lines. */
+export function dayAndMonth(date: string): { day: string; month: string } {
+  return {
+    day: String(Number(date.slice(8, 10))),
+    month: MONTH[getLocale()].format(new Date(`${date}T12:00:00Z`)),
+  };
 }
 
 /** "Presencial o en línea": every modality, one sentence. */

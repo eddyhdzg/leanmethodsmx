@@ -1,11 +1,13 @@
 // Relative imports with extensions: vite.config.ts runs this at build time.
 import { upcomingCohorts } from "../../content/cohort.ts";
+import { coverageText } from "../../content/program-matrix.ts";
 import type {
   Cohort,
   Locale,
   Modality,
   Page,
   Program,
+  ProgramMatrix,
 } from "../../content/schema.ts";
 import { normalize } from "./normalize.ts";
 import type { SearchDoc, SearchIndex } from "./score.ts";
@@ -14,6 +16,8 @@ import { isPublicPath } from "./score.ts";
 /** What the index reads from the content layer (`readContent()`). */
 export interface IndexedContent {
   cohorts: readonly Cohort[];
+  /** The program table (content/program-matrix.json): one entry of its own. */
+  matrix?: ProgramMatrix;
   pages: readonly Page[];
   programs: readonly Program[];
 }
@@ -24,11 +28,15 @@ export interface IndexLabels {
   dates: (start: string, end: string) => string;
   /** "54 horas". */
   hours: (hours: number) => string;
+  /** The program table's entry: its title, and words it answers to. */
+  matrix: { title: string; words: string };
   modality: Record<Modality, string>;
 }
 
 /** Where program results lead while a program has no page of its own. */
 const TRAINING_PATH = "/entrenamiento";
+/** Where the program table's entry leads: the page that explains it. */
+const MATRIX_PATH = "/entrenamiento/que-programa-elegir";
 const H2 = /^## +(?<heading>.+)$/gmu;
 const SEPARATOR = " · ";
 
@@ -82,6 +90,26 @@ function programDoc(
   };
 }
 
+/**
+ * The program table as one entry: each program's covered phases, so "yellow
+ * belt lean" or "upgrade" find it, and the words it goes by ("matriz").
+ */
+function matrixDoc(matrix: ProgramMatrix, labels: IndexLabels): SearchDoc {
+  const cells = coverageText(matrix).join(" ");
+  return {
+    kind: "page",
+    path: MATRIX_PATH,
+    title: labels.matrix.title,
+    snippet: cells,
+    match: {
+      title: normalize(labels.matrix.title),
+      headings: "",
+      text: normalize(`${cells} ${labels.matrix.words}`),
+    },
+    end: null,
+  };
+}
+
 function cohortDoc(
   cohort: Cohort,
   program: Program,
@@ -110,7 +138,7 @@ function cohortDoc(
 
 /**
  * The index for one locale: its pages (title, `##` headings, summary, URL),
- * every program and the cohorts still upcoming on `now`. A program leads to
+ * the program table, every program and the cohorts still upcoming on `now`. A program leads to
  * the page whose id is its slug (brief 02's program pages), which it stands
  * for in the index, else to /entrenamiento; a cohort leads where its program
  * does. Nothing under /admin or /api is ever indexed.
@@ -139,10 +167,15 @@ export function buildSearchIndex(
     const program = programs.get(cohort.program);
     return program ? [cohortDoc(cohort, program, pathOf(program), labels)] : [];
   });
+  const matrix =
+    content.matrix && pages.some((page) => page.path === MATRIX_PATH)
+      ? [matrixDoc(content.matrix, labels)]
+      : [];
   return {
     locale,
     docs: [
       ...pages.filter((page) => !programPaths.has(page.path)).map(pageDoc),
+      ...matrix,
       ...content.programs.map((program) =>
         programDoc(program, pageOf(program), labels)
       ),

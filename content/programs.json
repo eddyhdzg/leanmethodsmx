@@ -4,47 +4,41 @@
     "name": "Champion",
     "hours": 24,
     "modalities": ["in-person", "online"],
-    "modules": 1,
-    "summary": "Líder estratégico que impulsa y respalda la implementación de Lean Six Sigma desde la dirección y alinea los proyectos con los objetivos del negocio."
+    "modules": 1
   },
   {
     "slug": "yellow-belt",
     "name": "Yellow Belt",
     "hours": 48,
     "modalities": ["in-person", "online"],
-    "modules": 2,
-    "summary": "Conocimientos fundamentales de Lean Six Sigma para participar en proyectos de mejora de su área, en equipos liderados por Green o Black Belts."
+    "modules": 2
   },
   {
     "slug": "green-belt",
     "name": "Green Belt",
     "hours": 54,
     "modalities": ["online"],
-    "modules": 4,
-    "summary": "Lidera proyectos de mejora a nivel operativo con Lean Six Sigma: elimina desperdicios, reduce la variabilidad y aplica soluciones efectivas."
+    "modules": 4
   },
   {
     "slug": "black-belt",
     "name": "Black Belt",
     "hours": 192,
     "modalities": ["in-person", "online"],
-    "modules": 8,
-    "summary": "Lidera proyectos complejos y estratégicos con herramientas estadísticas avanzadas para resolver problemas críticos a nivel organizacional."
+    "modules": 8
   },
   {
     "slug": "upgrade-black-belt",
     "name": "Upgrade a Black Belt",
     "hours": 96,
     "modalities": ["in-person", "online"],
-    "modules": 4,
-    "summary": "Para Green Belts certificados que desean ascender al nivel de Black Belt con las herramientas avanzadas del programa Black Belt."
+    "modules": 4
   },
   {
     "slug": "master-black-belt",
     "name": "Master Black Belt",
     "hours": 160,
     "modalities": ["in-person", "online"],
-    "modules": 4,
-    "summary": "Líder y formador experto que entrena y asesora a Black Belts y Green Belts y alinea los proyectos con la estrategia de la organización."
+    "modules": 4
   }
 ]

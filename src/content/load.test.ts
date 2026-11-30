@@ -189,7 +189,7 @@ describe("contact details stay out of the public repo", () => {
       files["content/programs.json"] = JSON.stringify(
         programs.map((program, index) =>
           index === 0
-            ? { ...program, summary: "Informes al +52 81 0000 0000" }
+            ? { ...program, name: "Informes al +52 81 0000 0000" }
             : program
         )
       );
@@ -205,5 +205,117 @@ describe("contact details stay out of the public repo", () => {
         `${text(files, "content/es/contacto.md")}\nEscríbanos a alguien@example.com\n`;
     });
     expect(problems).toEqual([expect.stringMatching(CONTACTO_PRIVATE)]);
+  });
+});
+
+describe("content/fixes/hours.json (Q2 to Q4, waiting on the owner)", () => {
+  const PAGE = "content/es/que-programa-elegir.md";
+  const MX = [
+    "- El entrenamiento típico del YB es de una semana (40 horas).",
+    "- El entrenamiento del GB es de 2.5 semanas (100 horas).",
+    "- Para certificarse deben aprobar 4 exámenes con una calificación mínima de 70/100 y ejecutar un proyecto con beneficios económicos avalados por su organización.",
+  ];
+  const FIXED = [
+    "- El entrenamiento típico del YB es de 48 horas.",
+    "- El entrenamiento del GB es de 54 horas en línea.",
+    "- Para certificarse deben aprobar 6 exámenes con una calificación mínima de 70/100 y ejecutar un proyecto con beneficios económicos avalados por su organización.",
+  ];
+  const body = (files: Record<string, string>) =>
+    loadContent(files).pages.find(
+      (page) => page.id === "que-programa-elegir" && page.locale === "es"
+    )?.body ?? "";
+
+  it("off, as committed: the page holds the MX text byte for byte", () => {
+    const files = readContentFiles();
+    const fixes = JSON.parse(text(files, "content/fixes/hours.json"));
+    expect(fixes.enabled).toBe(false);
+    const shown = body(files);
+    const { "content/fixes/hours.json": _set, ...unfixed } = files;
+    expect(shown).toBe(body(unfixed));
+    for (const line of MX) {
+      expect(shown).toContain(line);
+    }
+  });
+
+  it("on: the page shows the current facts instead", () => {
+    const files = readContentFiles();
+    const fixes = JSON.parse(text(files, "content/fixes/hours.json"));
+    files["content/fixes/hours.json"] = JSON.stringify({
+      ...fixes,
+      enabled: true,
+    });
+    const shown = body(files);
+    for (const [index, line] of FIXED.entries()) {
+      expect(shown).toContain(line);
+      expect(shown).not.toContain(MX[index]);
+    }
+  });
+
+  it("fails when a fix's MX text is no longer on its page, on or off", () => {
+    const problems = problemsWith((files) => {
+      files[PAGE] = text(files, PAGE).replace("(40 horas)", "(48 horas)");
+    });
+    expect(problems).toEqual([
+      "content/fixes/hours.json Q2: its mx text is on content/es/que-programa-elegir.md 0 times, not once",
+    ]);
+  });
+});
+
+describe("a program's summary", () => {
+  it("is the first sentence of its page (brief 09 E5)", () => {
+    const { programs } = readContent();
+    expect(
+      Object.fromEntries(
+        programs.map((program) => [program.slug, program.summary])
+      )
+    ).toEqual({
+      champion:
+        "Champion es un líder estratégico dentro de la organización, responsable de impulsar y respaldar la implementación de la metodología Lean Six Sigma desde una perspectiva directiva.",
+      "yellow-belt":
+        "Yellow Belt es un profesional con conocimientos fundamentales en la metodología de mejora continua, capacitado para participar activamente en proyectos de optimización de procesos dentro de su área de trabajo.",
+      "green-belt":
+        "Green Belt es un profesional altamente capacitado en la mejora de procesos y la optimización operativa.",
+      "black-belt":
+        "Black Belt es un experto en la metodología de mejora continua Lean Six Sigma, altamente capacitado para liderar proyectos complejos y estratégicos que impacten de manera significativa en la eficiencia y la calidad de los procesos organizacionales.",
+      // Its first paragraph links its accreditors: the first plain one.
+      "upgrade-black-belt":
+        "Se ofrece para aquellos ya certificados como Green Belts y que deseen ascender al nivel de Black Belt.",
+      "master-black-belt":
+        "Master Black Belt es un líder estratégico y formador experto en la metodología Lean Six Sigma, con un dominio profundo de herramientas estadísticas avanzadas, gestión del cambio y liderazgo organizacional.",
+    });
+  });
+
+  it("fails a program whose page has no plain paragraph or bullet", () => {
+    const problems = problemsWith((files) => {
+      files["content/es/champion.md"] =
+        "---\ntitle: Champion\ndescription: Champion.\nupdated: 2026-11-30\n---\n## Características de la certificación\n\n[Contacto](/contacto)\n\n## Material de la certificación\n\n## Contenidos del Módulo\n\n## Requisitos de certificación\n";
+    });
+    expect(problems).toEqual([
+      "content/es/champion.md: needs a paragraph or bullet without a link, the program's summary",
+    ]);
+  });
+});
+
+describe("content/stats.json", () => {
+  it("holds /entrenamiento's figures as the MX page labels them (E3)", () => {
+    expect(readContent().stats).toEqual({
+      entrenamiento: [
+        { value: "10,521", label: "Ejecutivos & Champions" },
+        { value: "1,813", label: "Green Belts & Lean Leaders" },
+        { value: "6,458", label: "Black Belts" },
+        { value: "353", label: "Master Black Belts" },
+      ],
+    });
+  });
+
+  it("fails figures for a page that does not exist", () => {
+    const problems = problemsWith((files) => {
+      files["content/stats.json"] = JSON.stringify({
+        "no-existe": [{ value: "1", label: "uno" }],
+      });
+    });
+    expect(problems).toEqual([
+      "content/stats.json no-existe: not a page in content/sources.json",
+    ]);
   });
 });

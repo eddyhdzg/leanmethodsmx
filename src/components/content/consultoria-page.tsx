@@ -6,7 +6,6 @@ import profesionista from "@/assets/fotos/consultoria/profesionista.jpg?w=640;76
 // lower half, from row 484 of 1019: the build crops each to the 480 rows
 // above it.
 import innovacion from "@/assets/fotos/inicio/innovacion-y-diseno.png?w=640;768;1024&aspect=32:15&position=top&quality=30&picture";
-import leanSixSigma from "@/assets/fotos/inicio/lean-six-sigma.png?w=640;768;1024&aspect=32:15&position=top&quality=30&picture";
 import planeacion from "@/assets/fotos/inicio/planeacion-estrategica.png?w=640;768;1024&aspect=32:15&position=top&quality=30&picture";
 import { Band } from "@/components/sections/band";
 import { ImageText } from "@/components/sections/image-text";
@@ -65,11 +64,6 @@ const BANDS: readonly PhotoBand[] = [
     id: "innovacion-y-diseno",
     alt: (locale) => m.consulting_innovation_alt({}, { locale }),
     source: innovacion,
-  },
-  {
-    id: "lean-six-sigma",
-    alt: (locale) => m.consulting_lean_six_sigma_alt({}, { locale }),
-    source: leanSixSigma,
   },
   {
     id: "todo-es-posible",

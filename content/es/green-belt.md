@@ -1,7 +1,7 @@
 ---
-title: Certificación Green Belt
+title: Lean Six Sigma Green Belt
 description: Certificación Green Belt Lean Six Sigma: el profesional que lidera proyectos de mejora a nivel operativo para eliminar desperdicios y reducir la variabilidad.
-updated: 2026-11-29
+updated: 2026-11-30
 ---
 **Green Belt** es un profesional altamente capacitado en la mejora de procesos y la optimización operativa. A través de la metodología Lean Six Sigma, que combina enfoques para eliminar desperdicios (Lean) y reducir variabilidad (Six Sigma), un Green Belt es capaz de liderar proyectos de mejora a nivel operativo, identificar áreas de oportunidad y aplicar soluciones efectivas que incrementen la eficiencia y calidad en los procesos.
 
@@ -9,7 +9,7 @@ Si está buscando a alguien para optimizar procesos, reducir costos y aumentar l
 
 ## Características de la certificación
 
-- El programa de capacitación consiste de 6 sesiones por cada fase DLMAIC, con una duración de 9 horas por fase (3 horas por semana) para un total de 54 horas de entrenamiento.
+- El programa de capacitación consiste en 6 sesiones por cada fase DLMAIC, con una duración de 9 horas por fase (3 horas por semana) para un total de 54 horas de entrenamiento.
 - El programa puede ser impartido presencial en sus instalaciones o en línea.
 - El programa incluye asesoramiento personalizado del proyecto.
 

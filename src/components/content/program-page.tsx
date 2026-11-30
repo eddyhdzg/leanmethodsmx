@@ -14,7 +14,8 @@ import { ColumnMarkdown } from "./page-sections";
 import { ProgramFacts } from "./program-facts";
 
 /**
- * The program's `##` sections (características, material, contenidos,
+ * "Detalles de la Certificación", as the MX program pages head them, then
+ * the program's `##` sections (características, material, contenidos,
  * requisitos), a row each: the title, then its lists beside it from 1024
  * px, under it on a phone. A section no program has yet shows the same.
  */
@@ -23,35 +24,46 @@ function Details({ sections }: Readonly<{ sections: readonly Section[] }>) {
     return null;
   }
   return (
-    <div className="bg-muted py-16 md:py-24">
-      <Container className="divide-y">
-        {sections.map((section) => (
-          <section
-            className="grid gap-x-16 gap-y-4 py-10 first:pt-0 last:pb-0 lg:grid-cols-[2fr_3fr]"
-            id={section.heading.id}
-            key={section.heading.key}
-          >
-            {/* 24 px: the statement's blue is AA only as large text. */}
-            <h2 className="font-ui text-statement scroll-mt-24 text-2xl font-medium text-balance">
-              {section.heading.text}
-            </h2>
-            <ColumnMarkdown
-              blocks={section.blocks}
-              className="text-muted-foreground"
-            />
-          </section>
-        ))}
+    <section
+      aria-labelledby="detalles-de-la-certificacion"
+      className="bg-muted py-16 md:py-24"
+    >
+      <Container className="flex flex-col gap-10">
+        <h2
+          className="font-title-caps text-primary scroll-mt-24 text-balance"
+          id="detalles-de-la-certificacion"
+        >
+          {m.program_details_title()}
+        </h2>
+        <div className="divide-y">
+          {sections.map((section) => (
+            <section
+              className="grid gap-x-16 gap-y-4 py-10 first:pt-0 last:pb-0 lg:grid-cols-[2fr_3fr]"
+              id={section.heading.id}
+              key={section.heading.key}
+            >
+              {/* 24 px: the statement's blue is AA only as large text. */}
+              <h3 className="font-ui text-statement scroll-mt-24 text-2xl font-medium text-balance">
+                {section.heading.text}
+              </h3>
+              <ColumnMarkdown
+                blocks={section.blocks}
+                className="text-muted-foreground"
+              />
+            </section>
+          ))}
+        </div>
       </Container>
-    </div>
+    </section>
   );
 }
 
 /**
  * A program page, one composition for all six, from its content and the
  * Sheet: the belt's photo hero (the route preloads it), the facts card
- * (hours, modality, modules) beside the page's opening, the details, then its
- * next dates beside the lead form with the program already chosen (brief
- * 04). The navy pre-footer follows, from the shell. Alt text follows the
+ * (hours, modality, modules) beside the page's opening, "Detalles de la
+ * Certificación", then its next dates beside "Solicitud de información",
+ * the lead form with the program already chosen (brief 04). The navy pre-footer follows, from the shell. Alt text follows the
  * text's language, `page.locale`.
  */
 export function ProgramPage({
@@ -111,12 +123,12 @@ export function ProgramPage({
             <UpcomingCohorts cohorts={cohorts} />
           </section>
           <section
-            aria-labelledby="solicita-informacion"
+            aria-labelledby="solicitud-de-informacion"
             className="bg-muted rounded-md px-4 py-8 sm:p-8 md:p-10"
           >
             <h2
               className="font-title-caps text-primary mb-6 scroll-mt-24 text-balance"
-              id="solicita-informacion"
+              id="solicitud-de-informacion"
             >
               {m.program_form_title()}
             </h2>

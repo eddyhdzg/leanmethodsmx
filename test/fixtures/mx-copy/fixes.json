@@ -1,0 +1,104 @@
+[
+  { "id": "A1 a la medida", "mx": "a-la-medida", "fixed": "a la medida" },
+  { "id": "A1 agendamiento", "mx": "agendamento", "fixed": "agendamiento" },
+  {
+    "id": "A2 #2",
+    "mx": "y/o Abierto al Público (Open Enrollment)",
+    "fixed": "y/o abiertos al público (Open Enrollment)"
+  },
+  {
+    "id": "A1 herramientas básicas",
+    "mx": "usando básicas de Lean",
+    "fixed": "usando herramientas básicas de Lean"
+  },
+  {
+    "id": "A1 sus áreas",
+    "mx": "de sus área de trabajo",
+    "fixed": "de sus áreas de trabajo"
+  },
+  {
+    "id": "A2 #3",
+    "mx": "Los BB’s tienen un papel clave",
+    "fixed": "Los BB tienen un papel clave"
+  },
+  {
+    "id": "A2 #4",
+    "mx": "Los BB asesoran GB’s.",
+    "fixed": "Los BB asesoran a los GB."
+  },
+  {
+    "id": "A2 #8",
+    "mx": "Dueños de Proceso, etc).",
+    "fixed": "Dueños de Proceso, etc.)."
+  },
+  {
+    "id": "A1 exitosos",
+    "mx": "Despliegues exitoso de",
+    "fixed": "Despliegues exitosos de"
+  },
+  {
+    "id": "A1 simultánea",
+    "mx": "en forma simultanea",
+    "fixed": "en forma simultánea"
+  },
+  { "id": "A1 Módulo", "mx": "Modulo ", "fixed": "Módulo " },
+  {
+    "id": "A1 5S",
+    "mx": "Control visual-Las 5s",
+    "fixed": "Control visual: las 5S"
+  },
+  {
+    "id": "A1 mínima",
+    "mx": "calificación minima",
+    "fixed": "calificación mínima"
+  },
+  {
+    "id": "A2 #5",
+    "mx": "consiste de 6 sesiones",
+    "fixed": "consiste en 6 sesiones"
+  },
+  { "id": "A1 VSM", "mx": "Definir VMS del", "fixed": "Definir VSM del" },
+  {
+    "id": "A2 #6",
+    "mx": "Introducción Control Estadístico Procesos (SPC)",
+    "fixed": "Introducción al Control Estadístico de Procesos (SPC)"
+  },
+  {
+    "id": "A1 se expide",
+    "mx": "requisitos de expide",
+    "fixed": "requisitos se expide"
+  },
+  {
+    "id": "A1 Master Black Belt",
+    "page": "master-black-belt-detalle.md",
+    "mx": "Certificación Internacional Black Belt por LMG",
+    "fixed": "Certificación Internacional Master Black Belt por LMG"
+  },
+  { "id": "A2 #9", "mx": " en base a ", "fixed": " con base en " },
+  {
+    "id": "A1 cómo",
+    "mx": "Dinámica sobre como",
+    "fixed": "Dinámica sobre cómo"
+  },
+  {
+    "id": "A1 Prerrequisitos",
+    "mx": "Pre-requisitos de certificación",
+    "fixed": "Prerrequisitos de certificación"
+  },
+  {
+    "id": "A2 #7",
+    "mx": "ascender al nivel de Black Belts.",
+    "fixed": "ascender al nivel de Black Belt."
+  },
+  {
+    "id": "A2 #1",
+    "mx": "Implementacion y Transformación",
+    "fixed": "Implementación y Transformación"
+  },
+  {
+    "id": "A1 muy pocas",
+    "mx": "muy pocos tienen",
+    "fixed": "muy pocas tienen"
+  },
+  { "id": "A1 ideas: nuevas", "mx": "ideas-nuevas", "fixed": "ideas: nuevas" }
+]

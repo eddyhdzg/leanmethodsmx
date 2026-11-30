@@ -1,0 +1,21 @@
+{
+  "enabled": false,
+  "page": "que-programa-elegir",
+  "fixes": [
+    {
+      "id": "Q2",
+      "mx": "El entrenamiento típico del YB es de una semana (40 horas).",
+      "fixed": "El entrenamiento típico del YB es de 48 horas."
+    },
+    {
+      "id": "Q3",
+      "mx": "El entrenamiento del GB es de 2.5 semanas (100 horas).",
+      "fixed": "El entrenamiento del GB es de 54 horas en línea."
+    },
+    {
+      "id": "Q4",
+      "mx": "Para certificarse deben aprobar 4 exámenes con una calificación mínima de 70/100",
+      "fixed": "Para certificarse deben aprobar 6 exámenes con una calificación mínima de 70/100"
+    }
+  ]
+}

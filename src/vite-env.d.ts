@@ -26,6 +26,12 @@ declare module "*&picture" {
   export default picture;
 }
 
+/** An image imported with `&lightbox` (vite.config.ts): ZoomableImage's full size. */
+declare module "*&lightbox" {
+  const image: import("./components/content/zoomable-image").FullImage;
+  export default image;
+}
+
 /** The search index per locale (scripts/build-search-index.ts), for the Worker. */
 declare module "virtual:search-index" {
   type SearchIndex = import("./lib/search/score").SearchIndex;

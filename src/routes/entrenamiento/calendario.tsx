@@ -1,28 +1,23 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { UpcomingCohorts } from "@/components/content/cohorts";
-import { ContentPage } from "@/components/content/content-page";
+import phone from "@/assets/fotos/contacto/hero-contacto.jpg?w=390;768&quality=40&picture";
+import wide from "@/assets/fotos/contacto/hero-contacto.jpg?w=1280;1920&quality=45&picture";
+import { CalendarPage } from "@/components/content/calendar-page";
 import { loadPage, pageHead } from "@/content/page-data";
-import { m } from "@/paraglide/messages.js";
+import type { HeroPhoto } from "@/lib/hero-photo";
+
+/**
+ * The photo the MX dates page bannered (its 1024 px crop): /contacto's
+ * hero, the same files, the page's LCP: preloaded in the head, drawn by
+ * the page.
+ */
+const HERO: HeroPhoto = { phone, wide };
 
 export const Route = createFileRoute("/entrenamiento/calendario")({
   loader: () => loadPage("calendario"),
-  head: ({ loaderData }) => pageHead(loaderData, { events: true }),
+  head: ({ loaderData }) => pageHead(loaderData, { events: true, hero: HERO }),
   component: Calendario,
 });
 
 function Calendario() {
-  const data = Route.useLoaderData();
-  return (
-    <ContentPage data={data}>
-      <section aria-labelledby="proximas-fechas" className="mt-16">
-        <h2
-          className="font-ui scroll-mt-24 text-2xl font-semibold"
-          id="proximas-fechas"
-        >
-          {m.cohorts_title()}
-        </h2>
-        <UpcomingCohorts cohorts={data.cohorts} programs={data.programs} />
-      </section>
-    </ContentPage>
-  );
+  return <CalendarPage data={Route.useLoaderData()} hero={HERO} />;
 }

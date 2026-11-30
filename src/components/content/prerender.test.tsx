@@ -47,6 +47,8 @@ function pageWithTestimonial(id: string): LoadedPage {
     page,
     programs: content.programs,
     cohorts: [],
+    matrix: content.matrix,
+    stats: content.stats[id] ?? [],
     testimonials: [testimonial],
     trail: [],
   };

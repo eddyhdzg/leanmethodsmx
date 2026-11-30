@@ -1,17 +1,8 @@
 import { ChevronRightIcon } from "lucide-react";
-import type { Picture } from "vite-imagetools";
-import bannerFechas from "@/assets/fotos/entrenamiento/banner-fechas.jpg?w=390;768&quality=40&picture";
+import conferencia from "@/assets/fotos/entrenamiento/conferencia.jpg?w=390;740&quality=40&picture";
 // The two modalities share one shape: each is cropped at build to 2:1.
 import enLinea from "@/assets/fotos/entrenamiento/en-linea.png?w=350&aspect=2:1&quality=40&picture";
-// The certification cards ask for the same files as a program page's phone
-// hero (src/routes/entrenamiento/*.tsx), so one visit caches the other's.
-import blackBelt from "@/assets/fotos/entrenamiento/fechas-black-belt.jpg?w=390;768&quality=35&picture";
-import champion from "@/assets/fotos/entrenamiento/fechas-champion.jpg?w=390;768&quality=35&picture";
-import greenBelt from "@/assets/fotos/entrenamiento/fechas-green-belt.jpg?w=390;768&quality=35&picture";
-import masterBlackBelt from "@/assets/fotos/entrenamiento/fechas-master-black-belt.jpg?w=390;768&quality=35&picture";
-import yellowBelt from "@/assets/fotos/entrenamiento/fechas-yellow-belt.jpg?w=390;768&quality=35&picture";
 import presencial from "@/assets/fotos/entrenamiento/presencial.jpg?w=390;745&aspect=2:1&quality=40&picture";
-import programas from "@/assets/fotos/entrenamiento/programas.jpg?w=640;796&picture";
 import { Container } from "@/components/layout/container";
 import { ResponsiveImage } from "@/components/layout/responsive-image";
 import { Band } from "@/components/sections/band";
@@ -20,7 +11,7 @@ import { StatRow } from "@/components/sections/stat-row";
 import { buttonVariants } from "@/components/ui/button-variants";
 import { contact } from "@/content/contact";
 import type { LoadedPage } from "@/content/page-data";
-import type { Cohort, Locale, Program } from "@/content/schema";
+import type { Cohort, Locale, Program, Stat } from "@/content/schema";
 import type { Section } from "@/content/sections";
 import {
   listStats,
@@ -29,13 +20,13 @@ import {
   takeParagraphs,
 } from "@/content/sections";
 import { whatsappHref } from "@/lib/contact";
-import { dayText, modalityText } from "@/lib/format";
+import { dayAndMonth, dayText } from "@/lib/format";
 import type { HeroPhoto } from "@/lib/hero-photo";
 import { HTML_LANG } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { m } from "@/paraglide/messages.js";
 import { localizeHref } from "@/paraglide/runtime.js";
-import { beltPhotoAlt, photoSlug } from "./belt-photo";
+import { CertificationCards } from "./certification-cards";
 import { Inlines } from "./markdown";
 import {
   BelowTheFold,
@@ -43,6 +34,7 @@ import {
   ExtraLead,
   OtherSections,
 } from "./page-sections";
+import { ProgramMatrixBlock } from "./program-matrix";
 
 /** Links in white text, on navy. */
 const ON_BAND = "[&_a]:text-band-foreground";
@@ -50,6 +42,13 @@ const ON_BAND = "[&_a]:text-band-foreground";
 /** The brand pill inverted, white on navy (as the pre-footer's). */
 const ON_BAND_PILL =
   "bg-band-foreground text-band hover:bg-band-foreground/90 focus-visible:ring-band-foreground/60 h-auto min-h-12 py-2 whitespace-normal text-balance";
+
+/** A text link that reads as one: the ink color, underlined. */
+const TEXT_LINK =
+  "font-ui text-ink hover:text-ink-strong inline-flex min-h-11 items-center font-medium underline underline-offset-4";
+
+/** Where a program page's lead form starts (program-page.tsx). */
+const FORM_ID = "solicitud-de-informacion";
 
 /**
  * The `##` sections content/es/entrenamiento.md holds, by heading id. A
@@ -65,23 +64,6 @@ const MODE_PHOTOS = [
   { source: enLinea, alt: m.training_online_alt },
   { source: presencial, alt: m.training_in_person_alt },
 ];
-
-/** The certification cards' photos, by the belt printed on each. */
-const BELT_PHOTOS: Readonly<Record<string, Picture>> = {
-  champion,
-  "yellow-belt": yellowBelt,
-  "green-belt": greenBelt,
-  "black-belt": blackBelt,
-  "master-black-belt": masterBlackBelt,
-};
-
-/**
- * A card's width: three across the page column from 1024 px (Container:
- * 72rem at most, 24 px gutters and gaps), two from 640 px, the column's
- * width below.
- */
-const CARD_SIZES =
-  "(min-width: 1152px) 352px, (min-width: 1024px) calc((100vw - 96px) / 3), (min-width: 640px) calc(50vw - 36px), calc(100vw - 32px)";
 
 /** "Conviértete en un profesionista de alto valor" on navy. */
 function Call({ section }: Readonly<{ section: Section }>) {
@@ -170,9 +152,23 @@ function Modes({
 }
 
 /**
+ * The trained people's figures, as the MX page counts them under its
+ * modalities: content/stats.json, which has no heading on the MX page
+ * either.
+ */
+function Figures({ stats }: Readonly<{ stats: readonly Stat[] }>) {
+  return (
+    <Band className="py-16 md:py-24" variant="muted">
+      <div className="w-full max-w-3xl">
+        <StatRow stats={stats} />
+      </div>
+    </Band>
+  );
+}
+
+/**
  * Sections the layout does not place, after the modalities: a lone list of
- * bold figures (the MX page's 10,521 Ejecutivos y Champions...) as big
- * numerals, anything else as a plain band.
+ * bold figures as big numerals, anything else as a plain band.
  */
 function MoreSections({
   sections,
@@ -198,145 +194,46 @@ function MoreSections({
 }
 
 /**
- * The belt matrix, a table drawn as an image: its alt text reads the table
- * out. It sits on white paper in both themes, as it was drawn.
+ * The next cohort, as the MX card dates it: a tile with its first day and
+ * month, the program, the dates, and "Regístrate" to that program's form.
  */
-function ProgramsMatrix({ locale }: Readonly<{ locale: Locale }>) {
-  return (
-    <div className="py-16 md:py-24">
-      <Container className="flex justify-center">
-        <figure className="bg-logo-tile w-full max-w-xl rounded-md p-2">
-          <ResponsiveImage
-            alt={m.training_programs_alt({}, { locale })}
-            className="h-auto w-full"
-            sizes="(min-width: 608px) 560px, calc(100vw - 48px)"
-            source={programas}
-          />
-        </figure>
-      </Container>
-    </div>
-  );
-}
-
-/**
- * A certification: its belt's photo, name, hours and modality, and the
- * brand pill to its page.
- */
-function CertificationCard({
-  locale,
-  program,
-  programs,
-}: Readonly<{ locale: Locale; program: Program; programs: Program[] }>) {
-  const photo = BELT_PHOTOS[photoSlug(program.slug)];
-  return (
-    <article className="bg-card text-card-foreground flex h-full flex-col overflow-hidden rounded-md shadow-xl">
-      {photo ? (
-        <ResponsiveImage
-          alt={beltPhotoAlt(programs, program.slug, locale)}
-          className="aspect-video h-auto w-full object-cover"
-          sizes={CARD_SIZES}
-          source={photo}
-        />
-      ) : null}
-      <div className="flex flex-1 flex-col items-center gap-2 px-6 pt-6 pb-8 text-center">
-        <h3 className="font-ui text-statement text-2xl font-medium text-balance">
-          {program.name}
-        </h3>
-        <p className="text-muted-foreground">
-          {[
-            m.program_hours({ hours: program.hours }),
-            modalityText(program.modalities),
-          ].join(" · ")}
-        </p>
-        <a
-          // It navigates, so it stays an <a>, styled as the brand pill. A
-          // long name wraps inside the pill rather than overflow a phone.
-          className={buttonVariants({
-            variant: "brand",
-            className:
-              "mt-auto h-auto min-h-12 py-2 whitespace-normal text-balance",
-          })}
-          href={localizeHref(`/entrenamiento/${program.slug}`)}
-        >
-          {m.program_link({ name: program.name })}
-          <ChevronRightIcon aria-hidden />
-        </a>
-      </div>
-    </article>
-  );
-}
-
-function CertificationCards({
-  locale,
-  programs,
-}: Readonly<{ locale: Locale; programs: Program[] }>) {
-  return (
-    <section
-      aria-labelledby="certificaciones"
-      className="bg-muted py-16 md:py-24"
-    >
-      <Container className="flex flex-col gap-10">
-        <h2
-          className="font-title-caps text-primary scroll-mt-24 text-center text-balance hyphens-manual"
-          id="certificaciones"
-        >
-          {m.programs_title()}
-        </h2>
-        <ul className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-          {programs.map((program) => (
-            <li key={program.slug}>
-              <CertificationCard
-                locale={locale}
-                program={program}
-                programs={programs}
-              />
-            </li>
-          ))}
-        </ul>
-      </Container>
-    </section>
-  );
-}
-
-/** The next cohort's program, dates and details, and the pill to its page. */
-function CohortDetails({
+function NextTraining({
   cohort,
   program,
 }: Readonly<{ cohort: Cohort; program: Program | undefined }>) {
+  const { day, month } = dayAndMonth(cohort.start);
   return (
-    <>
-      {program ? (
-        <p className="font-ui text-2xl font-medium">{program.name}</p>
-      ) : null}
-      <p className="font-ui text-lg font-semibold">
-        {m.cohort_dates({
-          start: dayText(cohort.start),
-          end: dayText(cohort.end),
-        })}
+    <div className="flex items-start gap-5">
+      <p className="bg-band-foreground text-band flex min-w-20 flex-col items-center rounded-md px-3 py-2 text-center">
+        <span className="font-ui text-4xl leading-none font-semibold">
+          {day}
+        </span>
+        <span className="font-ui text-sm font-medium capitalize">{month}</span>
       </p>
-      <p>
-        {[
-          modalityText([cohort.modality]),
-          cohort.city,
-          cohort.format,
-          cohort.hours ? m.program_hours({ hours: cohort.hours }) : null,
-        ]
-          .filter(Boolean)
-          .join(" · ")}
-      </p>
-      {program ? (
-        <a
-          className={buttonVariants({
-            variant: "brand",
-            className: cn("mt-4", ON_BAND_PILL),
+      <div className="flex flex-col items-start gap-2">
+        {program ? (
+          <p className="font-ui text-2xl font-medium">{program.name}</p>
+        ) : null}
+        <p className="font-ui text-lg font-semibold">
+          {m.cohort_dates({
+            start: dayText(cohort.start),
+            end: dayText(cohort.end),
           })}
-          href={localizeHref(`/entrenamiento/${program.slug}`)}
-        >
-          {m.program_link({ name: program.name })}
-          <ChevronRightIcon aria-hidden />
-        </a>
-      ) : null}
-    </>
+        </p>
+        {program ? (
+          <a
+            className={buttonVariants({
+              variant: "brand",
+              className: cn("mt-2", ON_BAND_PILL),
+            })}
+            href={localizeHref(`/entrenamiento/${program.slug}#${FORM_ID}`)}
+          >
+            {m.training_register()}
+            <ChevronRightIcon aria-hidden />
+          </a>
+        ) : null}
+      </div>
+    </div>
   );
 }
 
@@ -367,43 +264,53 @@ function AskForDates() {
 }
 
 /**
- * The next cohort (the server lists them soonest first), as the MX page's
- * dated card: a photo beside a navy panel. With none announced, the panel
- * asks the visitor to get in touch: "Próximas fechas: contáctanos".
+ * "Próximos entrenamientos", the MX page's dated card: its photo beside a
+ * navy panel with the next cohort (the server lists them soonest first) or,
+ * with none announced, "Próximas fechas: contáctanos". The calendar lists
+ * every date.
  */
-function NextCohort({
+function UpcomingTrainings({
   cohorts,
   locale,
   programs,
 }: Readonly<{ cohorts: Cohort[]; locale: Locale; programs: Program[] }>) {
   const [next] = cohorts;
   return (
-    <section aria-labelledby="proximas-fechas" className="py-16 md:py-24">
+    <section
+      aria-labelledby="proximos-entrenamientos"
+      className="py-16 md:py-24"
+    >
       <Container>
         <div className="grid overflow-hidden rounded-md shadow-xl md:grid-cols-[2fr_3fr]">
           <div className="relative min-h-56">
             <ResponsiveImage
-              alt={m.training_cohort_alt({}, { locale })}
+              alt={m.training_upcoming_alt({}, { locale })}
               className="absolute inset-0 size-full object-cover"
               sizes="(min-width: 1152px) 416px, (min-width: 768px) 40vw, calc(100vw - 32px)"
-              source={bannerFechas}
+              source={conferencia}
             />
           </div>
-          <div className="bg-band text-band-foreground dark:border-brand-steel flex flex-col items-start gap-3 px-6 py-10 md:px-12 dark:border-t-2">
+          <div className="bg-band text-band-foreground dark:border-brand-steel flex flex-col items-start gap-5 px-6 py-10 md:px-12 dark:border-t-2">
             <h2
               className="font-title-caps scroll-mt-24 text-balance"
-              id="proximas-fechas"
+              id="proximos-entrenamientos"
             >
-              {m.cohorts_title()}
+              {m.training_upcoming_title()}
             </h2>
             {next ? (
-              <CohortDetails
+              <NextTraining
                 cohort={next}
                 program={programs.find((p) => p.slug === next.program)}
               />
             ) : (
               <AskForDates />
             )}
+            <a
+              className="font-ui text-band-foreground inline-flex min-h-11 items-center font-medium underline underline-offset-4"
+              href={localizeHref("/entrenamiento/calendario")}
+            >
+              {m.training_calendar_link()}
+            </a>
           </div>
         </div>
       </Container>
@@ -412,25 +319,28 @@ function NextCohort({
 }
 
 /**
- * /entrenamiento as section D lays it out: the conference room, "Conviértete
- * en un profesionista de alto valor" on navy, the two modalities as photos,
- * the belt matrix, a card per certification, then the next cohort. Every
- * word of content/es/entrenamiento.md shows, in its order; text the layout
- * does not know shows plainly (ExtraLead, MoreSections). The programs and
- * cohorts are the Sheet's. Alt text follows the text's language,
+ * /entrenamiento as section D lays it out, in the MX page's words: the
+ * conference room under "Consulte nuestros entrenamientos", "Conviértete en
+ * un profesionista de alto valor" on navy, the two modalities as photos,
+ * the trained people's figures, the program table, a card per
+ * certification ("Explora las certificaciones disponibles"), then
+ * "Próximos entrenamientos". Every word of content/es/entrenamiento.md
+ * shows, in its order; text the layout does not know shows plainly
+ * (ExtraLead, MoreSections). The programs, cohorts, table and figures are
+ * the Sheet's and content/'s. Alt text follows the text's language,
  * `page.locale`: Spanish while /en shows the Spanish page.
  */
 export function TrainingPage({
   data,
   hero,
 }: Readonly<{ data: LoadedPage; hero: HeroPhoto }>) {
-  const { cohorts, page, programs } = data;
+  const { cohorts, matrix, page, programs, stats } = data;
   const { locale } = page;
   const { lead, sections } = splitSections(page.blocks);
   const {
     rest,
-    taken: [subtitle, tagline],
-  } = takeParagraphs(lead, 2);
+    taken: [tagline],
+  } = takeParagraphs(lead, 1);
   const find = (id: string) => sections.find((s) => s.heading.id === id);
   const call = find(CALL);
   const modes = find(MODES);
@@ -442,23 +352,38 @@ export function TrainingPage({
           phone: hero.phone,
           source: hero.wide,
         }}
-        subtitle={subtitle ? <Inlines nodes={subtitle} /> : null}
         tagline={tagline ? <Inlines nodes={tagline} /> : null}
         title={page.title}
         tone="overlay"
       />
       <ExtraLead blocks={rest} />
       {call ? <Call section={call} /> : null}
-      <BelowTheFold height={1600}>
+      <BelowTheFold height={2200}>
         {modes ? <Modes locale={locale} section={modes} /> : null}
+        {stats.length > 0 ? <Figures stats={stats} /> : null}
         <MoreSections
           sections={sections.filter((s) => !LAID_OUT.has(s.heading.id))}
         />
-        <ProgramsMatrix locale={locale} />
+        <div className="py-16 md:py-24">
+          <Container>
+            <ProgramMatrixBlock locale={locale} matrix={matrix}>
+              <a
+                className={TEXT_LINK}
+                href={localizeHref("/entrenamiento/que-programa-elegir")}
+              >
+                {m.training_choose_link()}
+              </a>
+            </ProgramMatrixBlock>
+          </Container>
+        </div>
       </BelowTheFold>
       <BelowTheFold height={2000}>
         <CertificationCards locale={locale} programs={programs} />
-        <NextCohort cohorts={cohorts} locale={locale} programs={programs} />
+        <UpcomingTrainings
+          cohorts={cohorts}
+          locale={locale}
+          programs={programs}
+        />
       </BelowTheFold>
     </article>
   );

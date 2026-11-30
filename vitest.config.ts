@@ -6,15 +6,21 @@ import { parseBuildEnv, siteFor } from "./src/lib/build-env.ts";
 
 const alias = { "@": fileURLToPath(new URL("./src", import.meta.url)) };
 
-// A page imports its photos through vite-imagetools (`?w=...&picture`, or a
-// single file with `?format=webp`), which only the build runs. In the unit
+// A page imports its photos through vite-imagetools (`?w=...&picture`, a
+// lightbox's `&lightbox`, or a single file), which only the build runs. In the unit
 // project each resolves to a stand-in, so a test renders a whole page as the
 // prerender does without encoding a photo.
 const IMAGE_IMPORT = /\.(?:jpe?g|png)\?/u;
 const PICTURE_QUERY = /[?&]picture(?:&|$)/u;
+const LIGHTBOX_QUERY = /[?&]lightbox(?:&|$)/u;
 const STUB_PICTURE = {
   sources: { avif: "/assets/foto.avif 390w", webp: "/assets/foto.webp 390w" },
   img: { src: "/assets/foto.webp", w: 390, h: 260 },
+};
+const STUB_FULL = {
+  src: "/assets/foto-completa.webp",
+  width: 960,
+  height: 720,
 };
 const imageStub: Plugin = {
   name: "image-stub",
@@ -24,7 +30,12 @@ const imageStub: Plugin = {
     if (!id.startsWith("\0image-stub:")) {
       return null;
     }
-    const value = PICTURE_QUERY.test(id) ? STUB_PICTURE : "/assets/foto.webp";
+    const stubs = [
+      { query: PICTURE_QUERY, value: STUB_PICTURE },
+      { query: LIGHTBOX_QUERY, value: STUB_FULL },
+    ];
+    const value =
+      stubs.find(({ query }) => query.test(id))?.value ?? "/assets/foto.webp";
     return `export default ${JSON.stringify(value)};`;
   },
 };

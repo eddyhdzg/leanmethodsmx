@@ -235,5 +235,5 @@ test("/consultoria runs the opening, the four method icons, then each service be
       return photo && title && photo.left < title.left ? "left" : "right";
     })
   );
-  expect(sides).toEqual(["left", "right", "left", "right"]);
+  expect(sides).toEqual(["left", "right", "left"]);
 });

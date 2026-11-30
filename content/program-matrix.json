@@ -1,0 +1,35 @@
+{
+  "programs": [
+    "champion",
+    "yellow-belt",
+    "green-belt",
+    "upgrade-black-belt",
+    "black-belt"
+  ],
+  "labels": {
+    "champion": "Champion",
+    "yellow-belt": "Yellow Belt",
+    "green-belt": "Green Belt",
+    "upgrade-black-belt": "Upgrade GB to BB",
+    "black-belt": "Black Belt"
+  },
+  "levels": [
+    { "id": "basico", "label": "Básico" },
+    { "id": "avanzado", "label": "Avanzado" }
+  ],
+  "phases": [
+    "Definición",
+    "Lean",
+    "Medición",
+    "Análisis",
+    "Incremento",
+    "Control"
+  ],
+  "covers": {
+    "champion": { "basico": ["Definición"] },
+    "yellow-belt": { "basico": ["Definición", "Lean"] },
+    "green-belt": { "basico": "all" },
+    "upgrade-black-belt": { "avanzado": "all" },
+    "black-belt": { "basico": "all", "avanzado": "all" }
+  }
+}

@@ -1,5 +1,5 @@
 import { redirectTarget } from "../lib/redirects.ts";
-import type { Cohort, Modality, Program, Testimonial } from "./schema.ts";
+import type { Cohort, Modality, ProgramFile, Testimonial } from "./schema.ts";
 
 /**
  * Google Docs and Sheets, as content: pure mappings, so they are tested
@@ -103,13 +103,16 @@ function reader(sheet: Table, row: readonly unknown[]) {
   return (name: string) => cell(row, sheet.columns.get(fold(name)) ?? -1);
 }
 
-const PROGRAM_COLUMNS = ["slug", "programa", "horas", "modalidades", "resumen"];
+const PROGRAM_COLUMNS = ["slug", "programa", "horas", "modalidades"];
 
-/** Programas: slug, programa, horas, modalidades, módulos, resumen (fuente stays). */
-export function programsFromSheet(values: SheetValues): Mapped<Program[]> {
+/**
+ * Programas: slug, programa, horas, modalidades, módulos (resumen and fuente
+ * stay: a card's summary is the first sentence of the program's page).
+ */
+export function programsFromSheet(values: SheetValues): Mapped<ProgramFile[]> {
   const problems: string[] = [];
   const sheet = table("Programas", values, PROGRAM_COLUMNS, problems);
-  const data = sheet.rows.map(({ number, values: row }): Program => {
+  const data = sheet.rows.map(({ number, values: row }): ProgramFile => {
     const get = reader(sheet, row);
     const where = `Sheet tab Programas, row ${number}`;
     const found = modalities(get("modalidades"));
@@ -124,7 +127,6 @@ export function programsFromSheet(values: SheetValues): Mapped<Program[]> {
       hours: Number(get("horas")),
       modalities: found ?? [],
       modules: get("módulos") ? Number(get("módulos")) : null,
-      summary: get("resumen"),
     };
   });
   return { data, problems };
@@ -133,7 +135,7 @@ export function programsFromSheet(values: SheetValues): Mapped<Program[]> {
 /** Fechas: programa, horas, formato, inicio, fin, ciudad, modalidad, estado. */
 export function cohortsFromSheet(
   values: SheetValues,
-  programs: readonly Program[]
+  programs: readonly ProgramFile[]
 ): Mapped<Cohort[]> {
   const problems: string[] = [];
   const columns = ["programa", "inicio", "fin", "modalidad", "estado"];

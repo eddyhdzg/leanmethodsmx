@@ -90,11 +90,22 @@ export default defineConfig({
     tailwindcss(),
     // `import photo from "./photo.jpg?w=640;1280&picture"`: AVIF and WebP at
     // build time, for <ResponsiveImage> (src/components/layout).
+    // `import full from "./diagram.png?w=960&lightbox"`: one WebP, fine
+    // enough for small text, and its size, for a lightbox (ZoomableImage).
     imagetools({
-      defaultDirectives: (url) =>
-        url.searchParams.has("picture")
-          ? new URLSearchParams({ format: "avif;webp", as: "picture" })
-          : new URLSearchParams(),
+      defaultDirectives: (url) => {
+        if (url.searchParams.has("picture")) {
+          return new URLSearchParams({ format: "avif;webp", as: "picture" });
+        }
+        if (url.searchParams.has("lightbox")) {
+          return new URLSearchParams({
+            format: "webp",
+            quality: "90",
+            as: "metadata:src;width;height",
+          });
+        }
+        return new URLSearchParams();
+      },
     }),
     // /search/<locale>.json for the palette and `virtual:search-index` for
     // /.well-known/search; before cloudflare(), so `vite dev` serves the
