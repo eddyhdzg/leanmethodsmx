@@ -201,6 +201,13 @@ Git and PRs:
   screen before it scrolls into view). Artwork stays out of JS: the method
   icons are one SVG sprite drawn with `<use>` (inlined, their paths were 8
   KiB gzip on /consultoria).
+- A page whose LCP is a photo pays, in Lighthouse's simulation, for every
+  request that finishes before that photo paints (the shared JS and fonts
+  included); a text LCP counts only render-blocking ones. So a photo hero
+  is preloaded through `pageHead(data, { hero })` with a light phone set
+  (`src/lib/hero-photo.ts`), what follows the first screen sits in
+  `BelowTheFold` (`content-visibility: auto`, so its lazy photos wait), and
+  nothing else loads early: the method icons' sprite waits for its row.
 
 ## Where things live
 

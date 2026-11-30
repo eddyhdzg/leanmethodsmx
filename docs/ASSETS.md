@@ -33,8 +33,11 @@ node scripts/shrink-photos.ts <source> src/assets/fotos/<page>/<name>.jpg
   never upscales, so a larger width repeats the source's in `srcset`. A
   source 1920 px or wider takes `?w=640;1280;1920&picture`, a 1024 px one
   `?w=640;1024&picture`, one under 640 px plain `?picture`. A page's hero
-  and a full-bleed band add `768`: the file a 412 px phone at 1.75x
-  (Lighthouse's) picks, at half the 1280 one's bytes. To show part of a
+  is two sets ([`src/lib/hero-photo.ts`](../src/lib/hero-photo.ts)): 390
+  and 768 px at AVIF `quality` 25 to 35 for a phone, the full widths at 45
+  for wider screens, and its route preloads it (`pageHead(data, { hero })`).
+  Full-bleed bands and column photos add `768` (the file a 412 px phone at
+  1.75x, Lighthouse's, picks) and take `quality` 30 to 40. To show part of a
   photo, crop it at build (`aspect=32:15&position=top`), never with CSS
   over the whole file.
 - Content photos get a Spanish `alt` from the page's content or from
@@ -110,6 +113,8 @@ a symbol per icon; each component in
 is an inline `<svg>` that draws its symbol with `<use>`. The paths stay out
 of the pages' JS (about 8 KiB gzip), and the brand tokens recolor them
 through CSS variables (`--method-disc`, `--background`), dark mode included.
+/consultoria draws them once their row comes near, so the sprite is no
+request before the hero paints.
 
 | Component | Source |
 | --- | --- |
