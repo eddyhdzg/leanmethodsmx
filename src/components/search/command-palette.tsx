@@ -247,7 +247,8 @@ export function CommandPalette({
   const copyEmail: Entry | null = email
     ? {
         group: "action",
-        hint: email,
+        // The title stays put, so a query that found the row keeps it.
+        hint: copied ? m.search_copied() : email,
         Icon: CopyIcon,
         run: () => {
           navigator.clipboard.writeText(email).then(
@@ -255,7 +256,7 @@ export function CommandPalette({
             () => setCopied(false)
           );
         },
-        title: copied ? m.search_copied() : m.search_action_copy_email(),
+        title: m.search_action_copy_email(),
         value: "action-email",
       }
     : null;
@@ -276,7 +277,8 @@ export function CommandPalette({
           placeholder={m.search_placeholder()}
           value={query}
         />
-        <CommandList>
+        {/* cmdk labels the listbox "Suggestions" unless told otherwise. */}
+        <CommandList label={m.search_results()}>
           <Suspense
             fallback={
               // A plain div: a listbox may only hold options and groups.

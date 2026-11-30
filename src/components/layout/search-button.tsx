@@ -5,7 +5,8 @@ import { m } from "@/paraglide/messages.js";
 
 /**
  * Opens the search palette: search-launcher.tsx listens for clicks on every
- * `data-command-trigger`. `onClick` runs first, as the mobile menu closes.
+ * `data-command-trigger`, ahead of React, so the palette opens and then
+ * `onClick` runs (the mobile menu's closes the menu).
  */
 export function SearchButton({
   className,

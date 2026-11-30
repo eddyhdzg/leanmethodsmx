@@ -1,18 +1,28 @@
+import type { ComponentProps, ComponentType } from "react";
 import { lazy, Suspense, useCallback, useSyncExternalStore } from "react";
-import { reloadIntoCurrentBuild } from "@/lib/chunk-reload";
+import { chunkFallback } from "@/lib/chunk-reload";
+import type { CommandPalette as Palette } from "./command-palette";
 
 // Its own chunk (cmdk, the dialog, the ranking), fetched on the first open
-// and never with the page; the palette fetches the index then too.
-const CommandPalette = lazy(async () => {
-  try {
-    const module = await import("./command-palette");
-    return { default: module.CommandPalette };
-  } catch {
-    return await reloadIntoCurrentBuild();
+// and never with the page; the palette fetches the index then too. If it
+// will not load, chunk-reload.ts reloads or shows nothing.
+const CommandPalette = lazy(
+  async (): Promise<{
+    default: ComponentType<ComponentProps<typeof Palette>>;
+  }> => {
+    try {
+      const module = await import("./command-palette");
+      return { default: module.CommandPalette };
+    } catch (error) {
+      return await chunkFallback(error);
+    }
   }
-});
+);
 
-/** Every search button: the header's and the mobile menu's (search-button.tsx). */
+/**
+ * Every search button (search-button.tsx): the header's, the mobile
+ * menu's and the 404 page's.
+ */
 const TRIGGER = "[data-command-trigger]";
 
 /** Input types that hold no text: `/` there is not typing. */
@@ -41,6 +51,8 @@ function isTextField(target: EventTarget | null): boolean {
 
 /** ⌘K and Ctrl+K toggle the palette; `/` opens it, outside a text field. */
 function shortcut(event: KeyboardEvent): "toggle" | "open" | null {
+  // This runs before React's handlers (both listen on the document, this one
+  // from module load), so only a listener added earlier can cancel a key.
   if (event.defaultPrevented || event.isComposing || event.repeat) {
     return null;
   }
@@ -132,7 +144,8 @@ function onClick(event: MouseEvent) {
 
 // Listening from the moment the module runs, not from an effect: a key or a
 // tap before React hydrates still opens the palette once it has. One click
-// listener on the document covers every trigger, the mobile menu's too.
+// listener on the document covers every trigger, and runs before React's
+// own document listeners, so before any trigger's `onClick`.
 if (typeof document !== "undefined") {
   document.addEventListener("keydown", onKeyDown);
   document.addEventListener("click", onClick);

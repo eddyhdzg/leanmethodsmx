@@ -8,8 +8,8 @@
 set -uo pipefail
 cd "$(dirname "$0")/.."
 
-WANT_WORKER=135 # vitest project "worker": workerd + local D1
-WANT_UNIT=192   # vitest project "unit", in EACH of the three time zones
+WANT_WORKER=139 # vitest project "worker": workerd + local D1
+WANT_UNIT=194   # vitest project "unit", in EACH of the three time zones
 WANT_PAGES=15   # the public Spanish pages (content/sources.json)
 
 PASS=0

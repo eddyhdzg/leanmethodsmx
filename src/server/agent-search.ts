@@ -1,7 +1,7 @@
 import { z } from "zod";
 import type { SearchHit, SearchIndex } from "@/lib/search/score";
 import { search } from "@/lib/search/score";
-import { localizeHref } from "@/paraglide/runtime.js";
+import { localizedPath, markdownPath } from "@/lib/seo/site";
 
 /**
  * /.well-known/search: the site's search for agents, in Markdown and shaped
@@ -83,20 +83,32 @@ function fromJson(text: string): Read {
 }
 
 /**
- * QUERY's body. JSON is read as JSON whatever the content type says: a bare
- * `curl --data '{"q": "..."}'` sends it as a form.
+ * QUERY's body. A bare `curl --data` sends a form whatever it holds, so a
+ * form, or a body with no type, is JSON when it looks like JSON, a real form
+ * when it has an `=`, and plain text otherwise (`curl --data 'black belt'`).
+ * A `text/plain` body is always the query.
  */
 async function readBody(request: Request): Promise<Read> {
   const text = await readCapped(request);
   if (text === null) {
     return { status: 413, message: `The body is over ${MAX_BODY} bytes.` };
   }
-  const type = request.headers.get("content-type") ?? "";
-  if (type.includes("json") || text.trimStart().startsWith("{")) {
+  // Media types ignore case.
+  const type = (request.headers.get("content-type") ?? "").toLowerCase();
+  const form = type.startsWith("application/x-www-form-urlencoded");
+  if (
+    type.includes("json") ||
+    ((form || !type) && text.trimStart().startsWith("{"))
+  ) {
     return fromJson(text);
   }
-  if (type.startsWith("application/x-www-form-urlencoded")) {
-    return { q: new URLSearchParams(text).get("q") ?? "" };
+  if (form) {
+    const params = new URLSearchParams(text);
+    return {
+      q: text.includes("=")
+        ? (params.get("q") ?? "")
+        : [...params.keys()].join(" "),
+    };
   }
   return { q: text };
 }
@@ -111,16 +123,11 @@ async function readRequest(request: Request): Promise<Read> {
   return { status: 405, message: `Use ${ALLOW}.` };
 }
 
-/** `/` is `/index.md`, `/en/` is `/en/index.md`, `/contacto` is `/contacto.md`. */
-function markdownPath(href: string): string {
-  return href.endsWith("/") ? `${href}index.md` : `${href}.md`;
-}
-
-/** The best hit per page (a page, its program and cohorts share one `.md`). */
+/** The best hit per page (a program and its cohorts share one `.md`). */
 function sections(hits: SearchHit[], index: SearchIndex): string[] {
   const shown = new Map<string, string>();
   for (const { doc, score } of hits) {
-    const path = markdownPath(localizeHref(doc.path, { locale: index.locale }));
+    const path = markdownPath(localizedPath(doc.path, index.locale));
     if (!shown.has(path)) {
       shown.set(
         path,

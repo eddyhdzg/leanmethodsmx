@@ -89,6 +89,7 @@
   "search_error": "We could not load search. Check your connection.",
   "search_retry": "Try again",
   "search_empty": "No results found.",
+  "search_results": "Results",
   "search_group_pages": "Pages",
   "search_group_programs": "Programs",
   "search_group_cohorts": "Upcoming dates",

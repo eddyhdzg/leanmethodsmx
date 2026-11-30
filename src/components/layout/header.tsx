@@ -1,27 +1,33 @@
 import { Link, useRouterState } from "@tanstack/react-router";
 import { MenuIcon } from "lucide-react";
+import type { ComponentProps, ComponentType } from "react";
 import { lazy, Suspense, useCallback, useRef, useState } from "react";
 import { SearchLauncher } from "@/components/search/search-launcher";
 import { buttonVariants } from "@/components/ui/button-variants";
-import { reloadIntoCurrentBuild } from "@/lib/chunk-reload";
+import { chunkFallback } from "@/lib/chunk-reload";
 import { m } from "@/paraglide/messages.js";
 import { Container } from "./container";
 import { LanguageSwitch } from "./language-switch";
 import { Logo } from "./logo";
+import type { MobileNav as MobileNavPanel } from "./mobile-nav";
 import { NAV_LINKS } from "./nav-links";
 import { SearchButton } from "./search-button";
 import { ThemeToggle } from "./theme-toggle";
 
 // Its own chunk: the Sheet (Base UI Dialog) is fetched on the first tap of
-// the hamburger, never on page load (chunk-reload.ts after a deploy).
-const MobileNav = lazy(async () => {
-  try {
-    const module = await import("./mobile-nav");
-    return { default: module.MobileNav };
-  } catch {
-    return await reloadIntoCurrentBuild();
+// the hamburger, never on page load (chunk-reload.ts if it fails).
+const MobileNav = lazy(
+  async (): Promise<{
+    default: ComponentType<ComponentProps<typeof MobileNavPanel>>;
+  }> => {
+    try {
+      const module = await import("./mobile-nav");
+      return { default: module.MobileNav };
+    } catch (error) {
+      return await chunkFallback(error);
+    }
   }
-});
+);
 
 export function Header() {
   return (

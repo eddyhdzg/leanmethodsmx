@@ -1,6 +1,6 @@
 import type { Site } from "@/lib/build-env";
 import type { Locale } from "@/paraglide/runtime.js";
-import { absoluteUrl, SITE } from "./site";
+import { absoluteUrl, localizedPath, SITE } from "./site";
 
 /**
  * How an agent searches this site: the `agent:` block in every `.md` twin and
@@ -22,7 +22,12 @@ const INSTRUCTIONS: Record<Locale, (endpoint: string) => string> = {
 };
 
 export function agentBlock(locale: Locale, site: Site = SITE): AgentBlock {
-  const endpoint = absoluteUrl("/.well-known/search", site);
+  // In the page's language: with FEATURE_EN, /en/.well-known/search answers
+  // from the English index; with English off it is the Spanish path.
+  const endpoint = absoluteUrl(
+    localizedPath("/.well-known/search", locale),
+    site
+  );
   return {
     instructions: INSTRUCTIONS[locale](endpoint),
     endpoint,

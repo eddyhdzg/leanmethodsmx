@@ -53,9 +53,13 @@ function pageDoc(page: Page): SearchDoc {
   };
 }
 
+/**
+ * A program, at its own page when it has one. That page is matched here, not
+ * as a page doc too, so the palette lists it once, under Programas.
+ */
 function programDoc(
   program: Program,
-  path: string,
+  page: Page | undefined,
   labels: IndexLabels
 ): SearchDoc {
   const facts = [
@@ -63,15 +67,16 @@ function programDoc(
     ...program.modalities.map((modality) => labels.modality[modality]),
   ].join(SEPARATOR);
   const snippet = `${facts}. ${program.summary}`;
+  const pageText = page ? `${page.title} ${page.description} ${page.path}` : "";
   return {
     kind: "program",
-    path,
+    path: page?.path ?? TRAINING_PATH,
     title: program.name,
     snippet,
     match: {
       title: normalize(program.name),
-      headings: "",
-      text: normalize(snippet),
+      headings: page ? normalize(headings(page.body)) : "",
+      text: normalize(`${snippet} ${pageText}`),
     },
     end: null,
   };
@@ -106,9 +111,9 @@ function cohortDoc(
 /**
  * The index for one locale: its pages (title, `##` headings, summary, URL),
  * every program and the cohorts still upcoming on `now`. A program leads to
- * the page whose id is its slug (brief 02's program pages), else to
- * /entrenamiento; a cohort leads where its program does. Nothing under
- * /admin or /api is ever indexed.
+ * the page whose id is its slug (brief 02's program pages), which it stands
+ * for in the index, else to /entrenamiento; a cohort leads where its program
+ * does. Nothing under /admin or /api is ever indexed.
  */
 export function buildSearchIndex(
   content: IndexedContent,
@@ -121,8 +126,12 @@ export function buildSearchIndex(
   const pages = content.pages
     .filter((page) => page.locale === locale && isPublicPath(page.path))
     .sort((a, b) => Number(a.path > b.path) - Number(a.path < b.path));
-  const pathOf = (program: Program) =>
-    pages.find((page) => page.id === program.slug)?.path ?? TRAINING_PATH;
+  const pageOf = (program: Program) =>
+    pages.find((page) => page.id === program.slug);
+  const pathOf = (program: Program) => pageOf(program)?.path ?? TRAINING_PATH;
+  const programPaths = new Set(
+    content.programs.flatMap((program) => pageOf(program)?.path ?? [])
+  );
   const programs = new Map(
     content.programs.map((program) => [program.slug, program])
   );
@@ -133,9 +142,9 @@ export function buildSearchIndex(
   return {
     locale,
     docs: [
-      ...pages.map(pageDoc),
+      ...pages.filter((page) => !programPaths.has(page.path)).map(pageDoc),
       ...content.programs.map((program) =>
-        programDoc(program, pathOf(program), labels)
+        programDoc(program, pageOf(program), labels)
       ),
       ...cohorts,
     ],

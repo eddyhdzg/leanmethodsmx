@@ -166,8 +166,13 @@ describe("QUERY /.well-known/search", () => {
     ["calendario", "text/plain"],
     ["calendario", null],
     ["q=calendario", "application/x-www-form-urlencoded"],
-    // A bare `curl --data` sends JSON as a form.
+    // Media types ignore case.
+    ["q=calendario", "Application/X-WWW-Form-Urlencoded"],
+    // A bare `curl --data` sends JSON, and plain text, as a form.
     ['{"q":"calendario"}', "application/x-www-form-urlencoded"],
+    ["calendario", "application/x-www-form-urlencoded"],
+    // Plain text is the query, even when it starts with a brace.
+    ["{calendario}", "text/plain"],
   ] satisfies [string, string | null][])(
     "takes %s sent as %s",
     async (body, type) => {
@@ -175,6 +180,19 @@ describe("QUERY /.well-known/search", () => {
       expect(sectionPaths(markdown)).toEqual(["/entrenamiento/calendario.md"]);
     }
   );
+
+  it("takes a bare `curl --data 'black belt'`, a form with no `=`, as text", async () => {
+    const markdown = await (
+      await ask("black belt", "application/x-www-form-urlencoded")
+    ).text();
+    expect(markdown.startsWith('# Search results for: "black belt"\n')).toBe(
+      true
+    );
+    expect(sectionPaths(markdown)).toEqual([
+      "/entrenamiento/black-belt.md",
+      "/index.md",
+    ]);
+  });
 
   it.each(['{"query":"x"}', '{"q":3}', "{nope"])(
     "refuses the JSON body %s",

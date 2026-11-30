@@ -1,10 +1,7 @@
 import type { ErrorComponentProps } from "@tanstack/react-router";
 import { useEffect } from "react";
+import { reloadForStaleChunk } from "@/lib/chunk-reload";
 import { m } from "@/paraglide/messages.js";
-
-/** What Chrome, Firefox and Safari say when a dynamic import's file is gone. */
-const STALE_CHUNK_RE =
-  /^(?:Failed to fetch dynamically imported module|error loading dynamically imported module|Importing a module script failed)/u;
 
 /**
  * A route that throws renders this instead of TanStack's English fallback,
@@ -12,14 +9,12 @@ const STALE_CHUNK_RE =
  *
  * A tab older than the last deploy that follows a link asks for a chunk that
  * no longer exists (the page fetch in page-data.ts): it reloads into the
- * current build instead, already at the new URL. No loop: a prerendered page
- * hydrates from its own HTML without that chunk (e2e/layout.spec.ts).
+ * current build, already at the new URL, once (chunk-reload.ts). A hover
+ * preload that fails renders nothing, so it never reloads.
  */
 export function RouteError({ error }: ErrorComponentProps) {
   useEffect(() => {
-    if (error instanceof Error && STALE_CHUNK_RE.test(error.message)) {
-      window.location.reload();
-    }
+    reloadForStaleChunk(error);
   }, [error]);
 
   return (

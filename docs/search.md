@@ -4,12 +4,12 @@ One index, two ways in (brief 03):
 
 |                       | For    | What                                                                                                                                                              |
 | --------------------- | ------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| The palette           | people | ⌘K, Ctrl+K or `/` on any page, or the search button in the header and in the mobile menu. Groups: Páginas, Programas, Próximas fechas, Acciones                  |
+| The palette           | people | ⌘K, Ctrl+K or `/` on any page, or a search button (header, mobile menu, 404 page). Groups: Páginas, Programas, Próximas fechas, Acciones                          |
 | `/.well-known/search` | agents | `GET ?q=` or HTTP `QUERY` (a JSON `{"q": "..."}`, form or plain text body). Markdown in the shape of Cloudflare's Search for Agents                               |
 
 ## The index
 
-- Built inside `vite build` (and `vite dev`) by [`scripts/build-search-index.ts`](../scripts/build-search-index.ts) from the content layer, `readContent()` in `src/content/read-content.ts`: every page (title, `##` headings, summary, URL), every program (name, hours, modalities, summary) and the cohorts still upcoming at build time (program, dates, modality, city). Brief 02's loader replaces the M0 fixtures behind that same function.
+- Built inside `vite build` (and `vite dev`) by [`scripts/build-search-index.ts`](../scripts/build-search-index.ts) from brief 02's content layer, `readContent()` in `src/content/read-content.ts`: every page (title, `##` headings, summary, URL), every program (name, hours, modalities, summary) and the cohorts still upcoming at build time (program, dates, modality, city). A program with a page of its own stands for that page: one result, under Programas, that also matches the page's headings and summary.
 - One JSON per locale: `/search/es.json`, and `/search/en.json` with `FEATURE_EN`. The Worker gets the same object as `virtual:search-index`.
 - The matched text is normalized (lowercase, NFD with the diacritics stripped, [`src/lib/search/normalize.ts`](../src/lib/search/normalize.ts)), so `planeacion` finds "Planeación estratégica".
 - Ranking ([`src/lib/search/score.ts`](../src/lib/search/score.ts)): a word in the title weighs 3, in a heading 2, anywhere else 1, and the start of a word counts three quarters. Every query word must match, unless no result has them all. A cohort drops out the day after its last class in Monterrey, even from an index built before.
@@ -38,14 +38,14 @@ The answer is `text/markdown` with `Cache-Control: public, max-age=300`:
 
 ## /entrenamiento/black-belt.md (score: 1.000)
 
-**Certificación Black Belt**
+**Black Belt**
 
-The page's summary.
+Its hours and modalities, then its summary.
 ```
 
-The top 10, one section per page (the `.md` twins are brief 06's). A missing or blank `q` is a Markdown 400, a body over 2 KB a 413, any other method a 405.
+The top 10, one section per page (the `.md` twins are brief 06's). `QUERY` takes JSON `{"q"}`, a form with `q=`, or plain text, which a bare `curl --data 'black belt'` sends as a form. A missing or blank `q` is a Markdown 400, a body over 2 KB a 413, any other method a 405.
 
-Discovery: every page's head carries `agent:instructions`, `agent:endpoint`, `agent:method` and `agent:documentation`. The endpoint is the absolute URL of the host the build serves (`siteFor` in `src/lib/build-env.ts`): production, or a PR preview's own host. Brief 06 puts the same block in each `.md` twin and in llms.txt.
+Discovery: every page's head carries `agent:instructions`, `agent:endpoint`, `agent:method` and `agent:documentation`. The endpoint is the absolute URL of the host the build serves (`siteFor` in `src/lib/build-env.ts`): production, or a PR preview's own host. With `FEATURE_EN`, English pages name `/en/.well-known/search`, which answers from the English index. Brief 06 puts the same block in each `.md` twin and in llms.txt.
 
 ## At the domain move (M4)
 

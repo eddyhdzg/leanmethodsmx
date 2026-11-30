@@ -180,6 +180,10 @@ test.describe("the search palette", () => {
     await openWithKeys(page, "Control+k");
     await page.getByRole("combobox").fill("green");
     await expect(palette(page).getByRole("option").first()).toBeVisible();
+    // In Spanish, not cmdk's default "Suggestions" (axe passes either way).
+    await expect(
+      palette(page).getByRole("listbox", { name: "Resultados" })
+    ).toBeVisible();
     expect(await axeViolations(page)).toEqual([]);
   });
 

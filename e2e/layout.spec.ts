@@ -25,6 +25,9 @@ const TAB_PRESSES = 12;
 const MOBILE_NAV_CHUNK = /\/assets\/mobile-nav-[\w-]+\.js$/u;
 /** What a client navigation imports to fetch the next page (page-data.ts). */
 const PAGE_FETCH_CHUNK = /\/assets\/(?:fetch-page|createServerFn)-[\w-]+\.js$/u;
+/** /consultoria's own route chunk, which hydration imports. */
+const CONSULTORIA_CHUNK = /\/assets\/consultoria-[\w-]+\.js$/u;
+const SETTLE_MS = 2000;
 
 async function axeViolations(page: Page) {
   const results = await new AxeBuilder({ page }).withTags(WCAG).analyze();
@@ -222,6 +225,36 @@ test("a page fetch whose chunk is gone loads the next page instead of the error"
   await expect(page).toHaveURL(CONSULTORIA);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
     "Consultoría"
+  );
+});
+
+test("a chunk that never loads ends on the error page, not a reload loop", async ({
+  page,
+}) => {
+  // Blocked, or missing from a deploy: no reload brings it back. TanStack
+  // Router reloads once for its route chunk, RouteError once more, then stop.
+  await page.route(CONSULTORIA_CHUNK, (route) => route.abort());
+  let loads = 0;
+  page.on("load", () => {
+    loads += 1;
+  });
+  await page.goto("/consultoria");
+  // Until a whole SETTLE_MS passes with no load; a loop never gets there.
+  await expect
+    .poll(
+      async () => {
+        const before = loads;
+        await page
+          .waitForEvent("load", { timeout: SETTLE_MS })
+          .catch(() => null);
+        return loads === before;
+      },
+      { intervals: [0], timeout: 6 * SETTLE_MS }
+    )
+    .toBe(true);
+  expect(loads).toBeLessThanOrEqual(3);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+    "Algo salió mal"
   );
 });
 

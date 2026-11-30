@@ -131,8 +131,18 @@ describe("buildSearchIndex", () => {
       "/consultoria",
       "/consultoria/planeacion-estrategica",
       "/entrenamiento/calendario",
-      "/entrenamiento/green-belt",
     ]);
+  });
+
+  it("lists a program's own page once, as the program", () => {
+    const greenBelt = INDEX.docs.filter(
+      (doc) => doc.path === "/entrenamiento/green-belt" && doc.kind !== "cohort"
+    );
+    expect(greenBelt.map((doc) => [doc.kind, doc.title])).toEqual([
+      ["program", "Green Belt"],
+    ]);
+    // Still found by the page's own words: its title says Certificación.
+    expect(titles(INDEX, "certificacion")).toEqual(["Green Belt"]);
   });
 
   it("sends a program to its page, or to /entrenamiento without one", () => {

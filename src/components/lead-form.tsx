@@ -459,10 +459,10 @@ export function LeadForm({ program }: LeadFormProps) {
           <p className="grow">{FAILURE_MESSAGES[status.failure]()}</p>
           {status.failure === "fields" ? null : (
             <button
-              className={buttonVariants({
-                variant: "outline",
-                className: "h-11 px-4",
-              })}
+              className={cn(
+                buttonVariants({ variant: "outline" }),
+                "h-11 px-4"
+              )}
               onClick={retry}
               type="button"
             >
@@ -473,11 +473,12 @@ export function LeadForm({ program }: LeadFormProps) {
       ) : null}
       <button
         // No opacity fade: it would pass through a low-contrast color when
-        // the button comes on at hydration.
-        className={buttonVariants({
-          className:
-            "h-11 w-full px-6 transition-colors sm:w-auto sm:justify-self-start",
-        })}
+        // the button comes on at hydration. cn() drops the variants' own
+        // padding and transition, as Button did.
+        className={cn(
+          buttonVariants(),
+          "h-11 w-full px-6 transition-colors sm:w-auto sm:justify-self-start"
+        )}
         disabled={sending || !hydrated}
         type="submit"
       >
