@@ -10,7 +10,9 @@ const VARIANTS = {
   muted: "bg-muted",
   // Navy with white text; on dark, a card with a steel top edge.
   navy: "bg-band text-band-foreground dark:border-t-2 dark:border-brand-steel",
-  photo: "text-band-foreground",
+  // On dark, a shadow on the text too, over the band's one scrim.
+  photo:
+    "text-band-foreground dark:text-on-photo dark:text-shadow-lg dark:text-shadow-overlay",
 };
 
 /** On a light band the title is navy; on navy or a photo it takes the text. */
@@ -32,8 +34,9 @@ type BandProps = Omit<ComponentProps<"section">, "title"> & {
         image: Picture;
         /**
          * The veil under the band's text: navy at 60%, which keeps even
-         * small white text at 4.55:1 over pure white, just past AA. Off for
-         * a band with no text on it; dark mode always darkens the photo.
+         * small white text at 4.55:1 over pure white, just past AA; on
+         * dark, `scrim-center` (app.css), darkest under the centered text
+         * and clear at the edges. Off for a band with no text on it.
          */
         overlay?: boolean;
       }
@@ -65,15 +68,15 @@ export function Band({
         <>
           <ResponsiveImage
             alt=""
-            className="absolute inset-0 -z-10 size-full object-cover"
+            className="absolute inset-0 -z-10 size-full object-cover dark:brightness-[1.08]"
             sizes="100vw"
             source={image}
           />
           <div
             aria-hidden="true"
             className={cn(
-              "dark:bg-overlay/50 absolute inset-0 -z-10",
-              overlay && "bg-overlay/60 dark:bg-overlay/70"
+              "absolute inset-0 -z-10",
+              overlay && "bg-overlay/60 dark:scrim-center dark:bg-transparent"
             )}
           />
         </>

@@ -26,22 +26,29 @@ function goNext(event: MouseEvent<HTMLAnchorElement>) {
   next.focus({ preventScroll: true });
 }
 
-// Every line is 24 px or more, so AA asks 3:1 of it. Measured on the four
-// hero photos at 390, 1024 and 1440 px, at the lightest or darkest 2% of
-// the pixels under the text.
+// Every line is 24 px or more, so AA asks 3:1 of it. Measured on the hero
+// photos at 390 and 1440 px, at the lightest or darkest 2% of the pixels
+// under the text (the text hidden, its shadow too).
+//
+// On dark, one scrim, never stacked: `scrim-center` (app.css), darkest
+// under the centered text and clear toward the edges, the photo itself a
+// little brighter, and a shadow on the light text only. The photo is never
+// darkened whole.
+const DARK_TEXT =
+  "dark:text-on-photo dark:text-shadow-lg dark:text-shadow-overlay";
 const TONES = {
   // On the photo's own light side (home, about): navy, and the subtitle in
   // ink, no veil. Worst spot: 3.9:1 navy, 3.3:1 ink (the about clouds).
   light: {
-    veil: "dark:bg-overlay/70",
-    text: "text-primary dark:text-band-foreground",
-    subtitle: "text-ink dark:text-band-foreground",
+    veil: "dark:scrim-center",
+    text: cn("text-primary", DARK_TEXT),
+    subtitle: "text-ink dark:text-on-photo",
     strip: "",
   },
   // White on a navy veil (contact, training): 5.2:1 at worst.
   overlay: {
-    veil: "bg-overlay/60 dark:bg-overlay/70",
-    text: "text-band-foreground",
+    veil: "bg-overlay/60 dark:scrim-center dark:bg-transparent",
+    text: cn("text-band-foreground", DARK_TEXT),
     subtitle: "",
     strip: "",
   },
@@ -50,9 +57,10 @@ const TONES = {
   // title in its place (a translucent one let the letters show through).
   // The name spans 42 to 59% of the photo's height, so where the photo
   // fits the screen's width (16:9) the band is 11vw tall at least. On
-  // dark, a card with a steel top edge, as Band's navy.
+  // dark, a card with a steel top edge, as Band's navy: the band holds the
+  // text, so the photo around it takes no veil.
   band: {
-    veil: "bg-overlay/30 dark:bg-overlay/70",
+    veil: "bg-overlay/30 dark:bg-transparent",
     text: "text-band-foreground",
     subtitle: "",
     strip:
@@ -64,7 +72,8 @@ const TONES = {
  * A page's top: a full-bleed photo (its LCP image, loaded eagerly at high
  * priority), the page's h1 in centered light caps, a sans subtitle, the
  * italic tagline, and a chevron that scrolls to what comes next. On dark,
- * a veil darkens the photo and the text turns light.
+ * the photo brightens a little and one scrim, darkest under the centered
+ * text, keeps the now light text readable.
  */
 export function PhotoHero({
   className,
@@ -96,7 +105,7 @@ export function PhotoHero({
       >
         <ResponsiveImage
           alt={image.alt}
-          className="absolute inset-0 -z-10 size-full object-cover"
+          className="absolute inset-0 -z-10 size-full object-cover dark:brightness-[1.08]"
           phone={image.phone}
           priority
           sizes="100vw"
@@ -132,7 +141,7 @@ export function PhotoHero({
             <a
               aria-label={m.hero_next()}
               className={cn(
-                "focus-visible:ring-ring inline-flex size-11 items-center justify-center rounded-full focus-visible:outline-hidden focus-visible:ring-3",
+                "focus-visible:ring-ring inline-flex size-11 items-center justify-center rounded-full focus-visible:ring-3 focus-visible:outline-hidden",
                 colors.subtitle
               )}
               href={`#${HERO_NEXT_ID}`}
