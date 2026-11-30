@@ -275,8 +275,11 @@ Optional features stay off until their flag is set at build time
   translated slug (`src/i18n/url-patterns.ts`); off, Paraglide compiles no
   English URL, so every `/en` path, `/en/api` included, is the Spanish 404.
   The header's language switch (between search and the theme, and in the
-  mobile menu) shows either way: off, a muted "EN" button named "English,
-  coming soon" that leads nowhere; on, the link to the page's English slug.
+  mobile menu) shows either way: off, a muted "EN" button named "EN,
+  English, coming soon" (the menu's "English": "English, coming soon")
+  that leads nowhere; on, the link to the page's English slug, named "EN,
+  English" (the menu's: "English"). A name starts with what the control
+  shows, as axe asks.
   CI's `english` job builds with the flag on and runs
   `e2e/language.spec.ts`, which production never sets.
 - **At M4** (domain move): set `workersDev` and `previewUrls` to `false` and
