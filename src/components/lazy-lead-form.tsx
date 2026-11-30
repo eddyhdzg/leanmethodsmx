@@ -1,23 +1,25 @@
+import { createIsomorphicFn } from "@tanstack/react-start";
 import type { ComponentType } from "react";
 import { lazy, Suspense, useCallback } from "react";
 import { reloadForStaleChunk } from "@/lib/chunk-reload";
 import { m } from "@/paraglide/messages.js";
 import type { LeadFormProps } from "./lead-form";
+import { LeadForm as LeadFormNow } from "./lead-form";
 
 // A screen ahead, as Turnstile's own script (use-turnstile.ts): the form is
 // live by the time the visitor reaches it.
 const NEAR = "600px 0px";
 
-/** Resolves once any form nears the viewport; the server never waits. */
+/**
+ * Resolves once any form nears the viewport: the browser's lazy form waits
+ * for it. The server renders the form at once and never reads it.
+ */
 let wanted: () => void = () => {
-  // Replaced below, in the browser.
+  // Replaced below.
 };
-const nearby =
-  typeof window === "undefined"
-    ? Promise.resolve()
-    : new Promise<void>((resolve) => {
-        wanted = resolve;
-      });
+const nearby = new Promise<void>((resolve) => {
+  wanted = resolve;
+});
 
 /** The form's code would not load, and a reload will not bring it back. */
 function Unavailable() {
@@ -28,29 +30,38 @@ function Unavailable() {
   );
 }
 
-// The form's code (Zod's schema, the Turnstile hook, the send) is its own
-// chunk, fetched when the form comes near, never with the page. Until then
-// the prerendered form shows as it is, its button off until React has it.
-const LeadForm = lazy(
-  async (): Promise<{ default: ComponentType<LeadFormProps> }> => {
-    await nearby;
-    try {
-      const module = await import("./lead-form");
-      return { default: module.LeadForm };
-    } catch (error) {
-      // A tab older than the last deploy now finds out mid-visit, as the
-      // form comes near: the reload costs the scroll position, and any text
-      // typed in the moments the fetch took. Unavailable would lose that
-      // text too, and leave the visitor no form.
-      if (reloadForStaleChunk(error)) {
-        return await new Promise<never>(() => {
-          // The page is reloading.
-        });
+// In the browser the form's code (Zod's schema, the Turnstile hook, the
+// send) is its own chunk, fetched when the form comes near, never with the
+// page. Until then the prerendered form shows as it is, its button off until
+// React has it. The server renders it at once: a `lazy` form suspends there
+// on the build's first page that has one, and that page's HTML then carries
+// the form after the footer, hidden until an inline script moves it. Start's
+// compiler keeps one branch per build and drops the other's imports, so the
+// chunk stays off every first load (static, it puts the program pages and
+// /contacto over JS_GATE).
+const leadForm = createIsomorphicFn()
+  .server((): ComponentType<LeadFormProps> => LeadFormNow)
+  .client(() =>
+    lazy(async (): Promise<{ default: ComponentType<LeadFormProps> }> => {
+      await nearby;
+      try {
+        const module = await import("./lead-form");
+        return { default: module.LeadForm };
+      } catch (error) {
+        // A tab older than the last deploy now finds out mid-visit, as the
+        // form comes near: the reload costs the scroll position, and any
+        // text typed in the moments the fetch took. Unavailable would lose
+        // that text too, and leave the visitor no form.
+        if (reloadForStaleChunk(error)) {
+          return await new Promise<never>(() => {
+            // The page is reloading.
+          });
+        }
+        return { default: Unavailable };
       }
-      return { default: Unavailable };
-    }
-  }
-);
+    })
+  );
+const LeadForm = leadForm();
 
 /**
  * The lead form (brief 04), on the program pages and /contacto, loaded a

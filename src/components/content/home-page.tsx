@@ -1,3 +1,4 @@
+import { createIsomorphicFn } from "@tanstack/react-start";
 import { lazy, Suspense } from "react";
 import metodologias from "@/assets/fotos/inicio/banda-metodologias.jpg?w=640;1280;1920&picture";
 import servicios from "@/assets/fotos/inicio/banda-servicios.jpg?w=640;1280;1920&picture";
@@ -16,22 +17,43 @@ import { isPagePath } from "@/i18n/url-patterns";
 import type { HeroPhoto } from "@/lib/hero-photo";
 import { HTML_LANG } from "@/lib/i18n";
 import { m } from "@/paraglide/messages.js";
+import { ClientLogoBand as ClientLogoBandNow } from "./client-logos";
+import { Inlines as InlinesNow } from "./markdown";
+import { Testimonials as TestimonialsNow } from "./testimonials";
 
-// Code for blocks below the fold loads after the page's own, never on the
-// hero's critical path; the prerendered HTML shows them meanwhile. The
-// testimonials' code (and the formatting it imports) loads only when the
-// Sheet has approved rows: none yet.
-const Inlines = lazy(() =>
-  import("./markdown").then((module) => ({ default: module.Inlines }))
-);
-const ClientLogoBand = lazy(() =>
-  import("./client-logos").then((module) => ({
-    default: module.ClientLogoBand,
+/**
+ * The blocks below the fold. In the browser their code loads after the
+ * page's own, never on the hero's critical path; the testimonials' code (and
+ * the formatting it imports) only when the Sheet has approved rows: none
+ * yet. The server renders them at once: a `lazy` block suspends during the
+ * prerender, and the HTML then carries it after the footer, hidden until an
+ * inline script moves it (e2e/page-layouts.spec.ts fails on that). Start's
+ * compiler keeps one branch per build and drops the other's imports, so the
+ * browser loads what it did before; static imports put them on the hero's
+ * first load, and CI scored / 0.93 to 0.96 with them.
+ */
+const belowTheFold = createIsomorphicFn()
+  .server(() => ({
+    ClientLogoBand: ClientLogoBandNow,
+    Inlines: InlinesNow,
+    Testimonials: TestimonialsNow,
   }))
-);
-const Testimonials = lazy(() =>
-  import("./testimonials").then((module) => ({ default: module.Testimonials }))
-);
+  .client(() => ({
+    ClientLogoBand: lazy(() =>
+      import("./client-logos").then((module) => ({
+        default: module.ClientLogoBand,
+      }))
+    ),
+    Inlines: lazy(() =>
+      import("./markdown").then((module) => ({ default: module.Inlines }))
+    ),
+    Testimonials: lazy(() =>
+      import("./testimonials").then((module) => ({
+        default: module.Testimonials,
+      }))
+    ),
+  }));
+const { ClientLogoBand, Inlines, Testimonials } = belowTheFold();
 
 /** The methods' photos, in the order content/es/inicio.md lists them. */
 const TILE_PHOTOS = [

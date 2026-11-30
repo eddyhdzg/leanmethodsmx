@@ -1,3 +1,4 @@
+import { createIsomorphicFn } from "@tanstack/react-start";
 import { ChevronRightIcon } from "lucide-react";
 import { lazy, Suspense } from "react";
 import solucion from "@/assets/fotos/quienes-somos/banda-solucion.jpg?w=768;1280;1920&quality=40&picture";
@@ -27,13 +28,23 @@ import {
   OtherSections,
   StatementSection,
 } from "./page-sections";
+import { Testimonials as TestimonialsNow } from "./testimonials";
 
-// Its code, and the format and message chunks it pulls, loads only when the
-// Sheet has approved rows: none today.
-const Testimonials = lazy(async () => {
-  const module = await import("./testimonials");
-  return { default: module.Testimonials };
-});
+// In the browser its code, and the format and message chunks it pulls, loads
+// only when the Sheet has approved rows: none today. The server renders it at
+// once: a `lazy` block suspends during the prerender, and the HTML then
+// carries it after the footer, hidden until an inline script moves it
+// (e2e/page-layouts.spec.ts fails on that). Start's compiler keeps one branch
+// per build and drops the other's imports.
+const testimonialsBlock = createIsomorphicFn()
+  .server(() => TestimonialsNow)
+  .client(() =>
+    lazy(async () => {
+      const module = await import("./testimonials");
+      return { default: module.Testimonials };
+    })
+  );
+const Testimonials = testimonialsBlock();
 
 /** Links in white text, on navy or on a photo's veil. */
 const ON_BAND = "[&_a]:text-band-foreground";
