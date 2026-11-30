@@ -11,6 +11,7 @@ import {
   sitemapXml,
   withIndexing,
 } from "./agent-files";
+import { assetHeaders } from "./asset-headers";
 
 const production = siteFor(parseBuildEnv({}));
 const preview = siteFor(parseBuildEnv({ PR_NUMBER: "7" }));
@@ -183,6 +184,48 @@ describe("agentResponse", () => {
     expect(get("/contacto")).toBeNull();
     expect(get("/api/health")).toBeNull();
     expect(get("/llms.txt", "POST")).toBeNull();
+  });
+});
+
+describe("assetHeaders", () => {
+  it("gives each prerendered site file its UTF-8 type, nothing else in production", () => {
+    expect(assetHeaders(production.indexable)).toBe(
+      [
+        "/robots.txt",
+        "  Content-Type: text/plain; charset=utf-8",
+        "",
+        "/sitemap.xml",
+        "  Content-Type: application/xml; charset=utf-8",
+        "",
+        "/llms.txt",
+        "  Content-Type: text/plain; charset=utf-8",
+        "",
+        "/llms-full.txt",
+        "  Content-Type: text/plain; charset=utf-8",
+        "",
+      ].join("\n")
+    );
+  });
+
+  it("sets the type the Worker answers each file with", () => {
+    const headers = assetHeaders(production.indexable);
+    for (const path of [
+      "/robots.txt",
+      "/sitemap.xml",
+      "/llms.txt",
+      "/llms-full.txt",
+    ]) {
+      const type = get(path)?.headers.get("content-type");
+      expect(headers, path).toContain(`${path}\n  Content-Type: ${type}\n`);
+    }
+  });
+
+  it("adds the preview's noindex for every static asset", () => {
+    const headers = assetHeaders(preview.indexable);
+    expect(headers.startsWith(assetHeaders(production.indexable))).toBe(true);
+    expect(headers.endsWith("\n/*\n  X-Robots-Tag: noindex, nofollow\n")).toBe(
+      true
+    );
   });
 });
 

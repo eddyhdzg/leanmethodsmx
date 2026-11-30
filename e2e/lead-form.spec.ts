@@ -11,6 +11,8 @@ import { expect, test } from "@playwright/test";
 const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 const TURNSTILE = "https://challenges.cloudflare.com/";
 const SUCCESS = "Gracias, te contactaremos pronto.";
+const VERIFY_FAILED =
+  "No pudimos verificar que eres una persona. Intenta de nuevo.";
 const CONSENT = /Acepto el aviso/u;
 const LEAD_FORM_CHUNK = /\/assets\/lead-form-[\w-]+\.js$/u;
 const PHONE = { width: 360, height: 740 };
@@ -196,6 +198,23 @@ test("a failed send shows an inline error and retries without a reload", async (
   await expect(page.getByRole("status")).toHaveText(SUCCESS);
   expect(bodies).toHaveLength(2);
   expect(navigations).toEqual([]);
+});
+
+test("a refused verification (403) says so in Spanish and offers a retry", async ({
+  page,
+}) => {
+  const bodies = await answerLeads(page, [403]);
+  await page.goto("/contacto");
+  await fillRequired(page);
+  await page.getByRole("button", { name: "Enviar" }).click();
+
+  const alert = page.getByRole("alert");
+  await expect(alert).toContainText(VERIFY_FAILED);
+  await expect(
+    alert.getByRole("button", { name: "Intentar de nuevo" })
+  ).toBeVisible();
+  expect(bodies).toHaveLength(1);
+  expect(await axeViolations(page)).toEqual([]);
 });
 
 test("the contact page has no axe violations", async ({ page }) => {

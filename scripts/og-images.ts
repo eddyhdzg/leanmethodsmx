@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import type { Font, FontCollection } from "fontkit";
 import type { Plugin } from "vite";
 import type { Site } from "../src/lib/build-env";
+import { assetHeaders } from "../src/lib/seo/asset-headers.ts";
 
 const WIDTH = 1200;
 const HEIGHT = 630;
@@ -210,12 +211,11 @@ export function ogImages(site: Site): Plugin {
           builder.config.root,
           client.config.build.outDir
         );
-        if (!site.indexable) {
-          await writeFile(
-            path.join(outDir, "_headers"),
-            "/*\n  X-Robots-Tag: noindex, nofollow\n"
-          );
-        }
+        // Every build: the agent files' types, and noindex on a preview.
+        await writeFile(
+          path.join(outDir, "_headers"),
+          assetHeaders(site.indexable)
+        );
         const pages: { image: URL; title: string; host: string }[] = [];
         for (const file of await htmlFiles(outDir)) {
           const meta = readOgMeta(await readFile(file, "utf8"));

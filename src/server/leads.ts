@@ -100,10 +100,32 @@ export interface LeadRequestOptions {
   waitUntil?: (work: Promise<unknown>) => void;
 }
 
+const NO_SECRET = "no TURNSTILE_SECRET_KEY";
+
 /**
- * Turnstile is enforced when the build shows the widget (a site key) and the
- * Worker holds the secret. Production declares the secret whenever the key
- * is set, so a deploy without it is refused; a preview missing it only logs.
+ * The widget is on, but there is no secret to check its token with. A
+ * preview always has the test secret, so this is production, which declares
+ * the secret whenever the key is set: the Worker is broken, and it refuses
+ * the lead with a failed check's 403 rather than take any token, or none.
+ * `pnpm dev` runs as DEPLOY_ENV production too; Vite's DEV flag (false in
+ * every build) lets the lead through there, logged, so the form works
+ * locally without the secret.
+ */
+function withoutSecret(): boolean {
+  if (import.meta.env.DEV) {
+    log("lead.turnstile_off", { reason: NO_SECRET });
+    return true;
+  }
+  console.error(
+    JSON.stringify({ event: "lead.turnstile_failed", reason: NO_SECRET })
+  );
+  return false;
+}
+
+/**
+ * Turnstile is enforced whenever the build shows the widget (a site key),
+ * with `turnstileSecret`: Cloudflare's test secret on any preview,
+ * TURNSTILE_SECRET_KEY otherwise.
  */
 async function passesTurnstile(
   request: Request,
@@ -111,12 +133,12 @@ async function passesTurnstile(
   options: LeadRequestOptions,
   token: string | undefined
 ): Promise<boolean> {
-  const secret = turnstileSecret(env);
-  if (!(options.siteKey && secret)) {
-    if (options.siteKey) {
-      log("lead.turnstile_off", { reason: "no TURNSTILE_SECRET_KEY" });
-    }
+  if (!options.siteKey) {
     return true;
+  }
+  const secret = turnstileSecret(env);
+  if (!secret) {
+    return withoutSecret();
   }
   const result = await verifyTurnstile({
     token,

@@ -115,6 +115,7 @@ beforeEach(async () => {
 
 afterEach(() => {
   vi.restoreAllMocks();
+  vi.unstubAllEnvs();
 });
 
 /** Leads one after another (each count must see the ones before it). */
@@ -170,11 +171,19 @@ describe("POST /api/lead", () => {
 
     const [row] = await rows();
     expect(row).toMatchObject({
+      ts: NOW.toISOString(),
       name: "Ana López",
       email: "ana@example.com",
+      phone: "+52 81 5555 0100",
+      company: "Acme",
+      role: "Gerente de calidad",
+      city: "Monterrey",
       program: "black-belt",
+      message: "Hola, nos interesa un grupo.",
       page: `https://${HOST}/contacto`,
       locale: "es",
+      // A request built here has no `cf`: no country, never a placeholder.
+      country: null,
       deployEnv: "production",
       notified: true,
       attempts: 1,
@@ -186,6 +195,18 @@ describe("POST /api/lead", () => {
       replyTo: "ana@example.com",
       subject: "Nuevo contacto: Black Belt · Ana López",
     });
+    // The email carries every field the visitor filled.
+    for (const field of [
+      VALID.name,
+      VALID.email,
+      VALID.phone,
+      VALID.company,
+      VALID.role,
+      VALID.city,
+      VALID.message,
+    ]) {
+      expect(sent[0]?.text).toContain(field);
+    }
   });
 
   it("answers 400 with the fields at fault and stores nothing", async () => {
@@ -307,6 +328,68 @@ describe("POST /api/lead", () => {
     expect(sent).toEqual([]);
   });
 
+  it("refuses a bad token, or none, in production when the Worker lost its Turnstile secret: 403, no row, no email", async () => {
+    // Every build has DEV false; vitest runs with it true.
+    vi.stubEnv("DEV", false);
+    const errors = vi
+      .spyOn(console, "error")
+      .mockImplementation(() => undefined);
+    const { mailer, sent } = fakeMailer();
+    // Siteverify would take any token, so the 403 is the missing secret's.
+    const asked = { count: 0 };
+    const wouldPass: typeof fetch = (input, init) => {
+      asked.count += 1;
+      return siteverifyPass(input, init);
+    };
+    const lost = production(mailer, { TURNSTILE_SECRET_KEY: undefined });
+    const options = { ...OPTIONS, fetcher: wouldPass };
+    const forged = await handleLeadRequest(
+      post({ ...VALID, turnstileToken: "forged" }),
+      lost,
+      options
+    );
+    expect(forged.status).toBe(403);
+    expect(await forged.json()).toEqual({ ok: false, error: "verification" });
+    const { turnstileToken: _omitted, ...tokenless } = VALID;
+    const missing = await handleLeadRequest(post(tokenless), lost, options);
+    expect(missing.status).toBe(403);
+    expect(asked.count).toBe(0);
+    expect(await rows()).toEqual([]);
+    expect(sent).toEqual([]);
+    expect(errors).toHaveBeenCalledWith(
+      JSON.stringify({
+        event: "lead.turnstile_failed",
+        reason: "no TURNSTILE_SECRET_KEY",
+      })
+    );
+  });
+
+  it("still takes a lead without the Turnstile secret on `pnpm dev`, and logs that the check is off", async () => {
+    // `pnpm dev` runs as DEPLOY_ENV production as well (cloudflare.config.ts
+    // says preview only for a Preview build or a PR_NUMBER). Vite's DEV flag
+    // is what tells it from a deployed Worker, so a laptop without the
+    // secret can still send the form; no build ever has DEV on.
+    vi.stubEnv("DEV", true);
+    const logs = vi.spyOn(console, "log").mockImplementation(() => undefined);
+    const { mailer, sent } = fakeMailer();
+    const siteverify = countedSiteverify();
+    const response = await handleLeadRequest(
+      post({ ...VALID, turnstileToken: "forged" }),
+      production(mailer, { TURNSTILE_SECRET_KEY: undefined }),
+      { ...OPTIONS, fetcher: siteverify.fetcher }
+    );
+    expect(response.status).toBe(200);
+    expect(siteverify.calls.count).toBe(0);
+    expect(await rows()).toHaveLength(1);
+    expect(sent).toHaveLength(1);
+    expect(logs).toHaveBeenCalledWith(
+      JSON.stringify({
+        event: "lead.turnstile_off",
+        reason: "no TURNSTILE_SECRET_KEY",
+      })
+    );
+  });
+
   it("answers 403 to a post from another site", async () => {
     const { mailer } = fakeMailer();
     const response = await handleLeadRequest(
@@ -344,6 +427,15 @@ describe("POST /api/lead", () => {
       { ...OPTIONS, siteKey: null }
     );
     expect(response.status).toBe(200);
+    // Nor in a deployed Worker without the secret: no widget, nothing to
+    // check, so a missing secret never refuses a build without the key.
+    vi.stubEnv("DEV", false);
+    const keyless = await handleLeadRequest(
+      post(tokenless),
+      production(mailer, { TURNSTILE_SECRET_KEY: undefined }),
+      { ...OPTIONS, siteKey: null }
+    );
+    expect(keyless.status).toBe(200);
   });
 
   it("keeps the lead when the email fails, and the cron sends it", async () => {

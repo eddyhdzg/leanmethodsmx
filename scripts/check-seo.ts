@@ -1,7 +1,10 @@
 /**
  * Checks the prerendered build output for the SEO and agent-readiness
- * contract (brief 06): per-page head tags, OG cards, robots.txt, sitemap.xml,
- * llms.txt and _headers, gzipped JS per page (fails over JS_GATE, logs the
+ * contract (brief 06): per-page head tags, OG cards, JSON-LD (the schema.org
+ * context, the types src/lib/seo/jsonld.ts emits with their required
+ * properties, URLs on this site), robots.txt, sitemap.xml, llms.txt (the
+ * llmstxt.org layout), the search index, _headers (the agent files' types,
+ * noindex on previews), gzipped JS per page (fails over JS_GATE, logs the
  * 120 KiB target), and that the build-only fontkit, sharp and imagetools ship
  * nowhere.
  *
@@ -12,6 +15,8 @@ import { join, relative, sep } from "node:path";
 import { gzipSync } from "node:zlib";
 import type { Site } from "../src/lib/build-env.ts";
 import { parseBuildEnv, siteFor } from "../src/lib/build-env.ts";
+import { isSearchIndex } from "../src/lib/search/score.ts";
+import { FILE_TYPES } from "../src/lib/seo/asset-headers.ts";
 
 /**
  * Gzipped JS per content page. The gate fails the build; the target is brief
@@ -56,8 +61,49 @@ const URL_RE = /<url>(?<body>[\s\S]*?)<\/url>/gu;
 const LOC_RE = /<loc>(?<loc>[^<]*)<\/loc>/u;
 const LASTMOD_RE = /<lastmod>\d{4}-\d{2}-\d{2}<\/lastmod>/u;
 const PRIVATE_RE = /\/admin|\/api|\.md\b/u;
-const H1_RE = /^# \S/mu;
 const HEADER_NOINDEX_RE = /X-Robots-Tag:\s*noindex/iu;
+const INDENTED_RE = /^\s/u;
+const SUMMARY_RE = /^> \S/u;
+const LLMS_LINK_RE = /^- \[[^\]]+\]\((?<url>[^\s)]+)\)(?:: \S.*)?$/u;
+// English pages (FEATURE_EN) live under /en, indexed in search/en.json.
+const ENGLISH_RE = /^\/en(?:\/|$)/u;
+
+const SCHEMA_ORG = "https://schema.org";
+
+/**
+ * Every @type src/lib/seo/jsonld.ts emits, with the properties it needs:
+ * schema.org's and Google's required fields, as jsonld.ts sets them.
+ */
+const LD_REQUIRED: Record<string, readonly string[]> = {
+  Organization: ["name", "url"],
+  ProfessionalService: ["name", "url", "address"],
+  PostalAddress: ["addressCountry"],
+  ContactPoint: ["contactType"],
+  BreadcrumbList: ["itemListElement"],
+  ListItem: ["position", "name", "item"],
+  Course: ["name", "description", "provider", "offers", "hasCourseInstance"],
+  CourseInstance: ["courseMode", "courseWorkload"],
+  Offer: ["category"],
+  Event: [
+    "name",
+    "startDate",
+    "endDate",
+    "eventAttendanceMode",
+    "eventStatus",
+    "location",
+    "organizer",
+  ],
+  Place: ["name", "address"],
+  VirtualLocation: ["url"],
+};
+/** A root Organization is the site's own, logo included; nested ones refer. */
+const LD_ROOT_REQUIRED: Record<string, readonly string[]> = {
+  Organization: ["logo"],
+};
+/** Properties holding URLs: absolute https, on this site or LD_EXTERNAL. */
+const LD_URL_KEYS = new Set(["@id", "url", "item", "logo", "image", "sameAs"]);
+/** The one host jsonld.ts links off the site: WhatsApp click-to-chat. */
+const LD_EXTERNAL = new Set(["wa.me"]);
 
 interface Page {
   canonical: string | null;
@@ -221,17 +267,206 @@ function checkAlternates(page: Page, site: Site): void {
   }
 }
 
-function checkJsonLd(page: Page): void {
-  const blocks = [...page.html.matchAll(JSON_LD_RE)];
-  let organization = false;
-  for (const block of blocks) {
-    try {
-      organization ||= hasType(
-        JSON.parse(block.groups?.json ?? ""),
-        "Organization"
+/** `{ value }` when `text` is JSON, else null. */
+function parseJson(text: string): { value: unknown } | null {
+  try {
+    return { value: JSON.parse(text) };
+  } catch {
+    return null;
+  }
+}
+
+type Json = Record<string, unknown>;
+
+function isRecord(value: unknown): value is Json {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+/** Set and not empty. A null is reported where it sits (checkLdValue). */
+function isPresent(value: unknown): boolean {
+  if (Array.isArray(value)) {
+    return value.length > 0;
+  }
+  return value !== undefined && value !== "";
+}
+
+/** Where a JSON-LD node is checked from: its page and that page's URL. */
+interface LdScope {
+  canonical: string;
+  file: string;
+  site: Site;
+}
+
+/** Why a URL-valued property is wrong, or null when it is fine. */
+function ldUrlProblem(value: unknown, site: Site): string | null {
+  if (typeof value !== "string" || !URL.canParse(value)) {
+    return `${JSON.stringify(value)} is not an absolute URL`;
+  }
+  const url = new URL(value);
+  if (url.protocol !== "https:") {
+    return `${value} is not https`;
+  }
+  const own = url.origin === new URL(site.url).origin;
+  return own || LD_EXTERNAL.has(url.host)
+    ? null
+    : `${value} is not on ${site.url}`;
+}
+
+/** A root node's name in messages: its @type, else where it sits. */
+function ldLabel(node: unknown, fallback: string): string {
+  const type = isRecord(node) ? node["@type"] : undefined;
+  return typeof type === "string" ? type : fallback;
+}
+
+/**
+ * One property value: never null (a city-less Place would say `"name":
+ * null`), a URL where one belongs, and an object checked as a node.
+ */
+function checkLdValue(
+  scope: LdScope,
+  key: string,
+  value: unknown,
+  where: string
+): void {
+  if (value === null) {
+    fail(scope.file, `JSON-LD ${where} is null`);
+  } else if (LD_URL_KEYS.has(key)) {
+    const problem = ldUrlProblem(value, scope.site);
+    if (problem) {
+      fail(scope.file, `JSON-LD ${where} ${problem}`);
+    }
+  } else if (typeof value === "object") {
+    checkLdNode(scope, value, where, false);
+  }
+}
+
+/** Every property of a node, each item of an array on its own. */
+function checkLdChildren(scope: LdScope, node: Json, at: string): void {
+  for (const [key, value] of Object.entries(node)) {
+    if (Array.isArray(value)) {
+      const items: unknown[] = value;
+      for (const [index, item] of items.entries()) {
+        checkLdValue(scope, key, item, `${at}.${key}[${index}]`);
+      }
+    } else {
+      checkLdValue(scope, key, value, `${at}.${key}`);
+    }
+  }
+}
+
+/** Positions 1 to n in order, each a ListItem, the last one this page. */
+function checkBreadcrumbs(scope: LdScope, list: Json, at: string): void {
+  const items: unknown[] = Array.isArray(list.itemListElement)
+    ? list.itemListElement
+    : [];
+  for (const [index, item] of items.entries()) {
+    const where = `${at}.itemListElement[${index}]`;
+    const fields: Json = isRecord(item) ? item : {};
+    if (fields["@type"] !== "ListItem") {
+      fail(scope.file, `JSON-LD ${where} is not a ListItem`);
+    }
+    if (fields.position !== index + 1) {
+      fail(
+        scope.file,
+        `JSON-LD ${where} has position ${String(fields.position)}, not ${index + 1}`
       );
-    } catch {
+    }
+  }
+  const last = items.at(-1);
+  const end = isRecord(last) ? last.item : undefined;
+  if (items.length > 0 && end !== scope.canonical) {
+    fail(
+      scope.file,
+      `JSON-LD ${at} ends at ${String(end)}, not the canonical ${scope.canonical}`
+    );
+  }
+}
+
+/** A @type jsonld.ts emits, and every property that type needs. */
+function checkLdType(
+  scope: LdScope,
+  node: Json,
+  at: string,
+  root: boolean
+): void {
+  const type = node["@type"];
+  const required = typeof type === "string" ? LD_REQUIRED[type] : undefined;
+  if (typeof type !== "string" || required === undefined) {
+    const problem =
+      type === undefined
+        ? "has no @type"
+        : `@type ${JSON.stringify(type)} is not one jsonld.ts emits`;
+    fail(scope.file, `JSON-LD ${at} ${problem}`);
+    return;
+  }
+  const extra = root ? (LD_ROOT_REQUIRED[type] ?? []) : [];
+  for (const key of [...required, ...extra]) {
+    if (!isPresent(node[key])) {
+      fail(scope.file, `JSON-LD ${at} lacks ${key}`);
+    }
+  }
+  if (type === "BreadcrumbList") {
+    checkBreadcrumbs(scope, node, at);
+  }
+}
+
+/** `{ "@id" }` alone: a reference to a node described elsewhere. */
+function isReference(node: Json): boolean {
+  const keys = Object.keys(node);
+  return keys.length === 1 && keys[0] === "@id";
+}
+
+/** One node, its type checked unless it only refers, then what it nests. */
+function checkLdNode(
+  scope: LdScope,
+  node: unknown,
+  at: string,
+  root: boolean
+): void {
+  if (!isRecord(node)) {
+    fail(scope.file, `JSON-LD ${at} is not an object`);
+    return;
+  }
+  if (root || !isReference(node)) {
+    checkLdType(scope, node, at, root);
+  }
+  checkLdChildren(scope, node, at);
+}
+
+/** One `application/ld+json` block: schema.org's context, then its nodes. */
+function checkLdBlock(scope: LdScope, block: unknown): void {
+  if (!isRecord(block)) {
+    fail(scope.file, "a JSON-LD block is not an object");
+    return;
+  }
+  if (block["@context"] !== SCHEMA_ORG) {
+    fail(
+      scope.file,
+      `JSON-LD @context ${JSON.stringify(block["@context"])} is not ${SCHEMA_ORG}`
+    );
+  }
+  const graph = block["@graph"];
+  if (graph === undefined) {
+    checkLdNode(scope, block, ldLabel(block, "block"), true);
+  } else if (Array.isArray(graph)) {
+    for (const [index, node] of graph.entries()) {
+      checkLdNode(scope, node, ldLabel(node, `@graph[${index}]`), true);
+    }
+  } else {
+    fail(scope.file, "JSON-LD @graph is not an array");
+  }
+}
+
+function checkJsonLd(page: Page, site: Site): void {
+  const scope = { file: page.file, site, canonical: site.url + page.path };
+  let organization = false;
+  for (const block of page.html.matchAll(JSON_LD_RE)) {
+    const parsed = parseJson(block.groups?.json ?? "");
+    if (parsed === null) {
       fail(page.file, "an application/ld+json block is not valid JSON");
+    } else {
+      organization ||= hasType(parsed.value, "Organization");
+      checkLdBlock(scope, parsed.value);
     }
   }
   if (!organization) {
@@ -280,7 +515,7 @@ function checkPage(page: Page, site: Site, dir: string): void {
         : "preview page lacks noindex"
     );
   }
-  checkJsonLd(page);
+  checkJsonLd(page, site);
 }
 
 function checkDuplicates(
@@ -374,14 +609,54 @@ function compareSets(locs: Set<string>, canonicals: Set<string>): void {
   }
 }
 
+/** A link line: `- [text](absolute URL on this site)`, then `: notes`. */
+function checkLlmsLink(line: string, where: string, site: Site): void {
+  const url = LLMS_LINK_RE.exec(line)?.groups?.url;
+  if (url === undefined) {
+    fail(where, `"${line}" is not "- [text](url)", with optional ": notes"`);
+  } else if (
+    !URL.canParse(url) ||
+    new URL(url).origin !== new URL(site.url).origin
+  ) {
+    fail(where, `${url} is not an absolute URL on ${site.url}`);
+  }
+}
+
+/**
+ * llmstxt.org's layout: `# <site name>`, a `> ` summary, free text, then `## `
+ * sections whose every line is a link, `## Optional` (when present) last.
+ */
+function checkLlmsLayout(llms: string, site: Site, name: string | null): void {
+  const lines = llms.split(NEWLINE_RE);
+  const h1 = `# ${name ?? "<the home page's og:site_name>"}`;
+  if (lines[0] !== h1) {
+    fail("llms.txt", `line 1 is "${lines[0]}", not "${h1}"`);
+  }
+  const summary = lines.slice(1).find((line) => line.trim() !== "");
+  if (!SUMMARY_RE.test(summary ?? "")) {
+    fail("llms.txt", 'the H1 is not followed by a "> " summary');
+  }
+  let section: string | null = null;
+  for (const [index, line] of lines.entries()) {
+    const where = `llms.txt:${index + 1}`;
+    if (line.startsWith("## ")) {
+      if (section === "## Optional") {
+        fail(where, `"${line}" follows "## Optional", which must be last`);
+      }
+      section = line;
+    } else if (section !== null && line.trim() !== "") {
+      checkLlmsLink(line, where, site);
+    }
+  }
+}
+
 function checkLlms(dir: string, site: Site, pages: Page[]): void {
   const llms = readText(dir, "llms.txt");
   if (llms === null) {
     fail("llms.txt", "missing");
   } else {
-    if (!H1_RE.test(llms)) {
-      fail("llms.txt", "no H1");
-    }
+    const home = pages.find((page) => page.path === "/");
+    checkLlmsLayout(llms, site, home ? meta(home.html, "og:site_name") : null);
     if (!llms.includes(`${site.url}/.well-known/search`)) {
       fail("llms.txt", `no link to ${site.url}/.well-known/search`);
     }
@@ -398,8 +673,78 @@ function checkLlms(dir: string, site: Site, pages: Page[]): void {
   }
 }
 
+/**
+ * search/es.json (the palette and /.well-known/search) holds exactly the
+ * Spanish pages the build prerendered.
+ */
+function checkSearchIndex(dir: string, pages: Page[]): void {
+  const text = readText(dir, join("search", "es.json"));
+  const index = text === null ? null : parseJson(text)?.value;
+  if (!isSearchIndex(index) || index.locale !== "es") {
+    fail("search/es.json", "missing, or not a Spanish index (isSearchIndex)");
+    return;
+  }
+  const indexed = new Set(index.docs.map((doc) => doc.path));
+  const spanish = new Set(
+    pages.map((page) => page.path).filter((path) => !ENGLISH_RE.test(path))
+  );
+  for (const path of spanish) {
+    if (!indexed.has(path)) {
+      fail("search/es.json", `page ${path} is not indexed`);
+    }
+  }
+  for (const path of indexed) {
+    if (!spanish.has(path)) {
+      fail("search/es.json", `${path} is not a prerendered page`);
+    }
+  }
+}
+
+/** `_headers` rules: an unindented path, then its indented `Name: value`s. */
+function headerRules(text: string): { headers: string[][]; path: string }[] {
+  const rules: { headers: string[][]; path: string }[] = [];
+  for (const line of text.split(NEWLINE_RE)) {
+    if (line.trim() === "" || line.trim().startsWith("#")) {
+      continue;
+    }
+    if (INDENTED_RE.test(line)) {
+      const [name = "", ...value] = line.split(":");
+      rules
+        .at(-1)
+        ?.headers.push([name.trim().toLowerCase(), value.join(":").trim()]);
+    } else {
+      rules.push({ path: line.trim(), headers: [] });
+    }
+  }
+  return rules;
+}
+
+/** Each agent file gets its FILE_TYPES type, once, from its own rule. */
+function checkHeaderTypes(text: string): void {
+  const rules = headerRules(text);
+  for (const [path, type] of Object.entries(FILE_TYPES)) {
+    const types = rules
+      .filter((rule) => rule.path === path)
+      .flatMap((rule) => rule.headers)
+      .filter(([name]) => name === "content-type")
+      .map(([, value]) => value);
+    if (types.length !== 1 || types[0] !== type) {
+      fail(
+        "_headers",
+        `${path} needs "Content-Type: ${type}", has ${types.join(", ") || "none"}`
+      );
+    }
+  }
+}
+
 function checkHeaders(dir: string, site: Site): void {
-  const noindex = HEADER_NOINDEX_RE.test(readText(dir, "_headers") ?? "");
+  const text = readText(dir, "_headers");
+  if (text === null) {
+    fail("_headers", "missing (scripts/og-images.ts writes it on every build)");
+  } else {
+    checkHeaderTypes(text);
+  }
+  const noindex = HEADER_NOINDEX_RE.test(text ?? "");
   if (!(site.indexable || noindex)) {
     fail("_headers", "preview lacks X-Robots-Tag: noindex");
   }
@@ -552,6 +897,7 @@ function main(): void {
   checkRobots(dir, site);
   checkSitemap(dir, site, pages);
   checkLlms(dir, site, pages);
+  checkSearchIndex(dir, pages);
   checkHeaders(dir, site);
   checkBudget(dir, site, pages);
   checkBuildOnly(dir);

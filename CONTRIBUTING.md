@@ -56,9 +56,14 @@ One Google Doc per page, its id in `content/sources.json` (`docs`).
   (accents and capitals aside). Renaming a section is a code change.
 - **Encabezado 3 and 4**: sub-headings inside a section.
 - Bullets and numbered lists (one nested level), **bold**, *italic* and links.
-  A link to leanmethods.com.mx becomes a link to the same page here.
+  A link to leanmethods.com.mx becomes a link to the same page here, and an
+  old WordPress address copied from the live site (such as
+  `/green-belt-detalle/`) becomes a link to the page that replaced it, the one
+  its redirect goes to.
 - Not supported: tables, images, other heading styles. Long dashes become a
-  hyphen. No email addresses or phone numbers in the text.
+  hyphen, and a line break inside a paragraph (Shift+Enter) becomes a space:
+  press Enter for a new paragraph. No email addresses or phone numbers in the
+  text.
 
 ## The Sheet
 
@@ -96,7 +101,8 @@ ends green.
 4. Create one Doc per page with its Title, Subtitle and the fixed Heading 2
    sections (start from the page's `content/es/<page>.md`), and put each Doc
    id in `content/sources.json` under `docs`. A page without a Doc keeps its
-   committed text.
+   committed text and its `docs` key, `null` (the build fails on a page with
+   no key), and /admin lists it as "(Google Doc pendiente)".
 5. In Settings, Actions, General, Workflow permissions, check **Allow GitHub
    Actions to create and approve pull requests**: the sync opens its pull
    request with the workflow's own token (no personal token), then starts CI

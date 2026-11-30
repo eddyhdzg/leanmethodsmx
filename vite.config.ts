@@ -16,6 +16,7 @@ import {
   turnstileSiteKey,
   webAnalyticsToken,
 } from "./src/lib/build-env.ts";
+import { FILE_TYPES } from "./src/lib/seo/asset-headers.ts";
 
 const buildEnv = parseBuildEnv(process.env);
 const site = siteFor(buildEnv);
@@ -102,16 +103,11 @@ export default defineConfig({
     cloudflare({ viteEnvironment: { name: "ssr" } }),
     tanstackStart({
       // The pages, then the agent files, written as static files
-      // (src/lib/seo/agent-files.ts answers them). `.md` twins stay in the
-      // Worker.
-      pages: [
-        ...spanishPages,
-        ...englishPages,
-        "/robots.txt",
-        "/sitemap.xml",
-        "/llms.txt",
-        "/llms-full.txt",
-      ].map((path) => ({ path })),
+      // (src/lib/seo/agent-files.ts answers them; asset-headers.ts lists
+      // them and their types). `.md` twins stay in the Worker.
+      pages: [...spanishPages, ...englishPages, ...Object.keys(FILE_TYPES)].map(
+        (path) => ({ path })
+      ),
       // `/entrenamiento.html`, not `/entrenamiento/index.html`: the asset
       // router then serves `/entrenamiento` directly and 307s the slashed
       // form to it, matching the router's canonical (no trailing slash).
@@ -126,7 +122,8 @@ export default defineConfig({
       sitemap: { enabled: false },
     }),
     viteReact(),
-    // After the prerender: a 1200x630 card per page, `_headers` on previews.
+    // After the prerender: a 1200x630 card per page, and `_headers` (the
+    // agent files' UTF-8 types; noindex on previews).
     ogImages(site),
   ],
 });

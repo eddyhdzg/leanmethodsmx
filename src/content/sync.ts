@@ -1,3 +1,4 @@
+import { redirectTarget } from "../lib/redirects.ts";
 import type { Cohort, Modality, Program, Testimonial } from "./schema.ts";
 
 /**
@@ -267,20 +268,35 @@ const SITE_URL =
 const EDGE_SPACE = /^(?<before>\s*)(?<core>.*?)(?<after>\s*)$/su;
 const TRAILING_SLASH = /(?<=.)\/$/u;
 const BLANK_LINES = /\n{3,}/gu;
+// Shift+Enter: the Docs API's line break inside a paragraph, U+000B. The
+// Markdown subset has none, and a paragraph's lines join with a space anyway.
+const SOFT_BREAK = "\v";
 
-/** A link to this site becomes a site path, so the build can check it. */
+/**
+ * A link to this site becomes a site path, so the build can check it. Until
+ * the domain moves (M4) leanmethods.com.mx serves WordPress, so a link copied
+ * from it goes where the Worker's 301 sends that old URL.
+ */
 function siteHref(url: string): string {
   const match = SITE_URL.exec(url)?.groups;
   if (!match) {
     return url;
   }
+  const hash = match.hash ?? "";
+  const moved = redirectTarget(new URL(url));
+  if (moved) {
+    return moved.includes("#") ? moved : `${moved}${hash}`;
+  }
   const path = (match.path ?? "/").replace(TRAILING_SLASH, "");
-  return `${path}${match.hash ?? ""}`;
+  return `${path}${hash}`;
 }
 
 /** One text run as Markdown, its edge spaces kept outside the markers. */
 function runText(run: TextRun): string {
-  const text = (run.content ?? "").replaceAll("\n", "").replace(DASHES, "-");
+  const text = (run.content ?? "")
+    .replaceAll("\n", "")
+    .replaceAll(SOFT_BREAK, " ")
+    .replace(DASHES, "-");
   const parts = EDGE_SPACE.exec(text)?.groups;
   const core = parts?.core ?? "";
   if (!core) {

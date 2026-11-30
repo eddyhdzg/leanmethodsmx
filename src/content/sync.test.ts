@@ -3,11 +3,15 @@ import { existsSync, mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import type { ContentFiles } from "./load";
+import { ContentError, loadContent } from "./load";
+import { readContentFiles } from "./read-content";
 import type { GoogleDoc } from "./sync";
 import {
   cohortsFromSheet,
   docToPage,
   modalities,
+  pageFile,
   programsFromSheet,
   sheetDate,
   testimonialsFromSheet,
@@ -265,6 +269,130 @@ describe("docToPage", () => {
       "tables are not supported: use a list",
       "no title: write it with the Title style",
       "no description: write it with the Subtitle style (160 characters at most)",
+    ]);
+  });
+
+  it("turns a line break inside a paragraph (Shift+Enter) into a space", () => {
+    // The Docs API sends it as U+000B (\v), and a run can end on it.
+    const page = docToPage({
+      body: {
+        content: [
+          paragraph("TITLE", [{ content: "Certificación\vGreen Belt\n" }]),
+          paragraph("SUBTITLE", [
+            { content: "Lidera proyectos\vde mejora.\n" },
+          ]),
+          paragraph("HEADING_2", [{ content: "Contenidos\vpor módulo\n" }]),
+          paragraph("NORMAL_TEXT", [
+            { content: "Primera línea\v", bold: true },
+            { content: "segunda línea.\v\n" },
+          ]),
+        ],
+      },
+    });
+    expect(page.problems).toEqual([]);
+    expect(page.title).toBe("Certificación Green Belt");
+    expect(page.description).toBe("Lidera proyectos de mejora.");
+    expect(page.sections).toEqual(["Contenidos por módulo"]);
+    expect(page.body).toBe(
+      "## Contenidos por módulo\n\n**Primera línea** segunda línea.\n"
+    );
+  });
+});
+
+const SITE_LINKS: [url: string, href: string][] = [
+  // Until the domain moves (M4) it serves WordPress: an old path goes where
+  // its 301 does (src/lib/redirects.ts), the target's own anchor first.
+  [
+    "https://leanmethods.com.mx/green-belt-detalle/",
+    "/entrenamiento/green-belt",
+  ],
+  ["https://www.leanmethods.com.mx/contacto-2/", "/contacto"],
+  ["https://leanmethods.com.mx/champion-detalle", "/entrenamiento/champion"],
+  [
+    "https://leanmethods.com.mx/mensaje-del-director/",
+    "/quienes-somos#mensaje-del-director",
+  ],
+  [
+    "http://leanmethods.com.mx/que-programa-elegir/upgrade/",
+    "/entrenamiento/upgrade-black-belt",
+  ],
+  [
+    "https://leanmethods.com.mx/black-belt-detalle/#temario",
+    "/entrenamiento/black-belt#temario",
+  ],
+  [
+    "https://leanmethods.com.mx/mensaje-del-director/#inicio",
+    "/quienes-somos#mensaje-del-director",
+  ],
+  // A page of this site keeps its path.
+  [
+    "https://leanmethods.com.mx/entrenamiento/green-belt/",
+    "/entrenamiento/green-belt",
+  ],
+  [
+    "https://leanmethods.com.mx/quienes-somos#nuestras-raices",
+    "/quienes-somos#nuestras-raices",
+  ],
+  ["https://leanmethods.com.mx", "/"],
+];
+
+/** A Doc with its Title and Subtitle, then one paragraph linking each URL. */
+function docLinking(urls: readonly string[]): GoogleDoc {
+  return {
+    body: {
+      content: [
+        paragraph("TITLE", [{ content: "Contacto\n" }]),
+        paragraph("SUBTITLE", [{ content: "Escríbanos.\n" }]),
+        ...urls.map((url) =>
+          paragraph("NORMAL_TEXT", [
+            { content: "Vea " },
+            { content: "esta página", url },
+            { content: ".\n" },
+          ])
+        ),
+      ],
+    },
+  };
+}
+
+/** What loadContent reports for `files`: nothing when they are valid. */
+function contentProblems(files: ContentFiles): string[] {
+  try {
+    loadContent(files);
+  } catch (error) {
+    if (error instanceof ContentError) {
+      return error.problems;
+    }
+    throw error;
+  }
+  return [];
+}
+
+describe("a Doc's link to leanmethods.com.mx", () => {
+  it.each(SITE_LINKS)("%s links to %s", (url, href) => {
+    expect(docToPage(docLinking([url])).body).toBe(
+      `Vea [esta página](${href}).\n`
+    );
+  });
+
+  it("leaves a link to another site as it is", () => {
+    expect(docToPage(docLinking(["https://www.leanmethods.com/"])).body).toBe(
+      "Vea [esta página](https://www.leanmethods.com/).\n"
+    );
+  });
+
+  it("passes the build's link check, which still flags a link to no page", () => {
+    const files = readContentFiles();
+    const page = docToPage(
+      docLinking([
+        ...SITE_LINKS.map(([url]) => url),
+        "https://leanmethods.com.mx/no-existe/",
+      ])
+    );
+    expect(page.problems).toEqual([]);
+    files["content/es/contacto.md"] = pageFile(page, "2026-11-29");
+    expect(contentProblems(files)).toEqual([
+      'content/es/contacto.md: link to "/no-existe", which is not a page',
     ]);
   });
 });

@@ -459,9 +459,11 @@ export function LeadForm({ program }: LeadFormProps) {
           <p className="grow">{FAILURE_MESSAGES[status.failure]()}</p>
           {status.failure === "fields" ? null : (
             <button
+              // Its own text color, not the alert's: the destructive red on
+              // the dark outline fill is 4.29:1, under AA's 4.5:1.
               className={cn(
                 buttonVariants({ variant: "outline" }),
-                "h-11 px-4"
+                "text-foreground h-11 px-4"
               )}
               onClick={retry}
               type="button"

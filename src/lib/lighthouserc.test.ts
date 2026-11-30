@@ -1,0 +1,115 @@
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterAll, describe, expect, it } from "vitest";
+import { z } from "zod";
+import { ENGLISH_PATHS } from "@/i18n/url-patterns";
+
+// lighthouserc.mjs as LHCI loads it: require() in a fresh Node, with only
+// the variables each case sets.
+const PRINT = `const { ci } = require("./lighthouserc.mjs").default;
+console.log(JSON.stringify({
+  urls: ci.collect.url,
+  settings: ci.collect.settings,
+  server: ci.collect.startServerCommand ?? null,
+  outputDir: ci.upload.outputDir,
+}));`;
+
+const Collect = z.object({
+  urls: z.array(z.string()),
+  settings: z.record(z.string(), z.unknown()),
+  server: z.string().nullable(),
+  outputDir: z.string(),
+});
+
+const BASE = "http://localhost:4173";
+const SUBPAGE = "/consultoria/planeacion-estrategica";
+const PAGES = Object.keys(ENGLISH_PATHS);
+const dir = mkdtempSync(join(tmpdir(), "lighthouserc-"));
+
+afterAll(() => {
+  rmSync(dir, { recursive: true, force: true });
+});
+
+/** A sitemap that lists `paths`, as the build writes it. */
+function sitemap(name: string, paths: string[]): string {
+  const file = join(dir, name);
+  const urls = paths.map(
+    (path) => `<url><loc>https://example.com${path}</loc></url>`
+  );
+  writeFileSync(file, `<urlset>${urls.join("")}</urlset>`);
+  return file;
+}
+
+function load(env: Record<string, string>) {
+  const out = execFileSync(process.execPath, ["-e", PRINT], {
+    cwd: process.cwd(),
+    env: { PATH: process.env.PATH ?? "", ...env },
+    encoding: "utf8",
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  return Collect.parse(JSON.parse(out));
+}
+
+/** The error lighthouserc.mjs stops LHCI with, or null when it loads. */
+function loadError(env: Record<string, string>): string | null {
+  try {
+    load(env);
+    return null;
+  } catch (error) {
+    return error instanceof Error ? error.message : String(error);
+  }
+}
+
+describe("lighthouserc.mjs", () => {
+  it("audits the 10 public templates on the local build, nothing skipped", () => {
+    const collect = load({ LHCI_SITEMAP: sitemap("all.xml", PAGES) });
+    expect(collect.urls).toHaveLength(10);
+    expect(collect.urls).toContain(`${BASE}/`);
+    expect(collect.urls).toContain(`${BASE}${SUBPAGE}`);
+    expect(collect.settings).toEqual({ chromeFlags: "--no-sandbox" });
+    expect(collect.server).not.toBeNull();
+    expect(collect.outputDir).toBe(".lighthouseci");
+  });
+
+  it("fails the run when the sitemap lacks a template, or cannot be read", () => {
+    const short = sitemap(
+      "short.xml",
+      PAGES.filter((path) => path !== SUBPAGE)
+    );
+    expect(loadError({ LHCI_SITEMAP: short })).toContain(
+      `the sitemap lists no ${SUBPAGE}`
+    );
+    expect(loadError({ LHCI_SITEMAP: join(dir, "missing.xml") })).toContain(
+      "ENOENT"
+    );
+  });
+
+  it("audits the 404 and the sign-in page apart, without the two indexing audits", () => {
+    const collect = load({ LHCI_NOINDEX: "1" });
+    expect(collect.urls).toEqual([
+      `${BASE}/no-existe-esta-pagina`,
+      `${BASE}/admin/entrar`,
+    ]);
+    expect(collect.settings).toEqual({
+      chromeFlags: "--no-sandbox",
+      ignoreStatusCode: true,
+      skipAudits: ["is-crawlable", "http-status-code"],
+    });
+    expect(collect.outputDir).toBe(".lighthouseci/noindex");
+  });
+
+  it("audits a deployed preview at its own URL, crawlability aside", () => {
+    const preview = "https://leanmethodsmx-pr-7.example.com";
+    const collect = load({
+      LHCI_BASE_URL: `${preview}/`,
+      LHCI_PREVIEW: "1",
+      LHCI_SITEMAP: sitemap("preview.xml", PAGES),
+    });
+    expect(collect.urls[0]).toBe(`${preview}/`);
+    expect(collect.urls.every((url) => url.startsWith(preview))).toBe(true);
+    expect(collect.settings.skipAudits).toEqual(["is-crawlable"]);
+    expect(collect.server).toBeNull();
+  });
+});
