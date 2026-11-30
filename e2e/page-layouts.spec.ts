@@ -53,6 +53,30 @@ function card(main: Locator, title: string) {
   });
 }
 
+/**
+ * The form's panel: its nearest ancestor that paints a background, however
+ * many wrappers the lazy form adds. Its color and its box in the viewport.
+ */
+function panelOf(form: Locator) {
+  return form.evaluate((node) => {
+    let panel = node.parentElement;
+    while (
+      panel &&
+      getComputedStyle(panel).backgroundColor === "rgba(0, 0, 0, 0)"
+    ) {
+      panel = panel.parentElement;
+    }
+    const { x, y, width, height } = panel?.getBoundingClientRect() ?? {
+      x: 0,
+      y: 0,
+      width: 0,
+      height: 0,
+    };
+    const background = panel ? getComputedStyle(panel).backgroundColor : "";
+    return { background, x, y, width, height };
+  });
+}
+
 /** Keys and taps before hydration reach no handler. */
 async function waitForHydration(page: Page) {
   // TanStack deletes its bootstrap global once the page has hydrated.
@@ -105,9 +129,9 @@ test("the home's blocks come in the MX order", async ({ page }) => {
   expect(tops).toEqual([...tops].sort((a, b) => a - b));
 
   // A tile per method, each a photo described in Spanish.
-  await expect(tiles.getByRole("heading", { level: 2 })).toHaveText(
-    methods?.parts.map((part) => part.heading.text) ?? []
-  );
+  await expect(
+    tiles.getByRole("listitem").getByRole("heading", { level: 2 })
+  ).toHaveText(methods?.parts.map((part) => part.heading.text) ?? []);
   for (const alt of await tiles
     .locator("img")
     .evaluateAll((images) =>
@@ -223,10 +247,7 @@ test("/contacto: the photo hero, then the form on a light panel", async ({
   );
   await expect(page.getByText("Nos encantará saber de ti")).toBeVisible();
   const form = page.getByRole("main").locator("form");
-  const panel = form.locator("xpath=../..");
-  expect(
-    await panel.evaluate((node) => getComputedStyle(node).backgroundColor)
-  ).toBe(MUTED);
+  expect((await panelOf(form)).background).toBe(MUTED);
   // Pill fields, and a send button as wide as the form.
   const name = form.getByLabel("Nombre");
   const radius = await name.evaluate((node) =>
@@ -245,14 +266,14 @@ for (const contact of env.PUBLIC_CONTACT ? [env.PUBLIC_CONTACT] : []) {
     await page.setViewportSize(DESKTOP);
     await page.goto("/contacto");
     const main = page.getByRole("main");
-    const panel = main.locator("form").locator("xpath=../..");
+    const form = main.locator("form");
     const details = main.locator("address");
-    const wide = await box(panel);
+    const wide = await panelOf(form);
     const beside = await box(details);
     expect(beside.x).toBeGreaterThanOrEqual(wide.x + wide.width);
     expect(beside.y).toBeLessThan(wide.y + wide.height);
     await page.setViewportSize(PHONE);
-    const narrow = await box(panel);
+    const narrow = await panelOf(form);
     expect((await box(details)).y).toBeGreaterThanOrEqual(
       narrow.y + narrow.height
     );

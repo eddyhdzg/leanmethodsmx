@@ -364,13 +364,19 @@ export function paragraphs(blocks: Block[]): Inline[][] {
   );
 }
 
+/** Every link among `nodes`, a bold or italic one included, in order. */
+function links(nodes: Inline[]): Link[] {
+  return nodes.flatMap((node) => {
+    if (node.type === "text") {
+      return [];
+    }
+    return node.type === "link" ? [node] : links(node.children);
+  });
+}
+
 /** The first link among `blocks`' paragraphs, or `null`. */
 export function firstLink(blocks: Block[]): Link | null {
-  return (
-    paragraphs(blocks)
-      .flat()
-      .find((node): node is Link => node.type === "link") ?? null
-  );
+  return links(paragraphs(blocks).flat())[0] ?? null;
 }
 
 /** Every link target, for the broken-link check. */

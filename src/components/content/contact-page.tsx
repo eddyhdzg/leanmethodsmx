@@ -26,7 +26,7 @@ export function ContactPage({ data }: Readonly<{ data: LoadedPage }>) {
         // At 28 px with the caps' 0.17em, "¿Listo para ver lo que es
         // posible?" takes three lines on a 390 px phone; 0.1em fits two.
         title={
-          <span className="max-sm:tracking-[0.1em]">
+          <span className="tracking-[0.1em] sm:tracking-[inherit]">
             {m.contact_hero_title()}
           </span>
         }

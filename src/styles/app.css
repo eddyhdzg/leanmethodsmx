@@ -240,7 +240,8 @@
   --accent-foreground: #0d2d42;
   --destructive: #b42318;
   --border: #d5e1ea;
-  --input: #7f93a3;
+  /* 3.4:1 on muted (the contact form's panel), 3.7:1 on white. */
+  --input: #74889a;
   --ring: var(--brand-blue);
   --overlay: #0b1d2a;
   /* Client logos are drawn for white paper, in both themes. */

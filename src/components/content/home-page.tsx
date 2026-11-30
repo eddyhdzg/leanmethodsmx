@@ -29,13 +29,16 @@ const TILE_PHOTOS = [
 /**
  * A service card from its `##` section: the section's title as the italic
  * line, its `###` as the title, the first paragraph and the first link.
- * `null` when the text lacks one of them or links outside the site.
+ * `null` when the text lacks one of them or links outside the site, which
+ * the loader rejects (src/content/load.ts) before a page could show it.
  */
 function serviceCard(section: OutlineSection) {
   const [part] = section.parts;
   const [body] = paragraphs(part?.blocks ?? []);
   const link = firstLink(part?.blocks ?? []);
-  if (!(part && body && link && isPagePath(link.href))) {
+  // The page, not its anchor: the card's button opens the page's top.
+  const path = link?.href.split("#")[0] ?? "";
+  if (!(part && body && link && isPagePath(path))) {
     return null;
   }
   return {
@@ -43,7 +46,7 @@ function serviceCard(section: OutlineSection) {
     title: part.heading.text,
     body: plainText(body),
     cta: plainText(link.children),
-    to: link.href,
+    to: path,
   };
 }
 
@@ -100,13 +103,20 @@ export function HomePage({ data }: Readonly<{ data: LoadedPage }>) {
   );
 }
 
-/** The three methods, each a photo with its title and line on a panel. */
+/**
+ * The three methods, each a photo with its title and line on a panel, under
+ * the section's own heading, for screen readers only (as on the MX site).
+ * The text is the page's; the photos' alt text is the UI's language.
+ */
 function MethodTiles({
   lang,
   methods,
 }: Readonly<{ lang: string; methods: OutlineSection }>) {
   return (
-    <section aria-label={methods.heading.text} className="pt-10" lang={lang}>
+    <section aria-labelledby={methods.heading.id} className="pt-10">
+      <h2 className="sr-only" id={methods.heading.id} lang={lang}>
+        {methods.heading.text}
+      </h2>
       <Container>
         <ul className="grid gap-6 md:grid-cols-3">
           {methods.parts.flatMap((part, index) => {
@@ -117,6 +127,7 @@ function MethodTiles({
                 <PhotoTile
                   body={plainText(body)}
                   image={{ alt: photo.alt(), source: photo.source }}
+                  lang={lang}
                   title={part.heading.text}
                 />
               </li>

@@ -219,6 +219,11 @@ describe("outline", () => {
     expect(second?.parts).toEqual([]);
   });
 
+  it("finds a link inside bold or italic text too", () => {
+    const { blocks } = parseMarkdown("Ver **[planes](/entrenamiento)** hoy.");
+    expect(firstLink(blocks)?.href).toBe("/entrenamiento");
+  });
+
   it("finds a part's first link, or null", () => {
     const { sections } = outline(parseMarkdown(source).blocks);
     const part = sections[0]?.parts[0];

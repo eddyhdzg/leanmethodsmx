@@ -105,6 +105,21 @@ describe("invalid content fails with the file and field", () => {
     ]);
   });
 
+  it("names a home its layout cannot show", () => {
+    const problems = problemsWith((files) => {
+      files["content/es/inicio.md"] = text(files, "content/es/inicio.md")
+        .replace(
+          "### Lean Six Sigma",
+          "### Lean Six Sigma\n\nOtro.\n\n### Otro"
+        )
+        .replace("(/consultoria)", "(https://example.com)");
+    });
+    expect(problems).toEqual([
+      'content/es/inicio.md: "## Nuestras metodologías" needs 3 ### methods, each with a paragraph: one per photo tile',
+      'content/es/inicio.md: "## Solucionamos contigo" needs a ### with a paragraph and a link to a page of this site (its card and button)',
+    ]);
+  });
+
   it("names a page with no docs key and a docs key with no page", () => {
     const problems = problemsWith((files) => {
       const sources = SourcesSchema.parse(
