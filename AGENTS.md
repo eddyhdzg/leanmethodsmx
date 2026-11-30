@@ -202,6 +202,14 @@ Git and PRs:
   screen before it scrolls into view). Artwork stays out of JS: the method
   icons are one SVG sprite drawn with `<use>` (inlined, their paths were 8
   KiB gzip on /consultoria).
+- A plain `lazy()` block suspends during the prerender too: React streams it
+  after the footer, hidden until an inline `$RC` script moves it, so without
+  JavaScript it never shows. A block a page loads lazily goes through
+  `createIsomorphicFn` (server: the static import; browser: `lazy()` with
+  `keepPrerendered` from `src/lib/chunk-reload.ts` as its catch), as
+  `lazy-lead-form.tsx` and `home-page.tsx` do.
+  `src/components/content/prerender.test.tsx` and
+  `e2e/page-layouts.spec.ts` fail on a page that leaves a boundary.
 - A page whose LCP is a photo pays, in Lighthouse's simulation, for every
   request that finishes before that photo paints (the shared JS and fonts
   included); a text LCP counts only render-blocking ones. So a photo hero

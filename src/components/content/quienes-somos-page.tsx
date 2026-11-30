@@ -15,6 +15,7 @@ import type { LoadedPage } from "@/content/page-data";
 import type { Locale } from "@/content/schema";
 import type { Section } from "@/content/sections";
 import { listStats, splitSections, takeParagraphs } from "@/content/sections";
+import { keepPrerendered } from "@/lib/chunk-reload";
 import type { HeroPhoto } from "@/lib/hero-photo";
 import { HTML_LANG } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
@@ -39,10 +40,12 @@ import { Testimonials as TestimonialsNow } from "./testimonials";
 const testimonialsBlock = createIsomorphicFn()
   .server(() => TestimonialsNow)
   .client(() =>
-    lazy(async () => {
-      const module = await import("./testimonials");
-      return { default: module.Testimonials };
-    })
+    lazy(() =>
+      import("./testimonials").then(
+        (module) => ({ default: module.Testimonials }),
+        keepPrerendered
+      )
+    )
   );
 const Testimonials = testimonialsBlock();
 

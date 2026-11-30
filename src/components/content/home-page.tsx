@@ -14,6 +14,7 @@ import type { OutlineSection } from "@/content/markdown";
 import { firstLink, outline, paragraphs, plainText } from "@/content/markdown";
 import type { LoadedPage } from "@/content/page-data";
 import { isPagePath } from "@/i18n/url-patterns";
+import { keepPrerendered } from "@/lib/chunk-reload";
 import type { HeroPhoto } from "@/lib/hero-photo";
 import { HTML_LANG } from "@/lib/i18n";
 import { m } from "@/paraglide/messages.js";
@@ -40,17 +41,22 @@ const belowTheFold = createIsomorphicFn()
   }))
   .client(() => ({
     ClientLogoBand: lazy(() =>
-      import("./client-logos").then((module) => ({
-        default: module.ClientLogoBand,
-      }))
+      import("./client-logos").then(
+        (module) => ({ default: module.ClientLogoBand }),
+        keepPrerendered
+      )
     ),
     Inlines: lazy(() =>
-      import("./markdown").then((module) => ({ default: module.Inlines }))
+      import("./markdown").then(
+        (module) => ({ default: module.Inlines }),
+        keepPrerendered
+      )
     ),
     Testimonials: lazy(() =>
-      import("./testimonials").then((module) => ({
-        default: module.Testimonials,
-      }))
+      import("./testimonials").then(
+        (module) => ({ default: module.Testimonials }),
+        keepPrerendered
+      )
     ),
   }));
 const { ClientLogoBand, Inlines, Testimonials } = belowTheFold();

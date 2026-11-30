@@ -488,6 +488,10 @@ export function LeadForm({ program }: LeadFormProps) {
       >
         {sending ? m.lead_sending() : m.lead_submit()}
       </button>
+      {/* The button stays off without JavaScript: say why. */}
+      <noscript>
+        <p className="text-muted-foreground">{m.lead_needs_js()}</p>
+      </noscript>
     </form>
   );
 }

@@ -36,6 +36,20 @@ export function reloadForStaleChunk(error: unknown): boolean {
   return true;
 }
 
+/**
+ * The catch of a page block the server renders in place and the browser
+ * loads lazily (createIsomorphicFn): a chunk gone after a deploy reloads
+ * into the current build, and any other failure keeps what the page shows.
+ * The promise never settles, so React leaves the prerendered markup as it
+ * is rather than handing the whole page to the route's error boundary.
+ */
+export function keepPrerendered(error: unknown): Promise<never> {
+  reloadForStaleChunk(error);
+  return new Promise(() => {
+    // Hydration waits on this block for good; its HTML stays.
+  });
+}
+
 /** The props of the shell's lazy pieces: the palette and the mobile menu. */
 interface Openable {
   onOpenChange: (open: boolean) => void;

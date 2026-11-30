@@ -172,12 +172,10 @@ test.describe("the prerendered home, with JavaScript off", () => {
 
   // What a visitor or a crawler without JavaScript gets: the HTML as
   // prerendered, on the desktop and the phone project alike.
-  it("holds the statement inside <main>, no boundary left to fill", async ({
-    page,
-  }) => {
-    const response = await page.goto("/");
+  // No boundary left to fill: the every-page test below.
+  it("holds the statement inside <main>", async ({ page }) => {
+    await page.goto("/");
     await expect(page.getByRole("main").getByText(STATEMENT)).toBeVisible();
-    expect(await response?.text()).not.toMatch(OUT_OF_ORDER);
   });
 });
 
