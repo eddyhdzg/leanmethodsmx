@@ -1,0 +1,290 @@
+import type { Locator, Page } from "@playwright/test";
+import { expect, test } from "@playwright/test";
+import {
+  firstLink,
+  outline,
+  paragraphs,
+  plainText,
+} from "../src/content/markdown";
+import { readContent } from "../src/content/read-content";
+import { parseBuildEnv } from "../src/lib/build-env";
+
+// Brief 07, section D: Inicio and Contacto composed from the section blocks
+// in the order leanmethodsmx.com.mx shows them. The expectations read the
+// page's own text (content/es/inicio.md), so a Doc edit moves them with it.
+// a11y.spec.ts runs axe on both pages, light and dark.
+
+const env = parseBuildEnv(process.env);
+const PHONE = { width: 390, height: 844 };
+const DESKTOP = { width: 1440, height: 900 };
+const PAGES = ["/", "/contacto"];
+const CTA_TITLE = /listo para resolverlo/iu;
+const COPY_EMAIL = /^Copiar correo/u;
+const PALETTE = "Buscar en el sitio";
+const FIRST_OPEN_MS = 15_000;
+/** `--muted` (#f3f7fa): the form's panel on light. */
+const MUTED = "rgb(243, 247, 250)";
+
+const home = readContent().pages.find(
+  (page) => page.id === "inicio" && page.locale === "es"
+);
+const { intro, sections } = outline(home?.blocks ?? []);
+const [methods, ...services] = sections;
+const STATEMENT = plainText(paragraphs(intro)[1] ?? []);
+const CARDS = services.map((section) => {
+  const blocks = section.parts[0]?.blocks ?? [];
+  return {
+    title: section.parts[0]?.heading.text ?? "",
+    href: firstLink(blocks)?.href ?? "",
+  };
+});
+
+/** A locator's box, failing the test when it is not rendered. */
+async function box(locator: Locator) {
+  const found = await locator.boundingBox();
+  expect(found).not.toBeNull();
+  return found ?? { x: 0, y: 0, width: 0, height: 0 };
+}
+
+/** The card titled `title`: an exact heading, not a word in a body. */
+function card(main: Locator, title: string) {
+  return main.locator("article", {
+    has: main.page().getByRole("heading", { name: title, exact: true }),
+  });
+}
+
+/** Keys and taps before hydration reach no handler. */
+async function waitForHydration(page: Page) {
+  // TanStack deletes its bootstrap global once the page has hydrated.
+  await page.waitForFunction(() => !("$_TSR" in window));
+}
+
+/** What the largest contentful paint so far painted, as a test reads it. */
+function largestPaint(page: Page) {
+  return page.evaluate(
+    () =>
+      new Promise<{
+        tag: string;
+        priority: string | null;
+        loading: string | null;
+      }>((resolve) => {
+        new PerformanceObserver((list) => {
+          const last = list.getEntries().at(-1);
+          const element =
+            last instanceof LargestContentfulPaint ? last.element : null;
+          resolve({
+            tag: element?.tagName ?? "",
+            priority: element?.getAttribute("fetchpriority") ?? null,
+            loading: element?.getAttribute("loading") ?? null,
+          });
+        }).observe({ type: "largest-contentful-paint", buffered: true });
+      })
+  );
+}
+
+test("the home's blocks come in the MX order", async ({ page }) => {
+  await page.setViewportSize(DESKTOP);
+  await page.goto("/");
+  const main = page.getByRole("main");
+  const tiles = main.getByRole("region", { name: methods?.heading.text });
+  const blocks = [
+    main.getByRole("heading", { level: 1, name: "Consultoría", exact: true }),
+    tiles,
+    main.getByText(STATEMENT),
+    ...CARDS.map(({ title }) =>
+      main.getByRole("heading", { level: 2, name: title, exact: true })
+    ),
+    main.getByRole("heading", { level: 2, name: "Metodologías que funcionan" }),
+    main.getByRole("heading", {
+      level: 2,
+      name: "Algunos de nuestros clientes",
+    }),
+    main.getByRole("heading", { level: 2, name: CTA_TITLE }),
+  ];
+  const tops = (await Promise.all(blocks.map(box))).map(({ y }) => y);
+  expect(tops).toEqual([...tops].sort((a, b) => a - b));
+
+  // A tile per method, each a photo described in Spanish.
+  await expect(tiles.getByRole("heading", { level: 2 })).toHaveText(
+    methods?.parts.map((part) => part.heading.text) ?? []
+  );
+  for (const alt of await tiles
+    .locator("img")
+    .evaluateAll((images) =>
+      images.map((image) => image.getAttribute("alt") ?? "")
+    )) {
+    expect(alt.length).toBeGreaterThan(10);
+  }
+  // Each card's pill goes where the page's text links it.
+  await Promise.all(
+    CARDS.map(({ href, title }) =>
+      expect(card(main, title).getByRole("link")).toHaveAttribute("href", href)
+    )
+  );
+  // The emphasis is the page's own (**…** in content/es/inicio.md).
+  await expect(main.getByText(STATEMENT).locator("strong")).toHaveCount(1);
+});
+
+test("at 1440 the first screen is the logo, the hero photo and the tiles' tops", async ({
+  page,
+}) => {
+  await page.setViewportSize(DESKTOP);
+  await page.goto("/");
+  const hero = await box(page.locator("main img[fetchpriority='high']"));
+  const tiles = await box(
+    page.getByRole("region", { name: methods?.heading.text })
+  );
+  const logo = await box(page.getByRole("banner").getByRole("img"));
+  expect(hero.y).toBeGreaterThanOrEqual(logo.y + logo.height);
+  expect(hero.width).toBe(DESKTOP.width);
+  expect(tiles.y).toBeGreaterThanOrEqual(hero.y + hero.height);
+  expect(tiles.y).toBeLessThan(DESKTOP.height);
+});
+
+for (const path of PAGES) {
+  test(`${path}: its photo hero is the LCP, eager at high priority, and the only one`, async ({
+    page,
+  }) => {
+    await page.goto(path, { waitUntil: "load" });
+    await page.evaluate(async () => {
+      await document.fonts.ready;
+    });
+    expect(await largestPaint(page)).toEqual({
+      tag: "IMG",
+      priority: "high",
+      loading: "eager",
+    });
+    await expect(page.locator("img[fetchpriority='high']")).toHaveCount(1);
+  });
+
+  test(`${path} at 390 px: no sideways scroll, a hero title of two lines at most`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(PHONE);
+    await page.goto(path);
+    await page.evaluate(async () => {
+      await document.fonts.ready;
+    });
+    // Against the requested width too: a phone emulation zooms out to fit
+    // wide content, which hides the overflow from clientWidth alone.
+    const overflow = await page.evaluate((width) => {
+      const { clientWidth, scrollWidth } = document.documentElement;
+      return scrollWidth - Math.min(clientWidth, width);
+    }, PHONE.width);
+    expect(overflow).toBeLessThanOrEqual(0);
+    const lines = await page
+      .getByRole("heading", { level: 1 })
+      .evaluate(
+        (h1) =>
+          h1.getBoundingClientRect().height /
+          Number.parseFloat(getComputedStyle(h1).lineHeight)
+      );
+    expect(Math.round(lines)).toBeLessThanOrEqual(2);
+  });
+}
+
+test("at 390 px the home's cards stack, each the column's full width", async ({
+  page,
+}) => {
+  await page.setViewportSize(PHONE);
+  await page.goto("/");
+  const cards = await Promise.all(
+    CARDS.map(({ title }) => box(card(page.getByRole("main"), title)))
+  );
+  const [first, second] = cards;
+  expect(first?.x).toBe(16);
+  expect(first?.width).toBe(PHONE.width - 32);
+  expect(second?.x).toBe(first?.x);
+  expect(second?.width).toBe(first?.width);
+  expect(second?.y).toBeGreaterThan((first?.y ?? 0) + (first?.height ?? 0));
+});
+
+test("the hero's chevron scrolls to the tiles and hands them focus, with no hash", async ({
+  page,
+}) => {
+  await page.setViewportSize(DESKTOP);
+  await page.goto("/");
+  await waitForHydration(page);
+  await page.getByRole("link", { name: "Ir a la siguiente sección" }).click();
+  await expect(page.locator("#siguiente")).toBeFocused();
+  await expect
+    .poll(() => page.evaluate(() => window.scrollY))
+    .toBeGreaterThan(0);
+  expect(new URL(page.url()).hash).toBe("");
+});
+
+test("/contacto: the photo hero, then the form on a light panel", async ({
+  page,
+}) => {
+  await page.setViewportSize(DESKTOP);
+  await page.goto("/contacto");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+    "¿Listo para ver lo que es posible?"
+  );
+  await expect(page.getByText("Nos encantará saber de ti")).toBeVisible();
+  const form = page.getByRole("main").locator("form");
+  const panel = form.locator("xpath=../..");
+  expect(
+    await panel.evaluate((node) => getComputedStyle(node).backgroundColor)
+  ).toBe(MUTED);
+  // Pill fields, and a send button as wide as the form.
+  const name = form.getByLabel("Nombre");
+  const radius = await name.evaluate((node) =>
+    Number.parseFloat(getComputedStyle(node).borderTopLeftRadius)
+  );
+  expect(radius).toBeGreaterThanOrEqual((await box(name)).height / 2);
+  expect((await box(form.getByRole("button", { name: "Enviar" }))).width).toBe(
+    (await box(form)).width
+  );
+});
+
+for (const contact of env.PUBLIC_CONTACT ? [env.PUBLIC_CONTACT] : []) {
+  test("at 1440 the details sit beside the form's panel, under it at 390", async ({
+    page,
+  }) => {
+    await page.setViewportSize(DESKTOP);
+    await page.goto("/contacto");
+    const main = page.getByRole("main");
+    const panel = main.locator("form").locator("xpath=../..");
+    const details = main.locator("address");
+    const wide = await box(panel);
+    const beside = await box(details);
+    expect(beside.x).toBeGreaterThanOrEqual(wide.x + wide.width);
+    expect(beside.y).toBeLessThan(wide.y + wide.height);
+    await page.setViewportSize(PHONE);
+    const narrow = await box(panel);
+    expect((await box(details)).y).toBeGreaterThanOrEqual(
+      narrow.y + narrow.height
+    );
+  });
+
+  test("/contacto lists Dirección, Correo, Teléfono and WhatsApp, in that order", async ({
+    page,
+  }) => {
+    await page.goto("/contacto");
+    const address = page.getByRole("main").locator("address");
+    await expect(address.locator(":scope > div > p:first-child")).toHaveText([
+      "Dirección",
+      "Correo",
+      "Teléfono",
+      "WhatsApp",
+    ]);
+    await expect(
+      address.getByRole("link", { name: contact.email })
+    ).toBeVisible();
+  });
+
+  test("the palette still offers Copiar correo on /contacto", async ({
+    page,
+  }) => {
+    await page.goto("/contacto");
+    await waitForHydration(page);
+    await page.keyboard.press("Control+k");
+    const palette = page.getByRole("dialog", { name: PALETTE });
+    await expect(palette).toBeVisible({ timeout: FIRST_OPEN_MS });
+    await palette.getByRole("combobox").fill("copiar");
+    await expect(
+      palette.getByRole("option", { name: COPY_EMAIL })
+    ).toContainText(contact.email);
+  });
+}

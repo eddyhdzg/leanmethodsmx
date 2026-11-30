@@ -483,8 +483,9 @@ test("a menu chunk that fails to load reloads the page instead of breaking it", 
   await page.getByRole("button", { name: MENU }).click();
   await reloaded;
   await expect(page.getByRole("banner")).toBeVisible();
+  // The home's hero title (home_hero_title), back after the reload.
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-    "Cada problema tiene una solución"
+    "Consultoría"
   );
 });
 
