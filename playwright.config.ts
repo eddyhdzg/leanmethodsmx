@@ -6,6 +6,7 @@ import { defineConfig, devices } from "@playwright/test";
 const external = process.env.BASE_URL;
 const PORT = 4173;
 const ci = Boolean(process.env.CI);
+const LIGHTBOX = /lightbox\.spec\.ts$/u;
 
 export default defineConfig({
   testDir: "e2e",
@@ -18,8 +19,32 @@ export default defineConfig({
     trace: "retain-on-failure",
   },
   projects: [
-    { name: "desktop", use: { ...devices["Desktop Chrome"] } },
-    { name: "mobile", use: { ...devices["Pixel 7"] } },
+    {
+      name: "desktop",
+      use: { ...devices["Desktop Chrome"] },
+      testIgnore: LIGHTBOX,
+    },
+    { name: "mobile", use: { ...devices["Pixel 7"] }, testIgnore: LIGHTBOX },
+    // The lightbox at the widths brief 09 names, a touch phone among them.
+    {
+      name: "lightbox-desktop",
+      use: {
+        ...devices["Desktop Chrome"],
+        viewport: { width: 1440, height: 900 },
+      },
+      testMatch: LIGHTBOX,
+    },
+    {
+      name: "lightbox-phone",
+      use: {
+        ...devices["Desktop Chrome"],
+        viewport: { width: 390, height: 844 },
+        deviceScaleFactor: 3,
+        isMobile: true,
+        hasTouch: true,
+      },
+      testMatch: LIGHTBOX,
+    },
   ],
   webServer: external
     ? undefined

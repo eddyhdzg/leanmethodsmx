@@ -3,16 +3,19 @@ import { expect, test as it, test } from "@playwright/test";
 import { upcomingCohorts } from "../src/content/cohort";
 import { plainText } from "../src/content/markdown";
 import { readContent } from "../src/content/read-content";
+import type { Section } from "../src/content/sections";
 import { splitSections } from "../src/content/sections";
 import { squash, textRuns } from "./page-text";
 
-// Brief 07 section D for /entrenamiento and the six program pages: each laid
-// out from its own content in the order the brief lists, every word of its
-// Markdown on the page; the hero's photo its LCP, preloaded per set and
-// fetched once, its widths pinned here as literals; and the prerendered
-// HTML whole without JavaScript. axe runs on all seven, light and dark, in
-// a11y.spec.ts; a program page's dates link and its form, in content.spec.ts
-// and lead-form.spec.ts.
+// Brief 07 section D for /entrenamiento and the six program pages, then
+// ¿Qué programa elegir?, the calendar and Planeación: each laid out from its
+// own content in the order the brief lists, every word of its Markdown on
+// the page (brief 09: in the MX words, src/content/mx-copy.test.tsx); the
+// hero's photo its LCP, preloaded per set and fetched once, its widths
+// pinned here as literals; and the prerendered HTML whole without
+// JavaScript. axe runs on all of them, light and dark, in a11y.spec.ts; a
+// program page's dates link and its form, in content.spec.ts and
+// lead-form.spec.ts; the lightbox, in lightbox.spec.ts.
 
 const content = readContent();
 const upcoming = upcomingCohorts(content.cohorts, new Date());
@@ -22,14 +25,19 @@ const DESKTOP = { width: 1440, height: 900 };
 const NAVY = "rgb(17, 100, 152)";
 // messages/es.json: the section titles these pages add to their text.
 const PRE_FOOTER = "¿Listo para resolverlo?";
-const CERTIFICATIONS = "Certificaciones disponibles";
+const CERTIFICATIONS = "Explora las certificaciones disponibles";
+const UPCOMING = "Próximos entrenamientos";
 const NEXT_DATES = "Próximas fechas";
 const ASK_FOR_DATES = "Próximas fechas: contáctanos";
-const FORM = "Solicita información";
+const DETAILS = "Detalles de la Certificación";
+const FORM = "Solicitud de información";
+const ORIGINAL = "Ver imagen original";
 const FACTS = ["Duración", "Modalidad", "Módulos"];
 const PROGRAM_FIELD = "Programa de interés";
-/** The belt matrix's alt text, which reads the table out. */
-const MATRIX = /^Tabla de programas: /u;
+/** The program table's caption. */
+const MATRIX = "Programas: fases que cubre cada certificación";
+/** A card's pill: "Entrenamiento", the program in its accessible name. */
+const TRAINING_PILL = /^Entrenamiento: Certificación /u;
 /** A certification card's photo: the class under its belt's printed name. */
 const BELT_PHOTO =
   /^Participantes en un salón de entrenamiento, bajo el letrero /u;
@@ -79,6 +87,25 @@ const PAGES = [
     id: slug,
     ...hero,
   })),
+  // The same files as /entrenamiento's, /contacto's and /consultoria's.
+  {
+    path: "/entrenamiento/que-programa-elegir",
+    id: "que-programa-elegir",
+    photo: "hero-entrenamiento",
+    wide: ["1280w", "1920w"],
+  },
+  {
+    path: "/entrenamiento/calendario",
+    id: "calendario",
+    photo: "hero-contacto",
+    wide: ["1280w", "1920w"],
+  },
+  {
+    path: "/consultoria/planeacion-estrategica",
+    id: "planeacion-estrategica",
+    photo: "hero-consultoria",
+    wide: ["1280w", "1783w"],
+  },
 ];
 
 function pageOf(id: string) {
@@ -306,33 +333,100 @@ for (const { path, id, photo, wide } of PAGES) {
   });
 }
 
-test("/entrenamiento runs the hero, the call on navy, the modalities, the belt matrix, a card per certification and the next dates", async ({
-  page,
-}) => {
-  const training = pageOf("entrenamiento");
-  const { sections } = splitSections(training.blocks);
-  const [call, modes] = sections;
-  const modeNames =
+/** The modalities: two photos named by the page's list, each described. */
+async function expectModes(main: Locator, modes: Section | undefined) {
+  const names =
     modes?.blocks.flatMap((block) =>
       block.type === "list"
         ? block.items.map((item) => plainText(item.children))
         : []
     ) ?? [];
+  const items = main.locator(`#${modes?.heading.id} li`);
+  await expect(items).toHaveText(names);
+  const alts = await items
+    .locator("img")
+    .evaluateAll((images) =>
+      images.map((image) => image.getAttribute("alt") ?? "")
+    );
+  for (const alt of alts) {
+    expect(alt.length).toBeGreaterThan(10);
+  }
+}
+
+/** The figures, word for word, and the table: 27 covered cells, each a dot
+ * and "Incluido", never color alone (lightbox.spec.ts opens the drawing). */
+async function expectFiguresAndTable(main: Locator, matrix: Locator) {
+  await Promise.all(
+    (content.stats.entrenamiento ?? []).map((stat) =>
+      expect(main.getByText(stat.value, { exact: true })).toBeVisible()
+    )
+  );
+  await expect(
+    matrix.getByRole("cell", { name: "Incluido", exact: true })
+  ).toHaveCount(27);
+  await expect(matrix.getByRole("columnheader")).toHaveText([
+    "Champion",
+    "Yellow Belt",
+    "Green Belt",
+    "Upgrade GB to BB",
+    "Black Belt",
+  ]);
+}
+
+/**
+ * A card per program, as the MX cards: its belt's photo, "Certificación
+ * Green Belt", its page's first sentence, "Entrenamiento" to its page.
+ */
+async function expectCards(page: Page, main: Locator) {
+  await Promise.all(
+    content.programs.map(async (program) => {
+      const card = main.locator("li > article", {
+        has: page.getByRole("heading", {
+          level: 3,
+          name: `Certificación ${program.name}`,
+          exact: true,
+        }),
+      });
+      await expect(card.locator("img")).toHaveAttribute("alt", BELT_PHOTO);
+      await expect(card).toContainText(program.summary);
+      const pill = card.getByRole("link", { name: TRAINING_PILL });
+      await expect(pill).toHaveText("Entrenamiento");
+      await expect(pill).toHaveAttribute(
+        "href",
+        `/entrenamiento/${program.slug}`
+      );
+    })
+  );
+}
+
+test("/entrenamiento runs the hero, the call on navy, the modalities, the figures, the program table, a card per certification and the next trainings", async ({
+  page,
+}) => {
+  const training = pageOf("entrenamiento");
+  const { sections } = splitSections(training.blocks);
+  const [call, modes] = sections;
   await page.setViewportSize(DESKTOP);
   await page.goto("/entrenamiento");
   await layOutAll(page);
   const main = page.getByRole("main");
-  const matrix = main.getByRole("img", { name: MATRIX });
+  const matrix = main.getByRole("table", { name: MATRIX });
+  const [figure] = content.stats.entrenamiento ?? [];
   const blocks = [
     main.getByRole("heading", { level: 1, name: training.title }),
     main.getByRole("heading", { level: 2, name: call?.heading.text }),
     main.getByRole("heading", { level: 2, name: modes?.heading.text }),
+    main.getByText(figure?.label ?? "", { exact: true }),
     matrix,
+    main.getByRole("button", { name: ORIGINAL }),
     main.getByRole("heading", { level: 2, name: CERTIFICATIONS }),
     ...content.programs.map((program) =>
-      main.getByRole("heading", { level: 3, name: program.name, exact: true })
+      main.getByRole("heading", {
+        level: 3,
+        name: `Certificación ${program.name}`,
+        exact: true,
+      })
     ),
-    main.getByRole("heading", { level: 2, name: NEXT_DATES, exact: true }),
+    main.getByRole("heading", { level: 2, name: UPCOMING, exact: true }),
     main.getByRole("heading", { level: 2, name: PRE_FOOTER }),
   ];
   const tops = (await Promise.all(blocks.map(box))).map(({ y }) => y);
@@ -344,44 +438,13 @@ test("/entrenamiento runs the hero, the call on navy, the modalities, the belt m
     "background-color",
     NAVY
   );
-  const modeItems = main.locator(`#${modes?.heading.id} li`);
-  await expect(modeItems).toHaveText(modeNames);
-  for (const alt of await modeItems
-    .locator("img")
-    .evaluateAll((images) =>
-      images.map((image) => image.getAttribute("alt") ?? "")
-    )) {
-    expect(alt.length).toBeGreaterThan(10);
-  }
-  // The matrix's alt text reads the whole table out, belt by belt.
-  const described = (await matrix.getAttribute("alt")) ?? "";
-  for (const belt of ["Champion", "Yellow Belt", "Green Belt", "Black Belt"]) {
-    expect(described).toContain(belt);
-  }
-
-  // A card per program: its belt's photo, hours and modality, and the
-  // brand pill to its page.
-  await Promise.all(
-    content.programs.map(async (program) => {
-      const card = main.locator("li > article", {
-        has: page.getByRole("heading", {
-          level: 3,
-          name: program.name,
-          exact: true,
-        }),
-      });
-      await expect(card.locator("img")).toHaveAttribute("alt", BELT_PHOTO);
-      await expect(card).toContainText(`${program.hours} horas`);
-      await expect(card.getByRole("link")).toHaveAttribute(
-        "href",
-        `/entrenamiento/${program.slug}`
-      );
-    })
-  );
+  await expectModes(main, modes);
+  await expectFiguresAndTable(main, matrix);
+  await expectCards(page, main);
 
   // The next cohort, or with none announced, the call to get in touch.
   const next = main.locator("section", {
-    has: page.getByRole("heading", { level: 2, name: NEXT_DATES, exact: true }),
+    has: page.getByRole("heading", { level: 2, name: UPCOMING, exact: true }),
   });
   const [soonest] = upcoming;
   const soonestName = soonest
@@ -435,8 +498,9 @@ test("/entrenamiento/green-belt runs the belt hero, the facts card beside the op
   const blocks = [
     title,
     main.locator("p", { hasText: opening }),
+    main.getByRole("heading", { level: 2, name: DETAILS }),
     ...sections.map((section) =>
-      main.getByRole("heading", { level: 2, name: section.heading.text })
+      main.getByRole("heading", { level: 3, name: section.heading.text })
     ),
     main.getByRole("heading", { level: 2, name: NEXT_DATES, exact: true }),
     main.getByRole("heading", { level: 2, name: PRE_FOOTER }),
@@ -467,18 +531,24 @@ for (const { slug } of PROGRAM_HEROES) {
     );
     await expect(main.locator("dl").first().locator("dt")).toHaveText(facts);
     expect(await headingsTwo(page)).toEqual([
-      ...splitSections(program.blocks).sections.map(
-        (section) => section.heading.text
-      ),
+      DETAILS,
       NEXT_DATES,
       FORM,
       PRE_FOOTER,
     ]);
+    // "Detalles de la Certificación" holds the page's sections.
+    expect(
+      (await main.locator("h2 ~ div h3").allTextContents()).map(squash)
+    ).toEqual(
+      splitSections(program.blocks).sections.map(
+        (section) => section.heading.text
+      )
+    );
     await expect(main.getByLabel(PROGRAM_FIELD)).toHaveValue(slug);
   });
 }
 
-test("the seven pages are prerendered whole, no boundary left for a script to fill", async ({
+test("the ten pages are prerendered whole, no boundary left for a script to fill", async ({
   request,
 }) => {
   const pages = await Promise.all(
@@ -499,24 +569,25 @@ test("the seven pages are prerendered whole, no boundary left for a script to fi
 test.describe("with JavaScript off", () => {
   it.use({ javaScriptEnabled: false });
 
-  it("/entrenamiento shows its certifications and the next dates", async ({
+  it("/entrenamiento shows its program table, its certifications and the next trainings", async ({
     page,
   }) => {
     await page.goto("/entrenamiento");
     const main = page.getByRole("main");
     await expect(main.getByRole("heading", { level: 1 })).toBeVisible();
+    await expect(main.getByRole("table", { name: MATRIX })).toBeVisible();
     await Promise.all(
       content.programs.map((program) =>
         expect(
           main.getByRole("link", {
-            name: `Certificación ${program.name}`,
+            name: `Entrenamiento: Certificación ${program.name}`,
             exact: true,
           })
         ).toBeVisible()
       )
     );
     await expect(
-      main.getByRole("heading", { level: 2, name: NEXT_DATES, exact: true })
+      main.getByRole("heading", { level: 2, name: UPCOMING, exact: true })
     ).toBeVisible();
   });
 
@@ -533,7 +604,7 @@ test.describe("with JavaScript off", () => {
       await expect(main.locator("dl").first()).toBeVisible();
       await expect(
         main.getByRole("heading", {
-          level: 2,
+          level: 3,
           name: splitSections(program.blocks).sections.at(-1)?.heading.text,
         })
       ).toBeVisible();
