@@ -6,8 +6,9 @@ import { ENGLISH_PATHS } from "../src/i18n/url-patterns";
 // M2's bar: axe finds nothing on any template, in light and in dark, at each
 // project's viewport (Desktop Chrome, Pixel 7), nor in the states a visitor
 // only reaches by using a page: the palette, the mobile menu, the lead form's
-// errors and the sign-in page's answers. The other specs check what these
-// pages do; this one is the accessibility matrix.
+// errors and the sign-in page's answers; and none of them logs a console
+// error. The other specs check what these pages do; this one is the
+// accessibility matrix.
 
 /** WCAG 2.0 to 2.2, A and AA, and best practices: axe DevTools' default run. */
 const TAGS = [
@@ -28,6 +29,9 @@ const SIGN_IN = "/admin/entrar";
 const PAGES = [...Object.keys(ENGLISH_PATHS), NOT_FOUND, SIGN_IN];
 
 const PALETTE = "Buscar en el sitio";
+const INDEX_FILE = /\/search\/es\.json$/u;
+const LOADING = "Cargando la búsqueda…";
+const RETRY = "Intentar de nuevo";
 /** Starts no word in the search index, nor any action's title. */
 const NONSENSE = "xqzvw";
 /** A first open fetches the dialog's chunk (and the palette, its index). */
@@ -57,7 +61,31 @@ const FAKE_TURNSTILE = `
 type AxeResults = Awaited<ReturnType<AxeBuilder["analyze"]>>;
 type AxeNode = AxeResults["violations"][number]["nodes"][number];
 
+/** Console errors and uncaught exceptions, per test. */
+const consoleErrors = new WeakMap<Page, string[]>();
+/**
+ * The loads that fail on purpose, which Chrome logs as console errors: the
+ * 404 page's own document, the lead form's send (answered 500 below) and the
+ * palette's index in the state that aborts it.
+ */
+const EXPECTED_FAILURES = new Set([NOT_FOUND, "/api/lead", "/search/es.json"]);
+
+function expectedFailure(url: string): boolean {
+  return URL.canParse(url) && EXPECTED_FAILURES.has(new URL(url).pathname);
+}
+
 test.beforeEach(async ({ page }) => {
+  const errors: string[] = [];
+  consoleErrors.set(page, errors);
+  page.on("pageerror", (error) => errors.push(error.message));
+  page.on("console", (message) => {
+    if (
+      message.type() === "error" &&
+      !expectedFailure(message.location().url)
+    ) {
+      errors.push(message.text());
+    }
+  });
   // Previews ship Turnstile's test key: no third-party load, no challenge.
   await page.route(`${TURNSTILE}**`, (route: Route) =>
     route.fulfill({ contentType: "text/javascript", body: FAKE_TURNSTILE })
@@ -67,6 +95,12 @@ test.beforeEach(async ({ page }) => {
   await page.route("**/api/lead", (route: Route) =>
     route.fulfill({ status: 500, json: { ok: false, error: "unavailable" } })
   );
+});
+
+// Lighthouse counts console errors only inside best practices, where one
+// failing audit still scores 0.96: this is what fails a page that logs one.
+test.afterEach(({ page }) => {
+  expect(consoleErrors.get(page) ?? [], "console errors").toEqual([]);
 });
 
 /** Loads `path` in `theme` and waits until React has hydrated it. */
@@ -178,14 +212,19 @@ function palette(page: Page) {
   return page.getByRole("dialog", { name: PALETTE });
 }
 
-/** Opens the palette from the header's button and types `query`. */
-async function searchFor(page: Page, theme: Theme, query: string) {
+/** Opens the palette from the header's button. */
+async function openPalette(page: Page, theme: Theme) {
   await load(page, "/", theme);
   await page
     .getByRole("banner")
     .getByRole("button", { name: "Buscar" })
     .click();
   await expect(palette(page)).toBeVisible({ timeout: FIRST_OPEN_MS });
+}
+
+/** Opens the palette and types `query`. */
+async function searchFor(page: Page, theme: Theme, query: string) {
+  await openPalette(page, theme);
   await palette(page).getByRole("combobox").fill(query);
 }
 
@@ -227,6 +266,27 @@ const STATES: State[] = [
       await expect(
         palette(page).getByText("No encontramos resultados.")
       ).toBeVisible({ timeout: FIRST_OPEN_MS });
+    },
+  },
+  {
+    title: "the search palette after its index failed to load",
+    reach: async (page, theme) => {
+      await page.route(INDEX_FILE, (route) => route.abort());
+      await openPalette(page, theme);
+      await expect(
+        palette(page).getByRole("option", { name: RETRY })
+      ).toBeVisible({ timeout: FIRST_OPEN_MS });
+    },
+  },
+  {
+    title: "the search palette while its index loads",
+    reach: async (page, theme) => {
+      // Never answered, so the palette stays on its loading message.
+      await page.route(INDEX_FILE, () => undefined);
+      await openPalette(page, theme);
+      await expect(palette(page).getByText(LOADING)).toBeVisible({
+        timeout: FIRST_OPEN_MS,
+      });
     },
   },
   {

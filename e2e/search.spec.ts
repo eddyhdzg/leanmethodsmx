@@ -32,6 +32,8 @@ const DIACRITICS = /\p{Diacritic}/gu;
 /** Where a program without a page of its own leads (build-index.ts). */
 const TRAINING = "/entrenamiento";
 const FIRST_OPEN_MS = 15_000;
+const LOADING = "Cargando la búsqueda…";
+const NO_RESULTS = "No encontramos resultados.";
 const CYCLE_MS = 20_000;
 /** The email PUBLIC_CONTACT gave this build (CI's is made up), or null. */
 const PUBLIC_EMAIL = parseBuildEnv(process.env).PUBLIC_CONTACT?.email ?? null;
@@ -360,6 +362,44 @@ test.describe("the search palette", () => {
       palette(page).getByRole("listbox", { name: "Resultados" })
     ).toBeVisible();
     expect(await axeViolations(page)).toEqual([]);
+  });
+
+  it("offers a retry when the index fails, and loads it on Enter", async ({
+    page,
+  }) => {
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => {
+      release = () => resolve();
+    });
+    let fetches = 0;
+    // The first fetch fails; the retry's waits until the test lets it go.
+    await page.route(INDEX_FILE, async (route) => {
+      fetches += 1;
+      if (fetches === 1) {
+        await route.abort();
+        return;
+      }
+      await held;
+      await route.continue();
+    });
+    await page.setViewportSize(DESKTOP);
+    await page.goto("/");
+    await openWithKeys(page, "Control+k");
+    const options = palette(page).getByRole("option");
+    // Only the retry row: no empty message, which would read as no results.
+    await expect(options).toHaveCount(1, { timeout: FIRST_OPEN_MS });
+    await expect(options.first()).toContainText("Intentar de nuevo");
+    await expect(palette(page).getByText(NO_RESULTS)).toHaveCount(0);
+
+    await page.keyboard.press("Enter");
+    await expect(palette(page).getByText(LOADING)).toBeVisible();
+    await expect(options).toHaveCount(0);
+    await expect(palette(page).getByText(NO_RESULTS)).toHaveCount(0);
+
+    release();
+    await expect(options.first()).toBeVisible();
+    await expect(palette(page).getByText(LOADING)).toHaveCount(0);
+    expect(fetches).toBe(2);
   });
 
   it("loads its code and the index on the first open, not with the page", async ({
