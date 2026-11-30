@@ -31,7 +31,7 @@ their installed sources or docs before framework work, never guess an API.
 | `messages/`, `project.inlang/` | Paraglide catalog, one JSON per locale. `src/paraglide/` is generated, not committed |
 | `migrations/`             | D1 migrations from `pnpm db:generate`. The release applies them                         |
 | `e2e/`                    | Playwright + axe                                                                        |
-| `test/`                   | Vitest's workerd setup: the stub Worker and the migration runner                        |
+| `test/`                   | Vitest's workerd setup: the stub Worker and the migration runner. Also the old WordPress URLs, written out by hand, that the unit test and the e2e both walk |
 | `scripts/`                | Smoke, secrets, observability, preview cleanup, the TZ matrix, the content sync, the search index build, `sop.sh` (Node, CI) |
 | `docs/`                   | `STACK.md`, runbooks in `sop/`, the architecture drawing                               |
 
@@ -101,7 +101,8 @@ Git and PRs:
   (fails on warnings, no network), `test` and `build`, then
   `scripts/check-seo.ts` on the build (heads and agent files, each page's
   gzipped JS under `JS_GATE`, no build-only package in a bundle), `pnpm e2e`
-  (Playwright + axe) and Lighthouse (mobile, 95 or more) on the built Worker.
+  (Playwright + axe) and Lighthouse (mobile, 95 or more) on the built Worker:
+  every public template, then the 404 and `/admin/entrar` (`LHCI_NOINDEX=1`).
 - `pnpm sop` runs the gates with asserted test counts and the prerendered page
   count. Run it before saying anything is done.
 - `pnpm check` reports lint and format problems; `pnpm fix` applies the safe
@@ -172,6 +173,12 @@ Git and PRs:
   the build's own origin (`siteFor` in `src/lib/build-env.ts`): a preview
   points at itself and is noindex. Public contact details come only from
   `PUBLIC_CONTACT`; this repo is public.
+- `robots.txt`, `sitemap.xml`, `llms.txt` and `llms-full.txt` are prerendered,
+  so the asset router answers them, not the Worker: their `Content-Type`
+  comes from the build's `_headers` (`src/lib/seo/asset-headers.ts`).
+- Lighthouse refuses a 404 unless `ignoreStatusCode` is set, and a noindex
+  page can never pass `is-crawlable`: the 404 and `/admin/entrar` run in
+  their own pass (`LHCI_NOINDEX=1`, `lighthouserc.mjs`).
 - `src/paraglide/` and `.cloudflare/` are generated (`pnpm i18n`,
   `cf workers types`) and gitignored; `src/routeTree.gen.ts` is generated and
   committed.
@@ -197,3 +204,4 @@ Git and PRs:
 | Turnstile, Email Sending, English, workers.dev at M4      | [`docs/sop/deploy.md#toggles`](docs/sop/deploy.md#toggles) |
 | How to run it, and the architecture drawing               | [`README.md`](README.md)                     |
 | Search: the palette, the index, `/.well-known/search`, M4 | [`docs/search.md`](docs/search.md)           |
+| Each M1 and M2 criterion, its evidence, the manual steps  | [`docs/sop/launch-checklist.md`](docs/sop/launch-checklist.md) |
