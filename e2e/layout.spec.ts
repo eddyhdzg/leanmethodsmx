@@ -417,6 +417,33 @@ test("Enter on the mobile menu's close button closes it and gives focus back", a
   await expect(hamburger(page)).toHaveAttribute("aria-expanded", "false");
 });
 
+test("before hydration the hamburger is visibly off, and opens the menu after", async ({
+  context,
+  page,
+}) => {
+  await page.setViewportSize(PHONE);
+  // Every script file blocked: the page as its HTML alone draws it, which is
+  // what a slow phone shows until React hydrates.
+  await context.route(SCRIPT_FILES, (route) => route.abort());
+  await page.goto("/");
+  const trigger = page.getByRole("button", { name: MENU });
+  await expect(trigger).toBeVisible();
+  await expect(trigger).toBeDisabled();
+  expect(await trigger.evaluate((node) => getComputedStyle(node).opacity)).toBe(
+    "0.5"
+  );
+  // A tap now opens nothing, and the dimmed button says so.
+  await trigger.click({ force: true });
+  await expect(page.getByRole("dialog", { name: "Menú" })).toHaveCount(0);
+
+  await context.unroute(SCRIPT_FILES);
+  await page.reload();
+  await waitForHydration(page);
+  await expect(trigger).toBeEnabled();
+  await trigger.click();
+  await expect(page.getByRole("dialog", { name: "Menú" })).toBeVisible();
+});
+
 test("the mobile menu's code loads on the first tap, not with the page", async ({
   page,
 }) => {
