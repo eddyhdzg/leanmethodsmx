@@ -69,6 +69,7 @@ TanStack Start and React 19 on Cloudflare Workers, prerendered, with server rout
 | 🧱 | [`docs/STACK.md`](docs/STACK.md) | approved and banned packages |
 | ✍️ | [`CONTRIBUTING.md`](CONTRIBUTING.md) | the site's text: Google Docs, the Sheet, the sync, email to the bot |
 | ☁️ | [`docs/sop/deploy.md`](docs/sop/deploy.md) | previews, releases, secrets, migrations, smoke, rollback, toggles |
+| 🚀 | [`docs/sop/launch-checklist.md`](docs/sop/launch-checklist.md) | every M1 and M2 criterion, the check that proves it, and who signs off the manual ones |
 | 🔎 | [`docs/search.md`](docs/search.md) | the search palette, the index and `/.well-known/search` for agents |
 | 🗄️ | [`migrations/README.md`](migrations/README.md) | D1 migrations |
 | 📝 | [`.github/pull_request_template.md`](.github/pull_request_template.md) | the PR body |

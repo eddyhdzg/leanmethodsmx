@@ -2,17 +2,27 @@ import { readFileSync } from "node:fs";
 
 // LHCI 0.16 loads this file with require(), so it stays synchronous.
 
-// One page per template: home, hub, program, calendar, about, contact,
-// privacy. A template the build does not ship yet is skipped.
+// One page per template: home, the consulting hub and its subpage, the
+// training hub, a program, the calendar, the program guide, about, contact,
+// privacy. Each must be in the sitemap, or the run fails before it starts.
 const TEMPLATES = [
   "/",
+  "/consultoria",
+  "/consultoria/planeacion-estrategica",
   "/entrenamiento",
   "/entrenamiento/green-belt",
   "/entrenamiento/calendario",
+  "/entrenamiento/que-programa-elegir",
   "/quienes-somos",
   "/contacto",
   "/aviso-de-privacidad",
 ];
+
+// The two templates no crawler may index, so no sitemap lists them: the 404
+// page (status 404) and the /admin sign-in (noindex). LHCI_NOINDEX=1 audits
+// them with the same assertions, skipping only the two SEO audits that ask
+// for an indexable 200, the opposite of what these pages are for.
+const NOINDEX_TEMPLATES = ["/no-existe-esta-pagina", "/admin/entrar"];
 
 const BUILT_SITEMAP =
   ".cloudflare/output/v1/workers/default/assets/sitemap.xml";
@@ -21,23 +31,39 @@ const base = (process.env.LHCI_BASE_URL ?? "http://localhost:4173").replace(
   ""
 );
 const preview = process.env.LHCI_PREVIEW === "1";
+const noindex = process.env.LHCI_NOINDEX === "1";
 
-/** Pathnames the sitemap lists; none when it cannot be read. */
+/** Pathnames the sitemap lists. Throws when it cannot be read. */
 function sitemapPaths() {
-  let xml = "";
-  try {
-    xml = readFileSync(process.env.LHCI_SITEMAP || BUILT_SITEMAP, "utf8");
-  } catch {
-    return new Set();
-  }
+  const xml = readFileSync(process.env.LHCI_SITEMAP || BUILT_SITEMAP, "utf8");
   const locs = [...xml.matchAll(/<loc>\s*(?<loc>[^<\s]+)\s*<\/loc>/gu)];
   return new Set(locs.map((m) => new URL(m.groups?.loc ?? "/").pathname));
 }
 
-const listed = sitemapPaths();
-const urls = TEMPLATES.filter((path) => path === "/" || listed.has(path)).map(
-  (path) => `${base}${path}`
-);
+/**
+ * The public templates, all of them: a sitemap that lost one (or could not
+ * be read) must fail the run, not shrink it to the pages that are left.
+ */
+function publicTemplates() {
+  const listed = sitemapPaths();
+  const missing = TEMPLATES.filter((path) => !listed.has(path));
+  if (missing.length > 0) {
+    throw new Error(`lighthouserc: the sitemap lists no ${missing.join(", ")}`);
+  }
+  return TEMPLATES;
+}
+
+const paths = noindex ? NOINDEX_TEMPLATES : publicTemplates();
+const urls = paths.map((path) => `${base}${path}`);
+
+/** Previews send noindex on purpose, so crawlability always fails there. */
+function skippedAudits() {
+  if (noindex) {
+    return ["is-crawlable", "http-status-code"];
+  }
+  return preview ? ["is-crawlable"] : [];
+}
+const skipAudits = skippedAudits();
 
 // No base URL means the local build: LHCI starts `vite preview` itself.
 const server = process.env.LHCI_BASE_URL
@@ -58,9 +84,9 @@ export default {
       ...server,
       settings: {
         chromeFlags: "--no-sandbox",
-        // Previews send noindex on purpose, so the crawlability audit would
-        // always fail there.
-        ...(preview ? { skipAudits: ["is-crawlable"] } : {}),
+        // Lighthouse refuses to audit a 404 document unless told to.
+        ...(noindex ? { ignoreStatusCode: true } : {}),
+        ...(skipAudits.length > 0 ? { skipAudits } : {}),
       },
     },
     assert: {
@@ -79,7 +105,8 @@ export default {
     },
     upload: {
       target: "filesystem",
-      outputDir: ".lighthouseci",
+      // Its own folder, so the second pass keeps the first one's reports.
+      outputDir: noindex ? ".lighthouseci/noindex" : ".lighthouseci",
     },
   },
 };

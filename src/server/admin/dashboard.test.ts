@@ -1,5 +1,6 @@
 import { env as workerEnv } from "cloudflare:workers";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import sources from "../../../content/sources.json";
 import {
   ADMIN,
   authEnv,
@@ -7,7 +8,7 @@ import {
   signIn,
 } from "../../../test/auth-helpers";
 import { parseServerEnv } from "../env";
-import { linksFrom } from "./content-sources";
+import { contentLinks, linksFrom } from "./content-sources";
 import { adminCounts, adminOverview, adminTraffic } from "./dashboard";
 import { countLeads, recentLeads } from "./leads";
 import { pageviewCounts } from "./pageview-stats";
@@ -183,11 +184,11 @@ describe("linksFrom", () => {
     expect(linksFrom(undefined)).toBeNull();
   });
 
-  it("links the Sheet, each Doc that exists, and the sync runs", () => {
+  it("links the Sheet, each Doc in file order (null until it exists), and the sync runs", () => {
     expect(
       linksFrom({
         sheetId: "1Wpr39yhc8BtLfvtxft3DtxuY0DjeXnVKuYo_HB6Rw8M",
-        docs: { inicio: "doc-home", contacto: "", consultoria: null },
+        docs: { inicio: "doc-home-000000000000000000", consultoria: null },
       })
     ).toEqual({
       sheet:
@@ -195,8 +196,9 @@ describe("linksFrom", () => {
       docs: [
         {
           page: "inicio",
-          url: "https://docs.google.com/document/d/doc-home/edit",
+          url: "https://docs.google.com/document/d/doc-home-000000000000000000/edit",
         },
+        { page: "consultoria", url: null },
       ],
       sync: "https://github.com/eddyhdzg/leanmethodsmx/actions/workflows/sync-content.yml",
     });
@@ -204,5 +206,21 @@ describe("linksFrom", () => {
 
   it("hides the card when the file is not the expected shape", () => {
     expect(linksFrom({ sheet: "no-id-field" })).toBeNull();
+  });
+});
+
+describe("contentLinks", () => {
+  // Read here as a plain import, so a glob that stops finding the file (and
+  // hides the card) fails this test.
+  it("lists every page's Doc and the Sheet from the committed content/sources.json", () => {
+    const links = contentLinks();
+    expect(links?.docs.map((doc) => doc.page)).toEqual(
+      Object.keys(sources.docs)
+    );
+    // One per page (15 today): load.ts requires a docs key for each.
+    expect(links?.docs).toHaveLength(sources.pages.length);
+    expect(links?.sheet).toBe(
+      `https://docs.google.com/spreadsheets/d/${sources.sheetId}/edit`
+    );
   });
 });

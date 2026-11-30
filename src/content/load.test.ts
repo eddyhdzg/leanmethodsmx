@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { ENGLISH_PATHS } from "@/i18n/url-patterns";
 import { ContentError, hasContactData, loadContent } from "./load";
 import { readContent, readContentFiles } from "./read-content";
+import { SourcesSchema } from "./schema";
 
 const PROGRAM_HOURS = /^content\/programs\.json \[2\]\.hours: /u;
 const CONTACTO_PRIVATE =
@@ -101,6 +102,24 @@ describe("invalid content fails with the file and field", () => {
     });
     expect(problems).toEqual([
       'content/es/green-belt.md: missing the section heading "## Requisitos de certificación"',
+    ]);
+  });
+
+  it("names a page with no docs key and a docs key with no page", () => {
+    const problems = problemsWith((files) => {
+      const sources = SourcesSchema.parse(
+        JSON.parse(text(files, "content/sources.json"))
+      );
+      // A typo in the key: contacto's entry, under a name no page has.
+      const { contacto, ...docs } = sources.docs;
+      files["content/sources.json"] = JSON.stringify({
+        ...sources,
+        docs: { ...docs, contact: contacto ?? null },
+      });
+    });
+    expect(problems).toEqual([
+      "content/sources.json docs.contact: not a page in pages",
+      "content/sources.json docs.contacto: missing (null until its Doc exists)",
     ]);
   });
 

@@ -1,11 +1,13 @@
 import { gzipSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
+import { upcomingCohorts } from "@/content/cohort";
 import { readContent } from "@/content/read-content";
-import type { Cohort, Page, Program } from "@/content/schema";
+import type { Cohort, Modality, Page, Program } from "@/content/schema";
 import { CohortSchema, PageSchema, ProgramSchema } from "@/content/schema";
 import { PRODUCTION_URL, parseBuildEnv, siteFor } from "@/lib/build-env";
 import { agentMeta } from "@/lib/seo/agent";
 import { indexLabels } from "../../../scripts/build-search-index.ts";
+import type { IndexedContent } from "./build-index";
 import { buildSearchIndex } from "./build-index";
 import { normalize, queryTerms } from "./normalize";
 import type { SearchDoc, SearchIndex } from "./score";
@@ -16,6 +18,31 @@ import { isSearchIndex, liveDocs, search } from "./score";
 const BUILT = new Date("2026-11-29T18:00:00Z");
 const PRIVATE = /^\/(?:admin|api)(?:\/|$)/u;
 const LABELS = indexLabels(process.cwd(), "es");
+const DIACRITIC = /\p{Diacritic}/u;
+const DIACRITICS = /\p{Diacritic}/gu;
+/** Where a program without a page of its own leads (build-index.ts). */
+const TRAINING = "/entrenamiento";
+
+/** What a visitor types without accents: NFD, marks stripped, lowercase. */
+function accentFree(text: string): string {
+  return text.normalize("NFD").replace(DIACRITICS, "").toLowerCase();
+}
+
+/** Upcoming cohorts whose program's name, typed, misses their own doc. */
+function cohortsNotFound(
+  index: SearchIndex,
+  content: IndexedContent,
+  now: Date
+): Cohort[] {
+  return upcomingCohorts(content.cohorts, now).filter((upcoming) => {
+    const name =
+      content.programs.find((p) => p.slug === upcoming.program)?.name ?? "";
+    return !search(index, accentFree(name), now).some(
+      ({ doc }) =>
+        doc.kind === "cohort" && doc.title === name && doc.end === upcoming.end
+    );
+  });
+}
 
 function page(
   id: string,
@@ -44,13 +71,21 @@ function program(slug: string, name: string): Program {
   });
 }
 
-function cohort(programSlug: string, start: string, end: string): Cohort {
+function cohort(
+  programSlug: string,
+  start: string,
+  end: string,
+  {
+    city = "Monterrey",
+    modality = "in-person",
+  }: { city?: string | null; modality?: Modality } = {}
+): Cohort {
   return CohortSchema.parse({
     program: programSlug,
     start,
     end,
-    city: "Monterrey",
-    modality: "in-person",
+    city,
+    modality,
   });
 }
 
@@ -87,6 +122,20 @@ const CONTENT = {
 };
 
 const INDEX = buildSearchIndex(CONTENT, "es", LABELS, BUILT);
+
+// As the Sheet writes them: a city with an accent, and an online cohort
+// with no city, shown as "En línea".
+const WITH_COHORTS: IndexedContent = {
+  ...CONTENT,
+  cohorts: [
+    cohort("black-belt", "2027-01-11", "2027-05-28", { city: "Querétaro" }),
+    cohort("green-belt", "2027-02-01", "2027-03-15", {
+      city: null,
+      modality: "online",
+    }),
+  ],
+};
+const COHORT_INDEX = buildSearchIndex(WITH_COHORTS, "es", LABELS, BUILT);
 
 function titles(index: SearchIndex, query: string, now = BUILT) {
   return search(index, query, now).map((hit) => hit.doc.title);
@@ -219,6 +268,35 @@ describe("search", () => {
     expect(kinds).toContain("program");
   });
 
+  it("finds every upcoming cohort by its program's name", () => {
+    expect(upcomingCohorts(WITH_COHORTS.cohorts, BUILT)).toHaveLength(2);
+    expect(cohortsNotFound(COHORT_INDEX, WITH_COHORTS, BUILT)).toEqual([]);
+  });
+
+  it("finds a cohort by its accented city and by En línea, typed without accents", () => {
+    const found = (query: string) =>
+      search(COHORT_INDEX, query, BUILT).map((hit) => [
+        hit.doc.kind,
+        hit.doc.title,
+        hit.doc.snippet,
+      ]);
+    expect(found("queretaro")).toEqual([
+      [
+        "cohort",
+        "Black Belt",
+        "Del 11 de enero de 2027 al 28 de mayo de 2027 · Presencial, Querétaro",
+      ],
+    ]);
+    // Every program here is taught online too, so they match as well.
+    expect(found("linea").filter(([kind]) => kind === "cohort")).toEqual([
+      [
+        "cohort",
+        "Green Belt",
+        "Del 1 de febrero de 2027 al 15 de marzo de 2027 · En línea",
+      ],
+    ]);
+  });
+
   it("never returns /admin or /api, even from a hand-made index", () => {
     const leak = (path: string): SearchDoc => ({
       kind: "page",
@@ -260,7 +338,24 @@ describe("isSearchIndex", () => {
 });
 
 describe("the site's index", () => {
-  const index = buildSearchIndex(readContent(), "es", LABELS, new Date());
+  // As the build makes it (scripts/build-search-index.ts), on one clock.
+  const content = readContent();
+  const now = new Date();
+  const index = buildSearchIndex(content, "es", LABELS, now);
+  const spanish = content.pages.filter((p) => p.locale === "es");
+  const programNamed = (slug: string) =>
+    content.programs.find((p) => p.slug === slug)?.name;
+  // A program's page is listed once, as the program.
+  const pages = spanish.map((p) => ({
+    query: accentFree(p.title),
+    title: programNamed(p.id) ?? p.title,
+    path: p.path,
+  }));
+  const programs = content.programs.map((p) => ({
+    query: accentFree(p.name),
+    name: p.name,
+    path: spanish.find((s) => s.id === p.slug)?.path ?? TRAINING,
+  }));
 
   it("holds no /admin or /api path", () => {
     expect(index.docs.length).toBeGreaterThan(0);
@@ -269,6 +364,40 @@ describe("the site's index", () => {
 
   it("stays under 30 KB gzipped", () => {
     expect(gzipSync(JSON.stringify(index)).length).toBeLessThan(30 * 1024);
+  });
+
+  it("leads to every page content/sources.json lists, and nowhere else", () => {
+    expect(new Set(index.docs.map((doc) => doc.path))).toEqual(
+      new Set(content.sources.pages.map((source) => source.path))
+    );
+  });
+
+  it("has accented titles, so the queries really drop accents", () => {
+    const accented = [
+      ...spanish.map((p) => p.title),
+      ...content.programs.map((p) => p.name),
+    ].filter((title) => DIACRITIC.test(title.normalize("NFD")));
+    expect(accented.length).toBeGreaterThan(0);
+  });
+
+  it.each(pages)("ranks $title first for $query", ({ query, title, path }) => {
+    expect(search(index, query, now)[0]?.doc).toMatchObject({ title, path });
+  });
+
+  it.each(programs)(
+    "ranks the program $name first for $query",
+    ({ query, name, path }) => {
+      expect(search(index, query, now)[0]?.doc).toMatchObject({
+        kind: "program",
+        title: name,
+        path,
+      });
+    }
+  );
+
+  // None today (content/cohorts.json holds past ones); the Sheet adds them.
+  it("finds every upcoming cohort by its program's name", () => {
+    expect(cohortsNotFound(index, content, now)).toEqual([]);
   });
 });
 

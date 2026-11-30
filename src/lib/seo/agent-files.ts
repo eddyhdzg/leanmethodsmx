@@ -4,6 +4,7 @@ import { HTML_LANG } from "@/lib/i18n";
 import { m } from "@/paraglide/messages.js";
 import { baseLocale } from "@/paraglide/runtime.js";
 import { agentBlock } from "./agent";
+import { FILE_TYPES, PREVIEW_ROBOTS } from "./asset-headers";
 import { publicPages } from "./content";
 import {
   absoluteUrl,
@@ -17,7 +18,8 @@ import {
  * The files agents and crawlers read: robots.txt, sitemap.xml, llms.txt,
  * llms-full.txt and a Markdown twin of every page. The Worker answers them
  * (src/server.ts); the build prerenders all but the `.md` twins to static
- * files (vite.config.ts `pages`). Server only: it reads the content layer.
+ * files (vite.config.ts `pages`), whose types come from `_headers`
+ * (asset-headers.ts). Server only: it reads the content layer.
  */
 
 /** The page's URL path in its own locale: `/`, `/contacto`, `/en`. */
@@ -182,17 +184,22 @@ export function robotsTxt(site: Site = SITE): string {
 const FILE_SLASH = /(?<=\.(?:md|txt|xml))\/$/u;
 
 const MARKDOWN = "text/markdown; charset=utf-8";
-const TEXT = "text/plain; charset=utf-8";
 
-/** The four site files, by path. vite.config.ts prerenders the same list. */
+/**
+ * The four site files, by path, with the types `_headers` also gives their
+ * prerendered copies (asset-headers.ts).
+ */
 const FILES: Record<
   string,
   { body: (pages: Page[], site: Site) => string; type: string }
 > = {
-  "/robots.txt": { body: (_pages, site) => robotsTxt(site), type: TEXT },
-  "/sitemap.xml": { body: sitemapXml, type: "application/xml; charset=utf-8" },
-  "/llms.txt": { body: llmsTxt, type: TEXT },
-  "/llms-full.txt": { body: llmsFullTxt, type: TEXT },
+  "/robots.txt": {
+    body: (_pages, site) => robotsTxt(site),
+    type: FILE_TYPES["/robots.txt"],
+  },
+  "/sitemap.xml": { body: sitemapXml, type: FILE_TYPES["/sitemap.xml"] },
+  "/llms.txt": { body: llmsTxt, type: FILE_TYPES["/llms.txt"] },
+  "/llms-full.txt": { body: llmsFullTxt, type: FILE_TYPES["/llms-full.txt"] },
 };
 
 function reply(
@@ -249,9 +256,6 @@ export function agentResponse(
   }
   return markdownResponse(path, pages, site);
 }
-
-/** The header a preview sends on every response (`_headers` for assets). */
-const PREVIEW_ROBOTS = "noindex, nofollow";
 
 /** On a preview, ask every crawler to stay out, whatever the Worker answered. */
 export function withIndexing(response: Response, preview: boolean): Response {

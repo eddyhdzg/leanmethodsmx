@@ -17,7 +17,7 @@ import { publicContact } from "@/content/contact";
 import { usePageviewBeacon } from "@/hooks/use-pageview-beacon";
 import { HTML_LANG } from "@/lib/i18n";
 import { agentMeta } from "@/lib/seo/agent";
-import { siteHead } from "@/lib/seo/head";
+import { documentTitle, siteHead } from "@/lib/seo/head";
 import { THEME_SCRIPT } from "@/lib/theme";
 import { m } from "@/paraglide/messages.js";
 import { getLocale } from "@/paraglide/runtime.js";
@@ -41,16 +41,30 @@ const BEACON = __CF_WEB_ANALYTICS_TOKEN__
 
 const ADMIN_PATH = /^\/admin(?:\/|$)/u;
 
+/**
+ * The default title, which each route replaces with its own (pageHead). The
+ * root is the only not-found boundary, so its match says when it renders
+ * NotFound: the 404 gets its own title and a description, never the home's.
+ */
+function defaultHead(notFound: boolean | undefined) {
+  if (!notFound) {
+    return [{ title: m.home_title() }];
+  }
+  return [
+    { title: documentTitle(m.not_found_title()) },
+    { name: "description", content: m.not_found_body() },
+  ];
+}
+
 // `/en` and below are a Spanish 404 until English ships: without FEATURE_EN
 // Paraglide compiles no English URL (src/i18n/url-patterns.ts).
 export const Route = createRootRoute({
-  head: () => ({
+  head: ({ match }) => ({
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
       { name: "theme-color", content: "#116498" },
-      // The default; each route sets its own (pageHead).
-      { title: m.home_title() },
+      ...defaultHead(match._notFound),
       ...siteHead().meta,
       // How agents search the site (brief 03), on every page.
       ...agentMeta(getLocale()),
