@@ -1,9 +1,10 @@
 import { cva } from "class-variance-authority";
+import { cn } from "cn";
 
 // Its own module, apart from Button (button.tsx): the shell styles links and
 // native buttons with it on every page, and importing it from button.tsx
 // brought Base UI's Button into every page's first chunk.
-export const buttonVariants = cva(
+const variants = cva(
   "group/button font-ui focus-visible:border-ring focus-visible:ring-ring/50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 inline-flex shrink-0 items-center justify-center rounded-lg border border-transparent bg-clip-padding text-sm font-medium whitespace-nowrap transition-all outline-none select-none focus-visible:ring-3 active:not-aria-[haspopup]:translate-y-px disabled:pointer-events-none disabled:opacity-50 aria-invalid:ring-3 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
   {
     variants: {
@@ -18,6 +19,12 @@ export const buttonVariants = cva(
         destructive:
           "bg-destructive/10 text-destructive hover:bg-destructive/20 focus-visible:border-destructive focus-visible:ring-destructive/20 dark:bg-destructive/20 dark:hover:bg-destructive/15 dark:focus-visible:ring-destructive/40",
         link: "text-primary underline-offset-4 hover:underline",
+        // The US site's call to action: a navy pill, its label in the
+        // accent italic, then a ChevronRight the caller adds.
+        brand:
+          "font-display bg-primary text-primary-foreground hover:bg-primary/90 rounded-full font-normal italic",
+        "outline-brand":
+          "font-display border-primary text-primary hover:bg-primary hover:text-primary-foreground rounded-full bg-transparent font-normal italic",
       },
       size: {
         default:
@@ -33,9 +40,26 @@ export const buttonVariants = cva(
         "icon-lg": "size-12 [&_svg:not([class*='size-'])]:size-5",
       },
     },
+    // A brand pill's own size, after the size variant so it wins.
+    compoundVariants: [
+      {
+        variant: ["brand", "outline-brand"],
+        size: "default",
+        class: "h-12 px-6 text-lg [&_svg:not([class*='size-'])]:size-5",
+      },
+    ],
     defaultVariants: {
       variant: "default",
       size: "default",
     },
   }
 );
+
+/**
+ * cva's classes, merged by cn: a variant's or a caller's class replaces the
+ * base class it conflicts with (`rounded-full` over `rounded-lg`) instead of
+ * leaving the winner to Tailwind's stylesheet order.
+ */
+export function buttonVariants(props?: Parameters<typeof variants>[0]) {
+  return cn(variants(props));
+}
