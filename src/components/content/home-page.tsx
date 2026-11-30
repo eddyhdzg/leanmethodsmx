@@ -23,15 +23,18 @@ import { Inlines as InlinesNow } from "./markdown";
 import { Testimonials as TestimonialsNow } from "./testimonials";
 
 /**
- * The blocks below the fold. In the browser their code loads after the
- * page's own, never on the hero's critical path; the testimonials' code (and
- * the formatting it imports) only when the Sheet has approved rows: none
- * yet. The server renders them at once: a `lazy` block suspends during the
- * prerender, and the HTML then carries it after the footer, hidden until an
- * inline script moves it (e2e/page-layouts.spec.ts fails on that). Start's
- * compiler keeps one branch per build and drops the other's imports, so the
- * browser loads what it did before; static imports put them on the hero's
- * first load, and CI scored / 0.93 to 0.96 with them.
+ * The blocks below the fold. In the browser the client logos' and the
+ * testimonials' code loads after the page's own, never on the hero's
+ * critical path; the testimonials' only when the Sheet has approved rows:
+ * none yet. Markdown's `Inlines` and the date formatting ride in the shared
+ * `page` chunk that the hero's first load needs anyway (vite.config.ts), so
+ * the lazy import of ./markdown fetches only a facade that points there. The
+ * server renders them at once: a `lazy` block suspends during the prerender,
+ * and the HTML then carries it after the footer, hidden until an inline
+ * script moves it (e2e/page-layouts.spec.ts fails on that). Start's compiler
+ * keeps one branch per build and drops the other's imports, so the browser
+ * loads what it did before; static imports put them on the hero's first
+ * load, and CI scored / 0.93 to 0.96 with them.
  */
 const belowTheFold = createIsomorphicFn()
   .server(() => ({

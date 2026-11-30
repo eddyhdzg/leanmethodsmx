@@ -93,6 +93,24 @@ function trail(path: string, locale: Locale): Crumb[] {
   });
 }
 
+/** The site-wide lists, each as a page carries it. */
+type Lists = Pick<PageData, "cohorts" | "matrix" | "programs" | "testimonials">;
+
+/**
+ * The lists a route asked for out of `all`, the others empty and the table
+ * null: every list when a caller names none, as a tab that loaded before
+ * routes named theirs still does.
+ */
+export function pickLists(all: Lists, parts?: readonly Part[]): Lists {
+  const wants = (part: Part) => parts?.includes(part) ?? true;
+  return {
+    cohorts: wants("cohorts") ? all.cohorts : [],
+    matrix: wants("matrix") ? all.matrix : null,
+    programs: wants("programs") ? all.programs : [],
+    testimonials: wants("testimonials") ? all.testimonials : [],
+  };
+}
+
 function shown({
   blocks,
   description,
@@ -108,9 +126,7 @@ function shown({
 /**
  * The page in `locale`, or its Spanish text while the translation does not
  * exist (the page marks it `lang="es-MX"`), with the `parts` its route asked
- * for: every list when a caller names none, as a tab that loaded before
- * routes named theirs still does. Cohorts are the ones still upcoming on
- * `now`.
+ * for (`pickLists`). Cohorts are the ones still upcoming on `now`.
  */
 export function pageData(
   id: string,
@@ -123,14 +139,18 @@ export function pageData(
     // An id no route uses (anyone can call the server function): a 404.
     throw notFound();
   }
-  const wants = (part: Part) => parts?.includes(part) ?? true;
   return {
     page: shown(page),
-    programs: wants("programs") ? content.programs : [],
-    cohorts: wants("cohorts") ? upcomingCohorts(content.cohorts, now) : [],
-    matrix: wants("matrix") ? content.matrix : null,
     stats: content.stats[page.id] ?? [],
-    testimonials: wants("testimonials") ? content.testimonials : [],
     trail: trail(page.path, locale),
+    ...pickLists(
+      {
+        cohorts: upcomingCohorts(content.cohorts, now),
+        matrix: content.matrix,
+        programs: content.programs,
+        testimonials: content.testimonials,
+      },
+      parts
+    ),
   };
 }

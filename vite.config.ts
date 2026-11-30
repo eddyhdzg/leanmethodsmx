@@ -58,9 +58,13 @@ export default defineConfig({
             // Then the page pieces eight or more chunks share (the photo
             // hero, the Markdown, the sections), in one more: each was a
             // file of its own, under 1.3 KiB, and Lighthouse's slow 4G
-            // gives each file a round trip on one of six connections. A
-            // lower count also takes the program pages' pieces, which
-            // every other page would then load (JS_GATE).
+            // gives each file a round trip on one of six connections. Every
+            // page loads all of it, so the shortest ones carry pieces they
+            // do not draw (the date format and cohort labels, Markdown on
+            // the home): 1.5 to 2.6 KiB more there, for five or six fewer
+            // files on the training pages. A lower count also takes
+            // the program pages' pieces, which every other page would then
+            // load (JS_GATE).
             codeSplitting: {
               groups: [
                 { name: "app", tags: ["$initial"] },

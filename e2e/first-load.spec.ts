@@ -34,6 +34,15 @@ const DIAGRAM =
 const WIDTH = /\s(?<width>\d+w)$/u;
 /** A computed font-family that starts with the accent font itself. */
 const ACCENT_FIRST = /^"?Newsreader"?,/u;
+/** The mark's four brand colors (app.css), the same in both themes. */
+const BRAND_COLORS: Record<string, readonly number[]> = {
+  navy: [17, 100, 152],
+  blue: [65, 131, 173],
+  steel: [112, 162, 193],
+  pale: [160, 193, 214],
+};
+/** A screenshot pixel this close to a brand color, per channel, is on it. */
+const COLOR_SLACK = 6;
 /** A program's one-line summary: the certification cards print it. */
 const SUMMARY = readContent().programs[0]?.summary ?? "";
 
@@ -81,6 +90,26 @@ function timings(page: Page) {
       }),
     ACCENT_FONT.source
   );
+}
+
+/** The brand colors a screenshot shows fewer than four pixels of. */
+async function missingBrandColors(png: Buffer) {
+  const { data, info } = await sharp(png)
+    .removeAlpha()
+    .raw()
+    .toBuffer({ resolveWithObject: true });
+  const onColor = (start: number, rgb: readonly number[]) =>
+    rgb.every(
+      (value, channel) =>
+        Math.abs((data[start + channel] ?? 0) - value) <= COLOR_SLACK
+    );
+  const starts = Array.from(
+    { length: data.length / info.channels },
+    (_, pixel) => pixel * info.channels
+  );
+  return Object.entries(BRAND_COLORS)
+    .filter(([, rgb]) => starts.filter((i) => onColor(i, rgb)).length < 4)
+    .map(([name]) => name);
 }
 
 /** Every layout shift so far that no input caused, summed. */
@@ -184,15 +213,18 @@ test("the footer draws the header's logo paths with <use>: one copy per page", a
   );
   await expect(footerLogo.locator('use[href="#logo-artwork"]')).toHaveCount(1);
   await expect(footerLogo.locator("path")).toHaveCount(0);
-  // Drawn, not an empty box: the mark's four colors and the wordmark.
-  const contrast = async () => {
-    await footerLogo.scrollIntoViewIfNeeded();
-    const { channels } = await sharp(await footerLogo.screenshot()).stats();
-    return Math.max(...channels.slice(0, 3).map((channel) => channel.stdev));
-  };
-  expect(await contrast(), "light").toBeGreaterThan(30);
+  // Drawn in the mark's four colors, which the <use> copy resolves from the
+  // header's classes, in both themes (an unstyled copy draws them black).
+  await footerLogo.scrollIntoViewIfNeeded();
+  expect(
+    await missingBrandColors(await footerLogo.screenshot()),
+    "light"
+  ).toEqual([]);
   await page.evaluate(() => document.documentElement.classList.add("dark"));
-  expect(await contrast(), "dark").toBeGreaterThan(30);
+  expect(
+    await missingBrandColors(await footerLogo.screenshot()),
+    "dark"
+  ).toEqual([]);
 });
 
 test("a prerendered page hydrates from its blocks, not its Markdown source", async ({

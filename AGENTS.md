@@ -220,23 +220,27 @@ Git and PRs:
 - A page whose LCP is a photo pays, in Lighthouse's simulation, for every
   request that finishes before that photo paints (the shared JS and fonts
   included); a text LCP counts only render-blocking ones. The simulation
-  is slow 4G over HTTP/1.1: six connections, 150 ms round trips, and a
-  first TCP window of 14,600 bytes. So a photo hero is preloaded through
-  `pageHead(data, { hero })` with a light phone set
+  is slow 4G: 150 ms round trips and a first TCP window of 14,600 bytes,
+  over HTTP/1.1's six connections in ci.yml's local run (the preview's run
+  in pr-preview.yml is HTTP/2, one connection). So a photo hero is
+  preloaded through `pageHead(data, { hero })` with a light phone set
   (`src/lib/hero-photo.ts`), and nothing else loads early: the method
   icons' sprite waits for its row, and the accent italic (Newsreader)
-  waits until the hero has painted (`src/lib/accent-font.ts`). The HTML
-  fits that first window, gzipped and with its headers: past it, a page
-  pays another round trip before its stylesheet starts (Entrenamiento was
-  15.7 KB; ¿Qué programa elegir?, the longest page, is 17 KB). So the
-  hydration data carries a page's blocks, never its Markdown (`ShownPage`,
+  waits until the hero has painted (`src/lib/accent-font.ts`). Keep the
+  HTML inside that first window, gzipped and with its headers, where a
+  page's words allow: past it, a page pays another round trip before its
+  stylesheet starts (Entrenamiento was 15.7 KB). Three pages are still one
+  round trip over: ¿Qué programa elegir? (17 KB), Master Black Belt and
+  Black Belt (`scripts/check-seo.ts` logs each page). So the hydration
+  data carries a page's blocks, never its Markdown (`ShownPage`,
   `src/content/bundled.ts`), and the footer's logo is a `<use>` of the
   header's paths (`LogoCopy`). Each tiny first-load chunk costs a round
   trip on one of the six connections: the page pieces most chunks share
-  ride in one `page` chunk (vite.config.ts). What follows the first screen
-  sits in `BelowTheFold` (`content-visibility: auto`), but Chrome still
-  renders a box 730 px under a 412 x 823 phone's fold and fetches its lazy
-  photos, so only content further down waits.
+  ride in one `page` chunk (vite.config.ts), even on a page that draws
+  only some of them. What follows the first screen sits in `BelowTheFold`
+  (`content-visibility: auto`), but Chrome still renders a box 730 px
+  under a 412 x 823 phone's fold and fetches its lazy photos, so only
+  content further down waits.
 
 ## Where things live
 
