@@ -298,7 +298,12 @@ for (const { path, id, photo, wide } of PAGES) {
         .filter(
           (entry) =>
             entry instanceof PerformanceResourceTiming &&
-            entry.initiatorType === "img"
+            (entry.initiatorType === "img" ||
+              // The hero is preloaded: it loads as its <link>'s.
+              (entry.initiatorType === "link" &&
+                ["avif", "webp", "jpg", "png"].includes(
+                  new URL(entry.name).pathname.split(".").at(-1) ?? ""
+                )))
         )
         .reduce(
           (sum, entry) =>

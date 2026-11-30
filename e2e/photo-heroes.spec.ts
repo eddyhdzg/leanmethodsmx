@@ -119,8 +119,9 @@ for (const path of PAGES) {
       await (await sprite).finished();
     }
     await phone.waitForLoadState("networkidle");
-    // The photos (<img> and <source> load as "img") and the icon sprite,
-    // which a <use> names with the symbol's #fragment.
+    // The photos (<img> and <source> load as "img", the preloaded hero as
+    // its <link>'s) and the icon sprite, which a <use> names with the
+    // symbol's #fragment.
     const bytes = await phone.evaluate(() =>
       performance
         .getEntriesByType("resource")
@@ -128,6 +129,10 @@ for (const path of PAGES) {
           (entry) =>
             entry instanceof PerformanceResourceTiming &&
             (entry.initiatorType === "img" ||
+              (entry.initiatorType === "link" &&
+                ["avif", "webp", "jpg", "png"].includes(
+                  new URL(entry.name).pathname.split(".").at(-1) ?? ""
+                )) ||
               new URL(entry.name).pathname.endsWith(".svg"))
         )
         .reduce(
