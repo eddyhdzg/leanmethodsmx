@@ -138,10 +138,13 @@ test.describe("English on: the switch goes to the same page", () => {
       await page.goto(spanish);
       await expect(page.locator('link[hreflang="en"]')).toHaveCount(1);
       // A plain link, in the prerendered HTML: it works before hydration.
-      await page.getByRole("link", { name: "English" }).click();
+      // Named by what it shows first ("EN, English"), as axe asks.
+      await page
+        .getByRole("link", { exact: true, name: "EN, English" })
+        .click();
       await expect(page).toHaveURL(english);
       await expect(page.locator("html")).toHaveAttribute("lang", "en");
-      const back = page.getByRole("link", { name: "Español" });
+      const back = page.getByRole("link", { exact: true, name: "ES, Español" });
       await expect(back).toHaveText("ES");
       // From the keyboard too.
       await back.focus();

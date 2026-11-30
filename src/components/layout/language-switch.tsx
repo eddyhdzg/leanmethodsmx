@@ -50,7 +50,8 @@ export function LanguageSwitch({
   }
   return (
     <a
-      aria-label={withLabel ? undefined : m.language_switch()}
+      // "EN, English": the visible label first, as axe asks of a name.
+      aria-label={withLabel ? undefined : m.language_switch_short()}
       className={cn(look, className)}
       href={localizeHref(pathname, { locale })}
       hrefLang={locale}

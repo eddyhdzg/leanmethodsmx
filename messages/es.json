@@ -103,6 +103,7 @@
   "search_cohort_dates": "Del {start} al {end}",
   "theme_dark": "Tema oscuro",
   "language_switch": "English",
+  "language_switch_short": "EN, English",
   "language_switch_soon": "English, coming soon",
   "language_switch_soon_short": "EN, English, coming soon",
   "ui_close": "Cerrar",
