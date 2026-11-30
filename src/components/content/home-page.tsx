@@ -1,0 +1,131 @@
+import metodologias from "@/assets/fotos/inicio/banda-metodologias.jpg?w=640;1280;1920&picture";
+import servicios from "@/assets/fotos/inicio/banda-servicios.jpg?w=640;1280;1920&picture";
+import hero from "@/assets/fotos/inicio/hero-consultoria.jpg?w=640;1280;1600&picture";
+import innovacion from "@/assets/fotos/inicio/innovacion-y-diseno.png?w=640;1024&picture";
+import leanSixSigma from "@/assets/fotos/inicio/lean-six-sigma.png?w=640;1024&picture";
+import planeacion from "@/assets/fotos/inicio/planeacion-estrategica.png?w=640;1024&picture";
+import { Container } from "@/components/layout/container";
+import { Band } from "@/components/sections/band";
+import { OverlapCards } from "@/components/sections/overlap-cards";
+import { PhotoHero } from "@/components/sections/photo-hero";
+import { PhotoTile } from "@/components/sections/photo-tile";
+import type { OutlineSection } from "@/content/markdown";
+import { firstLink, outline, paragraphs, plainText } from "@/content/markdown";
+import type { LoadedPage } from "@/content/page-data";
+import { isPagePath } from "@/i18n/url-patterns";
+import { HTML_LANG } from "@/lib/i18n";
+import { m } from "@/paraglide/messages.js";
+import { ClientLogoBand } from "./client-logos";
+import { Inlines } from "./markdown";
+import { Testimonials } from "./testimonials";
+
+/** The methods' photos, in the order content/es/inicio.md lists them. */
+const TILE_PHOTOS = [
+  { source: planeacion, alt: m.home_tile_planning_alt },
+  { source: innovacion, alt: m.home_tile_innovation_alt },
+  { source: leanSixSigma, alt: m.home_tile_lean_six_sigma_alt },
+];
+
+/**
+ * A service card from its `##` section: the section's title as the italic
+ * line, its `###` as the title, the first paragraph and the first link.
+ * `null` when the text lacks one of them or links outside the site.
+ */
+function serviceCard(section: OutlineSection) {
+  const [part] = section.parts;
+  const [body] = paragraphs(part?.blocks ?? []);
+  const link = firstLink(part?.blocks ?? []);
+  if (!(part && body && link && isPagePath(link.href))) {
+    return null;
+  }
+  return {
+    eyebrow: section.heading.text,
+    title: part.heading.text,
+    body: plainText(body),
+    cta: plainText(link.children),
+    to: link.href,
+  };
+}
+
+/**
+ * Inicio, as leanmethods.com.mx lays it out with the US site's blocks: the
+ * photo hero, the three methods as photo tiles, the statement, the training
+ * and consulting cards over a photo band, the methods band and the clients.
+ * The text is the page's Markdown (`lang` marks it, Spanish on an English
+ * page until its translation exists); the labels are messages.
+ */
+export function HomePage({ data }: Readonly<{ data: LoadedPage }>) {
+  const { page, testimonials } = data;
+  const lang = HTML_LANG[page.locale];
+  const { intro, sections } = outline(page.blocks);
+  const [tagline, statement] = paragraphs(intro);
+  const [methods, ...services] = sections;
+  const cards = services.flatMap((section) => serviceCard(section) ?? []);
+  return (
+    <>
+      <PhotoHero
+        image={{ alt: m.home_hero_alt(), source: hero }}
+        subtitle={<span lang={lang}>{page.title}</span>}
+        tagline={tagline ? <span lang={lang}>{plainText(tagline)}</span> : null}
+        title={m.home_hero_title()}
+      />
+      {methods ? <MethodTiles lang={lang} methods={methods} /> : null}
+      {statement ? (
+        <Band className="py-16 md:py-24">
+          <p
+            className="font-statement text-statement max-w-4xl text-balance"
+            lang={lang}
+          >
+            <Inlines nodes={statement} />
+          </p>
+        </Band>
+      ) : null}
+      {cards.length > 0 ? (
+        <div lang={lang}>
+          <OverlapCards cards={cards} image={servicios} />
+        </div>
+      ) : null}
+      <Band image={metodologias} variant="photo">
+        <h2 className="font-title-caps max-w-md self-start text-left text-balance">
+          {m.home_methods_title()}
+        </h2>
+      </Band>
+      <ClientLogoBand />
+      {testimonials.length > 0 ? (
+        <Container className="pb-16">
+          <Testimonials items={testimonials} limit={3} more />
+        </Container>
+      ) : null}
+    </>
+  );
+}
+
+/** The three methods, each a photo with its title and line on a panel. */
+function MethodTiles({
+  lang,
+  methods,
+}: Readonly<{ lang: string; methods: OutlineSection }>) {
+  return (
+    <section aria-label={methods.heading.text} className="pt-10" lang={lang}>
+      <Container>
+        <ul className="grid gap-6 md:grid-cols-3">
+          {methods.parts.flatMap((part, index) => {
+            const photo = TILE_PHOTOS[index];
+            const [body] = paragraphs(part.blocks);
+            return photo && body ? (
+              <li key={part.heading.id}>
+                <PhotoTile
+                  body={plainText(body)}
+                  image={{ alt: photo.alt(), source: photo.source }}
+                  title={part.heading.text}
+                />
+              </li>
+            ) : (
+              []
+            );
+          })}
+        </ul>
+      </Container>
+    </section>
+  );
+}

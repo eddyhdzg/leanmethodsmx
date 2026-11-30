@@ -5,7 +5,7 @@ updated: 2026-11-29
 ---
 ¿Listo para resolverlo con Lean Methods?
 
-Somos una firma con presencia internacional de solución de problemas.
+Somos una firma con **presencia internacional** de solución de problemas.
 
 ## Nuestras metodologías
 

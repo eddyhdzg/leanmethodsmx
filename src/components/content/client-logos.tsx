@@ -12,6 +12,7 @@ import linde from "@/assets/clientes/linde.png?picture";
 import siemens from "@/assets/clientes/siemens.png?picture";
 import tyson from "@/assets/clientes/tyson.png?picture";
 import { LogoStrip } from "@/components/layout/logo-strip";
+import { Band } from "@/components/sections/band";
 import { m } from "@/paraglide/messages.js";
 
 /**
@@ -46,5 +47,14 @@ export function ClientLogos() {
         logos={CLIENTS}
       />
     </section>
+  );
+}
+
+/** The clients as a band of their own under a light caps title (the home). */
+export function ClientLogoBand() {
+  return (
+    <Band className="py-16 md:py-24" title={m.clients_title()}>
+      <LogoStrip label={m.clients_title()} logos={CLIENTS} />
+    </Band>
   );
 }

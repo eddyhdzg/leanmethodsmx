@@ -181,8 +181,10 @@ function control(prefix: string, name: LeadField, error: string | undefined) {
   };
 }
 
+// Pill fields, as the US contact form draws them; the message box is a
+// rounded rectangle (below).
 const CONTROL =
-  "h-11 w-full min-w-0 rounded-lg border border-input bg-background px-3 text-base text-foreground outline-none transition-[color,box-shadow] focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:border-destructive aria-invalid:ring-destructive/20";
+  "h-11 w-full min-w-0 rounded-full border border-input bg-background px-4 text-base text-foreground outline-none transition-[color,box-shadow] focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:border-destructive aria-invalid:ring-destructive/20";
 
 interface FieldProps {
   children: ReactNode;
@@ -405,7 +407,7 @@ export function LeadForm({ program }: LeadFormProps) {
       >
         <textarea
           {...control(prefix, "message", errors.message)}
-          className={cn(CONTROL, "h-auto min-h-32 py-2")}
+          className={cn(CONTROL, "h-auto min-h-32 rounded-2xl py-2")}
           rows={5}
         />
       </Field>
@@ -474,12 +476,12 @@ export function LeadForm({ program }: LeadFormProps) {
         </div>
       ) : null}
       <button
-        // No opacity fade: it would pass through a low-contrast color when
-        // the button comes on at hydration. cn() drops the variants' own
-        // padding and transition, as Button did.
+        // The brand pill, the form's full width. No opacity fade: it would
+        // pass through a low-contrast color when the button comes on at
+        // hydration, so cn() drops the variant's own transition.
         className={cn(
-          buttonVariants(),
-          "h-11 w-full px-6 transition-colors sm:w-auto sm:justify-self-start"
+          buttonVariants({ variant: "brand" }),
+          "w-full transition-colors"
         )}
         disabled={sending || !hydrated}
         type="submit"
