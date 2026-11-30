@@ -87,6 +87,12 @@ jobs:
       - name: Lighthouse (mobile, local build)
         run: pnpm exec lhci autorun
 
+      # The 404 and /admin/entrar, which no sitemap lists: the same
+      # assertions, minus the two SEO audits that ask for an indexable 200
+      # (lighthouserc.mjs, LHCI_NOINDEX).
+      - name: Lighthouse (mobile, local build, 404 and sign-in)
+        run: LHCI_NOINDEX=1 pnpm exec lhci autorun
+
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:

@@ -246,14 +246,19 @@ jobs:
       - name: Playwright + axe
         run: pnpm e2e
 
-      # The templates the preview's sitemap lists. LHCI_PREVIEW skips the
-      # crawlability audit (previews are noindex) and adds the JS budget,
-      # which only a compressed deploy can measure.
+      # Every public template, each of which the preview's sitemap must list.
+      # LHCI_PREVIEW skips the crawlability audit (previews are noindex). The
+      # JS budget is gated on the build instead (scripts/check-seo.ts).
       - name: Lighthouse (mobile)
         run: |
           curl -fsS "$BASE_URL/sitemap.xml" -o "$RUNNER_TEMP/sitemap.xml"
           LHCI_BASE_URL="$BASE_URL" LHCI_SITEMAP="$RUNNER_TEMP/sitemap.xml" LHCI_PREVIEW=1 \
             pnpm exec lhci autorun
+
+      # The 404 and /admin/entrar, which no sitemap lists (lighthouserc.mjs,
+      # LHCI_NOINDEX).
+      - name: Lighthouse (mobile, 404 and sign-in)
+        run: LHCI_BASE_URL="$BASE_URL" LHCI_PREVIEW=1 LHCI_NOINDEX=1 pnpm exec lhci autorun
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
