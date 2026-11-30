@@ -193,15 +193,16 @@ Git and PRs:
 - cmdk's own `Command.Dialog` throws: `vite.config.ts` aliases its Radix
   Dialog to `src/lib/radix-dialog-stub.ts`. Use `CommandDialog` from
   `src/components/ui/command.tsx` (Base UI).
-- Pages sit 3.5 to 11 KiB under `JS_GATE`, which stays at 150 KiB. Shell
+- Pages sit 4.7 to 11 KiB under `JS_GATE`, which stays at 150 KiB. Shell
   and page code style links and native buttons with `buttonVariants` from
   `src/components/ui/button-variants.ts`; importing `button.tsx` puts Base
   UI's Button in every page's first chunk. Code a page needs only later is
   a dynamic `import()`: the server function (`loadPage`), the palette, the
   mobile menu, the lead form (`src/components/lazy-lead-form.tsx`, a
-  screen before it scrolls into view), the program table and the
-  lightbox. Artwork stays out of JS: the method icons are one SVG sprite
-  drawn with `<use>` (inlined, their paths were 8 KiB gzip on
+  screen before it scrolls into view), what the training pages show below
+  their first screen (`src/components/content/lazy-training-blocks.tsx`)
+  and the lightbox. Artwork stays out of JS: the method icons are one SVG
+  sprite drawn with `<use>` (inlined, their paths were 8 KiB gzip on
   /consultoria). A hero's file names do ride in the first chunk: the
   route that preloads a hero holds its sets, and route definitions share
   that chunk (the seven training heroes' names are 0.6 KiB of it).
