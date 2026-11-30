@@ -5,19 +5,25 @@ import type { JsonLdObject } from "@/lib/seo/jsonld";
 import { courseJsonLd, eventsJsonLd } from "@/lib/seo/jsonld";
 import { localizedPath, SITE, SITE_NAME } from "@/lib/seo/site";
 import { getLocale } from "@/paraglide/runtime.js";
+import type { Part } from "./bundled";
 import type { getPageData } from "./fetch-page";
 
 export type LoadedPage = Awaited<ReturnType<typeof getPageData>>;
 
 /**
- * A route's loader: the page `id` (its content/es/<id>.md) in this locale.
+ * A route's loader: the page `id` (its content/es/<id>.md) in this locale,
+ * and the site-wide lists its page draws (`parts`): the others come empty,
+ * as every prerendered page carries its data a second time, for hydration.
  * A prerendered page hydrates from the data in its own HTML and never runs
  * this, so the server function's client (fetch-page.ts, with seroval) is
  * imported here, on the first client navigation, never with the page.
  */
-export async function loadPage(id: string): Promise<LoadedPage> {
+export async function loadPage(
+  id: string,
+  parts: Part[] = []
+): Promise<LoadedPage> {
   const { getPageData: fetchPage } = await import("./fetch-page");
-  return await fetchPage({ data: { id, locale: getLocale() } });
+  return await fetchPage({ data: { id, locale: getLocale(), parts } });
 }
 
 /** What a page adds to its head: its program's Course, the calendar's

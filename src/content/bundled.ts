@@ -36,12 +36,27 @@ interface Crumb {
   path: string;
 }
 
-/** What a page renders: its text plus the data its blocks list. */
+/**
+ * A page as the browser gets it: its parsed `blocks`, not the Markdown they
+ * came from. No component reads `body` (the agent files and the search index
+ * read it here, on the server), and a prerendered page carries this data in
+ * its HTML a second time, for hydration.
+ */
+type ShownPage = Omit<PageContent, "body">;
+
+/**
+ * The site-wide lists a page can draw beyond its own text and figures. A
+ * route asks for the ones its page draws (`loadPage`); the others come
+ * empty, so a page's HTML never carries data it does not show.
+ */
+export type Part = "cohorts" | "matrix" | "programs" | "testimonials";
+
+/** What a page renders: its text plus the lists its route asked for. */
 export interface PageData {
   cohorts: Cohort[];
   /** Which phases each program covers (/entrenamiento, ¿Qué programa elegir?). */
-  matrix: ProgramMatrix;
-  page: PageContent;
+  matrix: ProgramMatrix | null;
+  page: ShownPage;
   programs: Program[];
   /** This page's figures (content/stats.json), none for most pages. */
   stats: Stat[];
@@ -78,24 +93,42 @@ function trail(path: string, locale: Locale): Crumb[] {
   });
 }
 
+function shown({
+  blocks,
+  description,
+  id,
+  locale,
+  path,
+  title,
+  updated,
+}: PageContent): ShownPage {
+  return { blocks, description, id, locale, path, title, updated };
+}
+
 /**
  * The page in `locale`, or its Spanish text while the translation does not
- * exist (the page marks it `lang="es-MX"`). Cohorts are the ones still
- * upcoming on `now`.
+ * exist (the page marks it `lang="es-MX"`), with the `parts` its route asked
+ * for. Cohorts are the ones still upcoming on `now`.
  */
-export function pageData(id: string, locale: Locale, now: Date): PageData {
+export function pageData(
+  id: string,
+  locale: Locale,
+  now: Date,
+  parts: readonly Part[]
+): PageData {
   const page = inLocale((p) => p.id === id, locale);
   if (!page) {
     // An id no route uses (anyone can call the server function): a 404.
     throw notFound();
   }
+  const wants = (part: Part) => parts.includes(part);
   return {
-    page,
-    programs: content.programs,
-    cohorts: upcomingCohorts(content.cohorts, now),
-    matrix: content.matrix,
+    page: shown(page),
+    programs: wants("programs") ? content.programs : [],
+    cohorts: wants("cohorts") ? upcomingCohorts(content.cohorts, now) : [],
+    matrix: wants("matrix") ? content.matrix : null,
     stats: content.stats[page.id] ?? [],
-    testimonials: content.testimonials,
+    testimonials: wants("testimonials") ? content.testimonials : [],
     trail: trail(page.path, locale),
   };
 }
