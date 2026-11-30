@@ -178,7 +178,9 @@ export function ChooseProgramPage({
           phone: hero.phone,
           source: hero.wide,
         }}
-        title={page.title}
+        // No hyphens: balanced on a phone, "PROGRAMA" broke in two though
+        // every word of the title fits a 320 px line whole.
+        title={<span className="hyphens-manual">{page.title}</span>}
         tone="overlay"
       />
       <ExtraLead blocks={lead} />

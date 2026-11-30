@@ -611,4 +611,24 @@ test.describe("with JavaScript off", () => {
       await expect(main.getByLabel(PROGRAM_FIELD)).toHaveValue(slug);
     });
   }
+
+  for (const id of [
+    "que-programa-elegir",
+    "calendario",
+    "planeacion-estrategica",
+  ]) {
+    const { path, title, blocks } = pageOf(id);
+    it(`${path} shows its title and every section`, async ({ page }) => {
+      await page.goto(path);
+      const main = page.getByRole("main");
+      await expect(main.getByRole("heading", { level: 1 })).toHaveText(title);
+      await Promise.all(
+        splitSections(blocks).sections.map((section) =>
+          expect(
+            main.getByRole("heading", { level: 2, name: section.heading.text })
+          ).toBeVisible()
+        )
+      );
+    });
+  }
 });
