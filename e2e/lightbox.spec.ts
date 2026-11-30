@@ -136,7 +136,8 @@ test("Esc, the close button and the veil each close it, focus back on the trigge
   await expect(trigger).toBeFocused();
 });
 
-for (const theme of ["light", "dark"] as const) {
+const THEMES: ("light" | "dark")[] = ["light", "dark"];
+for (const theme of THEMES) {
   test(`axe finds nothing in the open dialog (${theme})`, async ({ page }) => {
     const trigger = await openPage(page, theme);
     await trigger.click();

@@ -26,13 +26,13 @@ const EN_LINK = 'a[href="/en"], a[href^="/en/"], a[href^="/en#"]';
 const FIRST_OPEN_MS = 15_000;
 
 /** Each Spanish page and its English slug (src/i18n/url-patterns.ts). */
-const PAIRS = [
+const PAIRS: [spanish: string, english: string][] = [
   ["/", "/en"],
   ["/entrenamiento/green-belt", "/en/training/green-belt"],
   ["/quienes-somos", "/en/about"],
-] as const;
-const OFF = ENGLISH ? [] : PAIRS;
-const ON = ENGLISH ? PAIRS : [];
+];
+const OFF: typeof PAIRS = ENGLISH ? [] : PAIRS;
+const ON: typeof PAIRS = ENGLISH ? PAIRS : [];
 /** The one page for the checks that need only one, on its build. */
 const ONE_OFF = OFF.slice(1, 2);
 const ONE_ON = ON.slice(1, 2);

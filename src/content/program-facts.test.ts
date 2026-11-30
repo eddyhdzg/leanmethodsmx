@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { plainText } from "./markdown";
 import { readContent } from "./read-content";
-import type { Modality } from "./schema";
+import type { Modality, Program } from "./schema";
 import { splitSections } from "./sections";
 
 const MODULE = /^Módulo\b/u;
@@ -71,39 +71,38 @@ const STATED: Record<string, Stated> = {
 describe("each program page states its facts card", () => {
   const { pages, programs } = readContent();
 
-  it.each(programs.map((program) => [program.slug, program] as const))(
-    "%s",
-    (slug, program) => {
-      const page = pages.find((p) => p.id === slug && p.locale === "es");
-      const stated = STATED[slug];
-      expect(page, slug).toBeDefined();
-      expect(stated, `${slug}: add its facts to STATED`).toBeDefined();
-      const body = page?.body ?? "";
-      expect(stated?.hours).toContain(`${program.hours} horas`);
-      expect(body).toContain(stated?.hours);
-      expect(body).toContain(stated?.modules);
-      // The card's count is the page's: its contents list one item per
-      // "Módulo ...", or, with none, are one module's ("Contenidos del
-      // Módulo").
-      const contents = splitSections(page?.blocks ?? []).sections.find(
-        (section) => section.heading.text.startsWith("Contenidos")
-      );
-      const listed = (contents?.blocks ?? [])
-        .flatMap((block) => (block.type === "list" ? block.items : []))
-        .filter((item) => MODULE.test(plainText(item.children))).length;
-      expect(Math.max(listed, 1)).toBe(program.modules);
-      // Every modality the card shows has its words, or is an open question.
-      expect(Object.keys(stated?.modalities ?? {}).sort()).toEqual(
-        [...program.modalities].sort()
-      );
-      const statedWords = Object.values(stated?.modalities ?? {}).filter(
-        (words): words is string => typeof words === "string"
-      );
-      for (const words of statedWords) {
-        expect(body).toContain(words);
-      }
+  it.each(
+    programs.map((program): [string, Program] => [program.slug, program])
+  )("%s", (slug, program) => {
+    const page = pages.find((p) => p.id === slug && p.locale === "es");
+    const stated = STATED[slug];
+    expect(page, slug).toBeDefined();
+    expect(stated, `${slug}: add its facts to STATED`).toBeDefined();
+    const body = page?.body ?? "";
+    expect(stated?.hours).toContain(`${program.hours} horas`);
+    expect(body).toContain(stated?.hours);
+    expect(body).toContain(stated?.modules);
+    // The card's count is the page's: its contents list one item per
+    // "Módulo ...", or, with none, are one module's ("Contenidos del
+    // Módulo").
+    const contents = splitSections(page?.blocks ?? []).sections.find(
+      (section) => section.heading.text.startsWith("Contenidos")
+    );
+    const listed = (contents?.blocks ?? [])
+      .flatMap((block) => (block.type === "list" ? block.items : []))
+      .filter((item) => MODULE.test(plainText(item.children))).length;
+    expect(Math.max(listed, 1)).toBe(program.modules);
+    // Every modality the card shows has its words, or is an open question.
+    expect(Object.keys(stated?.modalities ?? {}).sort()).toEqual(
+      [...program.modalities].sort()
+    );
+    const statedWords = Object.values(stated?.modalities ?? {}).filter(
+      (words): words is string => typeof words === "string"
+    );
+    for (const words of statedWords) {
+      expect(body).toContain(words);
     }
-  );
+  });
 
   it("leaves open only the questions the PR asks the owner", () => {
     const open = Object.entries(STATED).flatMap(([slug, stated]) =>

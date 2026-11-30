@@ -116,7 +116,8 @@ describe("PhotoHero", () => {
 
   it("on dark, keeps one scrim under the text, brightens the photo and never veils it whole", () => {
     const veil = 'aria-hidden="true"';
-    for (const tone of ["light", "overlay"] as const) {
+    const tones: ("light" | "overlay")[] = ["light", "overlay"];
+    for (const tone of tones) {
       const out = hero(tone);
       const scrim = classesOf(out, "div", veil);
       expect(scrim).toContain("dark:scrim-center");
