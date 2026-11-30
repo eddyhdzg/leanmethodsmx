@@ -1,5 +1,5 @@
 import { ChevronRightIcon } from "lucide-react";
-import diagram from "@/assets/fotos/que-programa-elegir/certificacion-lean-seis-sigma.jpg?w=640;960&quality=80&picture";
+import diagram from "@/assets/fotos/que-programa-elegir/certificacion-lean-seis-sigma.jpg?w=480;720;960&quality=80&picture";
 import diagramFull from "@/assets/fotos/que-programa-elegir/certificacion-lean-seis-sigma.jpg?w=960&lightbox";
 import { Container } from "@/components/layout/container";
 import { PhotoHero } from "@/components/sections/photo-hero";

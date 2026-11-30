@@ -97,7 +97,7 @@ node scripts/shrink-photos.ts <source> src/assets/fotos/<page>/<name>.jpg
 
 | File | Source | Original | Notes |
 | --- | --- | --- | --- |
-| `certificacion-lean-seis-sigma.jpg` | https://leanmethods.com.mx/wp-content/uploads/2016/06/6sigma-formato.jpg | 960 x 720 | "Certificación Internacional Lean Seis Sigma", the MX diagram of the levels. Shown at up to 640 px, AVIF and WebP at quality 80 for its small text; a tap opens it full size (`?w=960&lightbox`, ZoomableImage) |
+| `certificacion-lean-seis-sigma.jpg` | https://leanmethods.com.mx/wp-content/uploads/2016/06/6sigma-formato.jpg | 960 x 720 | "Certificación Internacional Lean Seis Sigma", the MX diagram of the levels. Shown at up to 640 px, AVIF and WebP at 480, 720 and 960 px and quality 80 for its small text, so a phone at 2x or less takes the 720 px file; a tap opens it full size (`?w=960&lightbox`, ZoomableImage) |
 
 ### `contacto/`
 
