@@ -7,6 +7,8 @@ const external = process.env.BASE_URL;
 const PORT = 4173;
 const ci = Boolean(process.env.CI);
 const LIGHTBOX = /lightbox\.spec\.ts$/u;
+/** Sets its own viewports: the phone project would only repeat it. */
+const OWN_VIEWPORTS = /photo-scrim\.spec\.ts$/u;
 
 export default defineConfig({
   testDir: "e2e",
@@ -24,7 +26,11 @@ export default defineConfig({
       use: { ...devices["Desktop Chrome"] },
       testIgnore: LIGHTBOX,
     },
-    { name: "mobile", use: { ...devices["Pixel 7"] }, testIgnore: LIGHTBOX },
+    {
+      name: "mobile",
+      use: { ...devices["Pixel 7"] },
+      testIgnore: [LIGHTBOX, OWN_VIEWPORTS],
+    },
     // The lightbox at the widths brief 09 names, a touch phone among them.
     {
       name: "lightbox-desktop",

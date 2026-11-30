@@ -14,27 +14,29 @@ const HERO_NEXT_ID = "siguiente";
 // photos at 390 and 1440 px, at the lightest or darkest 2% of the pixels
 // under the text (the text hidden, its shadow too).
 //
-// On dark, one scrim, never stacked: `scrim-center` (app.css), darkest
-// under the centered text and clear toward the edges, the photo itself a
-// little brighter, and a shadow on the light text only. The photo is never
-// darkened whole.
+// On dark, one scrim, behind the text only (`scrim-text`, app.css): above
+// and below the text the photo stays clear, its corners too, the photo
+// itself a little brighter, and a shadow on the light text. The photo is
+// never veiled whole.
 const DARK_TEXT =
   "dark:text-on-photo dark:text-shadow-lg dark:text-shadow-overlay";
 const TONES = {
   // On the photo's own light side (home, about): navy, and the subtitle in
   // ink, no veil. Worst spot: 3.9:1 navy, 3.3:1 ink (the about clouds).
   light: {
-    veil: "dark:scrim-center",
+    veil: "",
     text: cn("text-primary", DARK_TEXT),
     subtitle: "text-ink dark:text-on-photo",
     strip: "",
+    scrim: "dark:scrim-text",
   },
   // White on a navy veil (contact, training): 5.2:1 at worst.
   overlay: {
-    veil: "bg-overlay/60 dark:scrim-center dark:bg-transparent",
+    veil: "bg-overlay/60 dark:bg-transparent",
     text: cn("text-band-foreground", DARK_TEXT),
     subtitle: "",
     strip: "",
+    scrim: "dark:scrim-text",
   },
   // White on a solid navy band across the photo's middle, where the
   // program photos print their belt's name: the band hides it, the page's
@@ -49,6 +51,7 @@ const TONES = {
     subtitle: "",
     strip:
       "bg-band dark:border-brand-steel flex min-h-[11vw] items-center py-6 md:py-8 dark:border-t-2",
+    scrim: "",
   },
 };
 
@@ -56,8 +59,8 @@ const TONES = {
  * A page's top: a full-bleed photo (its LCP image, loaded eagerly at high
  * priority), the page's h1 in centered light caps, a sans subtitle, the
  * italic tagline, and a chevron that scrolls to what comes next. On dark,
- * the photo brightens a little and one scrim, darkest under the centered
- * text, keeps the now light text readable.
+ * the photo brightens a little and one scrim, behind the text only, keeps
+ * the now light text readable.
  */
 export function PhotoHero({
   className,
@@ -95,45 +98,53 @@ export function PhotoHero({
           sizes="100vw"
           source={image.source}
         />
-        <div
-          aria-hidden="true"
-          className={cn("absolute inset-0 -z-10", colors.veil)}
-        />
+        {colors.veil ? (
+          <div
+            aria-hidden="true"
+            className={cn("absolute inset-0 -z-10", colors.veil)}
+          />
+        ) : null}
         <div className={cn("w-full", colors.strip)}>
           <Container
             className={cn(
-              "flex flex-col items-center gap-4 text-center",
+              "flex flex-col items-center text-center",
               colors.text
             )}
           >
-            <h1 className="font-display-caps text-balance">{title}</h1>
-            {subtitle ? (
-              <p
+            {/* The text's own box, as wide as its widest line (the column
+                once a line wraps): on dark, the scrim sits behind it. */}
+            <div
+              className={cn("flex flex-col items-center gap-4", colors.scrim)}
+            >
+              <h1 className="font-display-caps text-balance">{title}</h1>
+              {subtitle ? (
+                <p
+                  className={cn(
+                    "font-ui text-2xl font-medium text-balance md:text-[1.75rem]",
+                    colors.subtitle
+                  )}
+                >
+                  {subtitle}
+                </p>
+              ) : null}
+              {tagline ? (
+                <p className="font-display mt-4 text-2xl text-balance italic md:text-[1.75rem]">
+                  {tagline}
+                </p>
+              ) : null}
+              <a
+                aria-label={m.hero_next()}
                 className={cn(
-                  "font-ui text-2xl font-medium text-balance md:text-[1.75rem]",
+                  "focus-visible:ring-ring inline-flex size-11 items-center justify-center rounded-full focus-visible:ring-3 focus-visible:outline-hidden",
                   colors.subtitle
                 )}
+                href={`#${HERO_NEXT_ID}`}
+                // The router would refetch the page on a hash change.
+                onClick={jumpWithoutHash}
               >
-                {subtitle}
-              </p>
-            ) : null}
-            {tagline ? (
-              <p className="font-display mt-4 text-2xl text-balance italic md:text-[1.75rem]">
-                {tagline}
-              </p>
-            ) : null}
-            <a
-              aria-label={m.hero_next()}
-              className={cn(
-                "focus-visible:ring-ring inline-flex size-11 items-center justify-center rounded-full focus-visible:ring-3 focus-visible:outline-hidden",
-                colors.subtitle
-              )}
-              href={`#${HERO_NEXT_ID}`}
-              // The router would refetch the page on a hash change.
-              onClick={jumpWithoutHash}
-            >
-              <ChevronDownIcon aria-hidden className="size-9" />
-            </a>
+                <ChevronDownIcon aria-hidden className="size-9" />
+              </a>
+            </div>
           </Container>
         </div>
       </section>

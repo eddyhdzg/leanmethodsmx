@@ -477,7 +477,8 @@ test("/entrenamiento/green-belt runs the belt hero, the facts card beside the op
   // photo.
   await expect(title).toHaveText(greenBelt.title);
   const band = await title.evaluate((h1) => {
-    const strip = h1.parentElement?.parentElement;
+    // The strip across the photo that holds the title (PhotoHero's band tone).
+    const strip = h1.closest(".bg-band");
     return strip ? getComputedStyle(strip).backgroundColor : "";
   });
   expect(band).toBe(NAVY);

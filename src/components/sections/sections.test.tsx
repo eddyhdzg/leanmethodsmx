@@ -68,6 +68,9 @@ const PANEL_LANG = /<div class="[^"]*bg-card\/80[^"]*" lang="es-MX">/u;
 const IMG_LANG = /<img [^>]*lang=/u;
 /** A veil: the one aria-hidden div over a photo. */
 const VEIL_DIV = /<div aria-hidden="true"/gu;
+const TEXT_SCRIM = /dark:scrim-text/gu;
+/** The scrim on the h1's own parent: the box that holds the hero's text. */
+const SCRIM_ON_TEXT_BOX = /<div class="[^"]*\bdark:scrim-text\b[^"]*"><h1/u;
 describe("PhotoHero", () => {
   const hero = (tone?: "light" | "overlay" | "band") =>
     html(
@@ -114,25 +117,32 @@ describe("PhotoHero", () => {
     expect(overlay).toContain("text-band-foreground");
   });
 
-  it("on dark, keeps one scrim under the text, brightens the photo and never veils it whole", () => {
+  it("on dark, shades only behind the text, brightens the photo and never veils it", () => {
     const veil = 'aria-hidden="true"';
     for (const tone of ["light", "overlay"] as const) {
       const out = hero(tone);
-      const scrim = classesOf(out, "div", veil);
-      expect(scrim).toContain("dark:scrim-center");
-      // No flat dark veil over the whole photo, and only one veil.
-      expect(scrim.some((name) => name.startsWith("dark:bg-overlay"))).toBe(
-        false
-      );
-      expect(out.match(VEIL_DIV)).toHaveLength(1);
+      // One scrim, on the box that holds the text (the h1's own parent),
+      // never on the column or the section.
+      expect(out.match(TEXT_SCRIM)).toHaveLength(1);
+      expect(out).toMatch(SCRIM_ON_TEXT_BOX);
+      expect(classesOf(out, "div", "mx-auto")).not.toContain("dark:scrim-text");
+      expect(classesOf(out, "section")).not.toContain("dark:scrim-text");
+      // Nothing dark over the whole photo: a veil, if any, clears on dark.
+      expect(
+        classesOf(out, "div", veil).filter((name) => name.startsWith("dark:"))
+      ).toEqual(tone === "overlay" ? ["dark:bg-transparent"] : []);
+      expect(out).not.toContain("scrim-center");
       expect(classesOf(out, "img")).toContain("dark:brightness-[1.08]");
-      expect(classesOf(out, "h1", "")).not.toEqual([]);
       expect(out).toContain("dark:text-shadow-lg");
     }
-    // The band tone's text sits on its solid strip: no veil on dark.
+    // The light tone has no veil at all; the overlay tone one, light only.
+    expect(hero("light").match(VEIL_DIV)).toBeNull();
+    expect(hero("overlay").match(VEIL_DIV)).toHaveLength(1);
+    // The band tone's text sits on its solid strip: no veil, no scrim.
     expect(classesOf(hero("band"), "div", veil)).toContain(
       "dark:bg-transparent"
     );
+    expect(hero("band")).not.toContain("scrim-text");
   });
 
   it("sets the title on a solid navy band across the photo, for a printed name to hide behind", () => {
@@ -192,13 +202,19 @@ describe("Band", () => {
     expect(photo).toContain('alt=""');
     expect(photo).toContain('loading="lazy"');
     expect(classesOf(photo, "div", veil)).toContain("bg-overlay/60");
-    // On dark, one scrim under the text, the photo a little brighter.
-    expect(classesOf(photo, "div", veil)).toContain("dark:scrim-center");
+    // On dark, no veil: a scrim behind each piece of text (the column's
+    // children), the photo a little brighter.
+    expect(classesOf(photo, "div", veil)).toContain("dark:bg-transparent");
+    const column = classesOf(photo, "div", "mx-auto");
+    expect(column).toContain("dark:*:scrim-text");
+    // Each piece reaches less above and below, so two never stack.
+    expect(column).toContain("[--scrim-block:-0.75rem]");
     expect(classesOf(photo, "img")).toContain("dark:brightness-[1.08]");
     expect(classesOf(photo, "section")).toContain("dark:text-shadow-lg");
+    expect(photo).not.toContain("scrim-center");
     const bare = html(<Band image={PHOTO} overlay={false} variant="photo" />);
     expect(classesOf(bare, "div", veil)).not.toContain("bg-overlay/60");
-    expect(classesOf(bare, "div", veil)).not.toContain("dark:scrim-center");
+    expect(bare).not.toContain("scrim-text");
   });
 });
 
@@ -241,6 +257,14 @@ describe("OverlapCards", () => {
     expect(classesOf(two, "ul")).toContain("lg:ml-auto");
     expect(classesOf(three, "ul")).toContain("lg:grid-cols-3");
     expect(classesOf(three, "ul")).not.toContain("lg:ml-auto");
+  });
+
+  it("on dark, brightens the photo and never veils it", async () => {
+    const out = await withRouter(
+      <OverlapCards cards={[card("A"), card("B")]} image={PHOTO} />
+    );
+    expect(out).not.toContain("bg-overlay");
+    expect(classesOf(out, "img")).toContain("dark:brightness-[1.08]");
   });
 });
 
