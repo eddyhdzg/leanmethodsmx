@@ -3,15 +3,18 @@ import AxeBuilder from "@axe-core/playwright";
 import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "@playwright/test";
 import { z } from "zod";
+import { parseBuildEnv } from "../src/lib/build-env";
 
 // Brief 01's acceptance criteria: the shell (header, mobile menu, footer),
-// the theme, the fonts, the icons and the tap targets. Each test sets its own
-// viewport or color scheme, so both projects run the same checks.
+// the theme, the fonts, the icons and the tap targets. M2 adds the mobile
+// menu and the theme toggle driven by the keyboard alone. Each test sets its
+// own viewport or color scheme, so both projects run the same checks.
 
 const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 const LOGO = "Lean Methods México";
 const MENU = "Abrir menú";
 const PHONE = { width: 360, height: 740 };
+const DESKTOP = { width: 1280, height: 800 };
 const LIGHT = "rgb(255, 255, 255)";
 /** `--background` in `.dark` (#0b1d2a). */
 const DARK = [11, 29, 42];
@@ -22,6 +25,8 @@ const SCRIPT_FILES = /\/assets\/.+\.js$/u;
 const WOFF2 = /\.woff2$/u;
 const PRELOADED_FONT = /\/(?:nunito-sans|montserrat)-latin-wght-normal-/u;
 const TAB_PRESSES = 12;
+/** More Tab presses than the header has stops at any width (`tabTo`'s cap). */
+const TAB_LIMIT = 20;
 const MOBILE_NAV_CHUNK = /\/assets\/mobile-nav-[\w-]+\.js$/u;
 /** What a client navigation imports to fetch the next page (page-data.ts). */
 const PAGE_FETCH_CHUNK = /\/assets\/(?:fetch-page|createServerFn)-[\w-]+\.js$/u;
@@ -47,6 +52,32 @@ async function openMenu(page: Page) {
   return menu;
 }
 
+/** Keys pressed before hydration reach no handler. */
+async function waitForHydration(page: Page) {
+  // TanStack deletes its bootstrap global once the page has hydrated.
+  await page.waitForFunction(() => !("$_TSR" in window));
+}
+
+/**
+ * The hamburger, found even while the open menu hides the rest of the page
+ * (the hamburger with it) from assistive tech.
+ */
+function hamburger(page: Page) {
+  return page.getByRole("button", { name: MENU, includeHidden: true });
+}
+
+/** Presses `key`, then waits out the frame in which focus may still move. */
+async function pressAndSettle(page: Page, key: string) {
+  await page.keyboard.press(key);
+  // Base UI's focus guards hand focus back on the next frame.
+  await page.evaluate(
+    () =>
+      new Promise((resolve) => {
+        requestAnimationFrame(() => requestAnimationFrame(resolve));
+      })
+  );
+}
+
 /** Presses Tab `times` times; for each press, is focus inside `container`? */
 async function tabInside(
   page: Page,
@@ -56,18 +87,77 @@ async function tabInside(
   if (times === 0) {
     return [];
   }
-  await page.keyboard.press("Tab");
-  // Base UI's focus guards hand focus back on the next frame.
-  await page.evaluate(
-    () =>
-      new Promise((resolve) => {
-        requestAnimationFrame(() => requestAnimationFrame(resolve));
-      })
-  );
+  await pressAndSettle(page, "Tab");
   const inside = await container.evaluate((node) =>
     node.contains(document.activeElement)
   );
   return [inside, ...(await tabInside(page, container, times - 1))];
+}
+
+/**
+ * Presses Tab until `target` has focus, `presses` times at most: the way a
+ * keyboard user gets there, without the test counting the stops before it.
+ */
+async function tabTo(page: Page, target: Locator, presses = TAB_LIMIT) {
+  await pressAndSettle(page, "Tab");
+  const focused = await target.evaluate(
+    (node) => node === document.activeElement
+  );
+  if (!focused && presses > 1) {
+    await tabTo(page, target, presses - 1);
+  }
+}
+
+/**
+ * Presses `key` `times` times; for each press, the accessible name of the
+ * focused control (its aria-label, else its text: true of every control in
+ * the menu), or null when focus is outside `container`.
+ */
+async function focusTrail(
+  page: Page,
+  container: Locator,
+  key: string,
+  times: number
+): Promise<(string | null)[]> {
+  if (times === 0) {
+    return [];
+  }
+  await pressAndSettle(page, key);
+  const name = await container.evaluate((node) => {
+    const focused = document.activeElement;
+    if (!(focused && node.contains(focused))) {
+      return null;
+    }
+    return (
+      focused.getAttribute("aria-label") ?? focused.textContent?.trim() ?? ""
+    );
+  });
+  return [name, ...(await focusTrail(page, container, key, times - 1))];
+}
+
+/** At 360 px and hydrated, Tabs from the top of the page to the hamburger. */
+async function tabToHamburger(page: Page) {
+  await page.setViewportSize(PHONE);
+  await page.goto("/");
+  await waitForHydration(page);
+  const trigger = hamburger(page);
+  await tabTo(page, trigger);
+  await expect(trigger).toBeFocused();
+  await expect(trigger).toHaveAttribute("aria-expanded", "false");
+  return trigger;
+}
+
+/**
+ * Presses `key` on the focused hamburger. The menu opens, and Base UI puts
+ * focus on its first tabbable control: the first link.
+ */
+async function openMenuWith(page: Page, key: string) {
+  await page.keyboard.press(key);
+  const menu = page.getByRole("dialog", { name: "Menú" });
+  await expect(menu).toBeVisible();
+  await expect(hamburger(page)).toHaveAttribute("aria-expanded", "true");
+  await expect(menu.getByRole("link", { name: "Inicio" })).toBeFocused();
+  return menu;
 }
 
 /** Width and height from a PNG's IHDR chunk. */
@@ -163,6 +253,86 @@ test("at 360 px the hamburger opens a Sheet that keeps Tab inside and gives focu
   await page.keyboard.press("Escape");
   await expect(menu).toBeHidden();
   await expect(page.getByRole("button", { name: MENU })).toBeFocused();
+});
+
+test("at 360 px Enter or Space on the hamburger opens the Sheet on its first link, and Esc gives focus back", async ({
+  page,
+}) => {
+  const trigger = await tabToHamburger(page);
+  const menu = await openMenuWith(page, "Enter");
+  await page.keyboard.press("Escape");
+  await expect(menu).toBeHidden();
+  await expect(trigger).toBeFocused();
+  await expect(trigger).toHaveAttribute("aria-expanded", "false");
+  // Focus is back on the hamburger, so Space opens the menu again.
+  await openMenuWith(page, "Space");
+  await page.keyboard.press("Escape");
+  await expect(menu).toBeHidden();
+  await expect(trigger).toBeFocused();
+  await expect(trigger).toHaveAttribute("aria-expanded", "false");
+});
+
+test("Tab walks the open mobile menu in order and wraps, and Shift+Tab never leaves it", async ({
+  page,
+}) => {
+  // NAV_LINKS' labels in order, mobile-nav.tsx's buttons (the language
+  // switch only with FEATURE_EN, read as the build reads it), then the
+  // Sheet's close button.
+  const english = parseBuildEnv(process.env).FEATURE_EN;
+  const stops = [
+    "Inicio",
+    "Consultoría",
+    "Entrenamiento",
+    "Quiénes somos",
+    "Contacto",
+    "Buscar",
+    ...(english ? ["English"] : []),
+    "Tema oscuro",
+    "Cerrar",
+  ];
+  await tabToHamburger(page);
+  const menu = await openMenuWith(page, "Enter");
+  // From the first stop, which has focus: each of the others, then back to it.
+  expect(await focusTrail(page, menu, "Tab", stops.length)).toEqual([
+    ...stops.slice(1),
+    ...stops.slice(0, 1),
+  ]);
+  // Backwards, around past the first stop. A null would be focus outside.
+  const back = [...stops].reverse();
+  expect(await focusTrail(page, menu, "Shift+Tab", stops.length + 2)).toEqual([
+    ...back,
+    ...back.slice(0, 2),
+  ]);
+});
+
+test("Enter on a link in the mobile menu goes there and closes the menu", async ({
+  page,
+}) => {
+  await tabToHamburger(page);
+  const menu = await openMenuWith(page, "Enter");
+  const link = menu.getByRole("link", { name: "Consultoría" });
+  await tabTo(page, link);
+  await expect(link).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(CONSULTORIA);
+  await expect(menu).toBeHidden();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+    "Consultoría"
+  );
+});
+
+test("Enter on the mobile menu's close button closes it and gives focus back", async ({
+  page,
+}) => {
+  await tabToHamburger(page);
+  const menu = await openMenuWith(page, "Enter");
+  const close = menu.getByRole("button", { name: "Cerrar" });
+  await tabTo(page, close);
+  await expect(close).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(menu).toBeHidden();
+  await expect(hamburger(page)).toBeFocused();
+  await expect(hamburger(page)).toHaveAttribute("aria-expanded", "false");
 });
 
 test("the mobile menu's code loads on the first tap, not with the page", async ({
@@ -295,7 +465,7 @@ test("the toggle goes dark, stays dark with no flash, and clears to light", asyn
   page,
 }) => {
   // Wide, so the toggle is in the header rather than in the menu.
-  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.setViewportSize(DESKTOP);
   await page.emulateMedia({ colorScheme: "dark" });
   await page.goto("/");
   const toggle = page.getByRole("button", { name: "Tema oscuro" });
@@ -318,6 +488,85 @@ test("the toggle goes dark, stays dark with no flash, and clears to light", asyn
   await page.reload();
   await expect(page.locator("html")).not.toHaveClass(DARK_CLASS);
   expect(await bodyBackground(page)).toBe(LIGHT);
+});
+
+test("at 1280 px the header toggle shows a focus ring and switches the theme from the keyboard", async ({
+  page,
+}) => {
+  await page.setViewportSize(DESKTOP);
+  await page.goto("/");
+  await waitForHydration(page);
+  const toggle = page
+    .getByRole("banner")
+    .getByRole("button", { name: "Tema oscuro" });
+  await tabTo(page, toggle);
+  await expect(toggle).toBeFocused();
+  expect(await toggle.evaluate((node) => node.matches(":focus-visible"))).toBe(
+    true
+  );
+  // A ring (Tailwind's is a box-shadow) or an outline. Polled, as the button
+  // transitions it in.
+  await expect
+    .poll(() =>
+      toggle.evaluate((node) => {
+        const { boxShadow, outlineStyle } = getComputedStyle(node);
+        return { boxShadow, outlineStyle };
+      })
+    )
+    .not.toEqual({ boxShadow: "none", outlineStyle: "none" });
+
+  await page.keyboard.press("Enter");
+  await expect(toggle).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator("html")).toHaveClass(DARK_CLASS);
+  expect(await page.evaluate(() => localStorage.getItem("theme"))).toBe("dark");
+  await expect(toggle).toBeFocused();
+
+  // Light is the absence of a choice (setDarkTheme): Space clears the key.
+  await page.keyboard.press("Space");
+  await expect(toggle).toHaveAttribute("aria-pressed", "false");
+  await expect(page.locator("html")).not.toHaveClass(DARK_CLASS);
+  expect(await page.evaluate(() => localStorage.getItem("theme"))).toBeNull();
+  await expect(toggle).toBeFocused();
+});
+
+test("the toggle in the open mobile menu switches the theme from the keyboard, and the menu stays open", async ({
+  page,
+}) => {
+  await tabToHamburger(page);
+  const menu = await openMenuWith(page, "Enter");
+  const toggle = menu.getByRole("button", { name: "Tema oscuro" });
+  await tabTo(page, toggle);
+  await expect(toggle).toBeFocused();
+
+  await page.keyboard.press("Space");
+  await expect(toggle).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator("html")).toHaveClass(DARK_CLASS);
+  await expect(hamburger(page)).toHaveAttribute("aria-expanded", "true");
+  await expect(menu).toBeVisible();
+  await expect(toggle).toBeFocused();
+
+  await page.keyboard.press("Enter");
+  await expect(toggle).toHaveAttribute("aria-pressed", "false");
+  await expect(page.locator("html")).not.toHaveClass(DARK_CLASS);
+  await expect(hamburger(page)).toHaveAttribute("aria-expanded", "true");
+  await expect(toggle).toBeFocused();
+});
+
+test("a stored dark theme shows as pressed on the header toggle once the page hydrates", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    localStorage.setItem("theme", "dark");
+  });
+  await page.setViewportSize(DESKTOP);
+  await page.goto("/");
+  await expect(page.locator("html")).toHaveClass(DARK_CLASS);
+  await waitForHydration(page);
+  // The prerendered toggle is light (lightOnServer, theme-toggle.tsx): only
+  // the hydrated one can say pressed.
+  await expect(
+    page.getByRole("banner").getByRole("button", { name: "Tema oscuro" })
+  ).toHaveAttribute("aria-pressed", "true");
 });
 
 // home.spec.ts covers the light home and the light 404.
