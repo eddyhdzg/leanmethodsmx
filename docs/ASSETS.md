@@ -33,8 +33,8 @@ node scripts/shrink-photos.ts <source> src/assets/fotos/<page>/<name>.jpg
   never upscales, so a larger width repeats the source's in `srcset`. A
   source 1920 px or wider takes `?w=640;1280;1920&picture`, a 1024 px one
   `?w=640;1024&picture`, one under 640 px plain `?picture`.
-- Content photos get a Spanish `alt` from the page's content; a decorative
-  band gets `alt=""`.
+- Content photos get an `alt` from `messages/*.json`, in the page's
+  language; a decorative band gets `alt=""`.
 - Add a row here.
 
 ## Photos
