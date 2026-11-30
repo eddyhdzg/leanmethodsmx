@@ -21,6 +21,8 @@ const DARK = [11, 29, 42];
 const DARK_CLASS = /dark/u;
 const OK = / 200$/u;
 const CONSULTORIA = /\/consultoria$/u;
+/** Only /consultoria has it: the home's h1 reads "Consultoría" too. */
+const CONSULTORIA_TITLE = "Consultoría | Lean Methods México";
 const SCRIPT_FILES = /\/assets\/.+\.js$/u;
 const WOFF2 = /\.woff2$/u;
 const PRELOADED_FONT = /\/(?:nunito-sans|montserrat)-latin-wght-normal-/u;
@@ -401,6 +403,7 @@ test("Enter on a link in the mobile menu goes there and closes the menu", async 
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
     "Consultoría"
   );
+  await expect(page).toHaveTitle(CONSULTORIA_TITLE);
 });
 
 test("Enter on the mobile menu's close button closes it and gives focus back", async ({
@@ -470,6 +473,7 @@ test("the mobile menu closes when a link navigates", async ({ page }) => {
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
     "Consultoría"
   );
+  await expect(page).toHaveTitle(CONSULTORIA_TITLE);
 });
 
 test("a menu chunk that fails to load reloads the page instead of breaking it", async ({
@@ -483,8 +487,9 @@ test("a menu chunk that fails to load reloads the page instead of breaking it", 
   await page.getByRole("button", { name: MENU }).click();
   await reloaded;
   await expect(page.getByRole("banner")).toBeVisible();
+  // The home's hero title (home_hero_title), back after the reload.
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-    "Cada problema tiene una solución"
+    "Consultoría"
   );
 });
 
@@ -505,6 +510,7 @@ test("a page fetch whose chunk is gone loads the next page instead of the error"
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
     "Consultoría"
   );
+  await expect(page).toHaveTitle(CONSULTORIA_TITLE);
 });
 
 test("a chunk that never loads ends on the error page, not a reload loop", async ({

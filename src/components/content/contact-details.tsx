@@ -2,17 +2,31 @@ import type { PublicContact } from "@/lib/contact";
 import { telHref, whatsappHref } from "@/lib/contact";
 import { m } from "@/paraglide/messages.js";
 
+// The US contact column: each label in the mid blue at 24 px (AA only from
+// that size), its value in navy below it.
+const LABEL = "font-ui text-statement text-2xl font-medium";
 const LINK =
-  "text-primary inline-flex min-h-11 items-center font-semibold underline underline-offset-4";
-const LABEL = "font-ui text-muted-foreground text-sm";
+  "font-ui text-primary focus-visible:ring-ring inline-flex min-h-11 items-center rounded-md font-semibold wrap-anywhere outline-none hover:underline hover:underline-offset-4 focus-visible:ring-3";
 
-/** Email, phone, WhatsApp and address, from PUBLIC_CONTACT. */
+/** Address, email, phone and WhatsApp, from PUBLIC_CONTACT. */
 export function ContactDetails({
   contact,
 }: Readonly<{ contact: PublicContact }>) {
   const { address, email, phone } = contact;
   return (
-    <address className="grid content-start gap-6 not-italic">
+    <address className="grid content-start gap-8 not-italic">
+      {address ? (
+        <div>
+          <p className={LABEL}>{m.contact_address()}</p>
+          <p className="py-2">
+            {address.map((line) => (
+              <span className="block" key={line}>
+                {line}
+              </span>
+            ))}
+          </p>
+        </div>
+      ) : null}
       {email ? (
         <div>
           <p className={LABEL}>{m.contact_email()}</p>
@@ -35,18 +49,6 @@ export function ContactDetails({
           <a className={LINK} href={whatsappHref(phone)}>
             {m.contact_whatsapp_link()}
           </a>
-        </div>
-      ) : null}
-      {address ? (
-        <div>
-          <p className={LABEL}>{m.contact_address()}</p>
-          <p className="py-2">
-            {address.map((line) => (
-              <span className="block" key={line}>
-                {line}
-              </span>
-            ))}
-          </p>
         </div>
       ) : null}
     </address>

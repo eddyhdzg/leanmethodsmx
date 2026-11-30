@@ -10,9 +10,10 @@ import { localizeHref } from "@/paraglide/runtime.js";
 export function Markdown({
   blocks,
   className,
-}: Readonly<{ blocks: Block[]; className?: string }>) {
+  lang,
+}: Readonly<{ blocks: Block[]; className?: string; lang?: string }>) {
   return (
-    <div className={cn("text-lg leading-relaxed", className)}>
+    <div className={cn("text-lg leading-relaxed", className)} lang={lang}>
       {blocks.map((block) => (
         <MarkdownBlock block={block} key={block.key} />
       ))}

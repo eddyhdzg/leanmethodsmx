@@ -318,6 +318,67 @@ export function sectionTitles(blocks: Block[]): string[] {
   );
 }
 
+type Heading = Extract<Block, { type: "heading" }>;
+type Link = Extract<Inline, { type: "link" }>;
+
+/** A heading and the blocks under it, up to the next heading. */
+interface OutlinePart {
+  blocks: Block[];
+  heading: Heading;
+}
+
+/** A `##` section: its blocks before the first `###`, then each `###`. */
+export interface OutlineSection extends OutlinePart {
+  parts: OutlinePart[];
+}
+
+/**
+ * A page's blocks by heading, for a page that lays its sections out itself
+ * (the home page): the blocks before the first `##`, then each `##` and its
+ * `###` parts. A `####` stays a block of the part it is in.
+ */
+export function outline(blocks: Block[]): {
+  intro: Block[];
+  sections: OutlineSection[];
+} {
+  const intro: Block[] = [];
+  const sections: OutlineSection[] = [];
+  for (const block of blocks) {
+    const section = sections.at(-1);
+    if (block.type === "heading" && block.depth === 2) {
+      sections.push({ heading: block, blocks: [], parts: [] });
+    } else if (block.type === "heading" && block.depth === 3 && section) {
+      section.parts.push({ heading: block, blocks: [] });
+    } else {
+      const holder = section?.parts.at(-1) ?? section;
+      (holder ? holder.blocks : intro).push(block);
+    }
+  }
+  return { intro, sections };
+}
+
+/** The inline nodes of each paragraph among `blocks`, in order. */
+export function paragraphs(blocks: Block[]): Inline[][] {
+  return blocks.flatMap((block) =>
+    block.type === "paragraph" ? [block.children] : []
+  );
+}
+
+/** Every link among `nodes`, a bold or italic one included, in order. */
+function links(nodes: Inline[]): Link[] {
+  return nodes.flatMap((node) => {
+    if (node.type === "text") {
+      return [];
+    }
+    return node.type === "link" ? [node] : links(node.children);
+  });
+}
+
+/** The first link among `blocks`' paragraphs, or `null`. */
+export function firstLink(blocks: Block[]): Link | null {
+  return links(paragraphs(blocks).flat())[0] ?? null;
+}
+
 /** Every link target, for the broken-link check. */
 export function linkTargets(blocks: Block[]): string[] {
   const fromInline = (nodes: Inline[]): string[] =>

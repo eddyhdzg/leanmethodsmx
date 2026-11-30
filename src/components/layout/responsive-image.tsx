@@ -1,20 +1,33 @@
 import type { Picture } from "vite-imagetools";
 import { PHONE_MEDIA } from "@/lib/hero-photo";
 
+/** High for the LCP image, low for the others above the fold. */
+function fetchPriorityOf(priority: boolean, eager: boolean) {
+  if (priority) {
+    return "high";
+  }
+  return eager ? "low" : undefined;
+}
+
 /**
  * An image imported with `?picture` (vite.config.ts): AVIF and WebP made at
  * build time, plus the intrinsic width and height so nothing shifts when it
- * loads. Only the LCP image (a hero) sets `priority`; every other image is
- * lazy. `phone`, a hero's lighter set, is what a viewport under 768 px
- * loads instead: its sources come first, and a browser takes the first
- * that matches.
+ * loads. Below the fold it loads lazily. `eager` is for an image above the
+ * fold that is not the LCP: it loads with the page, at low priority, so it
+ * never competes with the hero. `priority` is for the page's one LCP image
+ * (its hero): eager, at high priority, and decoded with the frame that
+ * first paints it; its route preloads it from the head (`pageHead(data,
+ * { hero })`, src/lib/hero-photo.ts). `phone`, a hero's lighter set, is
+ * what a viewport under 768 px loads instead: its sources come first, and
+ * a browser takes the first that matches.
  *
- *   import photo from "@/assets/aula.jpg?w=640;1280&picture";
+ *   import photo from "@/assets/aula.jpg?w=390;768&picture";
  *   <ResponsiveImage alt="..." sizes="100vw" source={photo} />
  */
 export function ResponsiveImage({
   alt,
   className,
+  eager = false,
   phone,
   priority = false,
   sizes,
@@ -22,6 +35,7 @@ export function ResponsiveImage({
 }: Readonly<{
   alt: string;
   className?: string;
+  eager?: boolean;
   phone?: Picture;
   priority?: boolean;
   sizes?: string;
@@ -49,10 +63,10 @@ export function ResponsiveImage({
       <img
         alt={alt}
         className={className}
-        decoding="async"
-        fetchPriority={priority ? "high" : undefined}
+        decoding={priority ? "sync" : "async"}
+        fetchPriority={fetchPriorityOf(priority, eager)}
         height={source.img.h}
-        loading={priority ? "eager" : "lazy"}
+        loading={priority || eager ? "eager" : "lazy"}
         src={source.img.src}
         width={source.img.w}
       />

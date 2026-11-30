@@ -34,15 +34,14 @@ node scripts/shrink-photos.ts <source> src/assets/fotos/<page>/<name>.jpg
   source 1920 px or wider takes `?w=640;1280;1920&picture`, a 1024 px one
   `?w=640;1024&picture`, one under 640 px plain `?picture`. A page's hero
   is two sets ([`src/lib/hero-photo.ts`](../src/lib/hero-photo.ts)): 390
-  and 768 px at AVIF `quality` 25 to 35 for a phone, the full widths at 45
+  and 768 px at AVIF `quality` 25 to 40 for a phone, the full widths at 45
   for wider screens, and its route preloads it (`pageHead(data, { hero })`).
   Full-bleed bands and column photos add `768` (the file a 412 px phone at
   1.75x, Lighthouse's, picks) and take `quality` 30 to 40. To show part of a
   photo, crop it at build (`aspect=32:15&position=top`), never with CSS
   over the whole file.
-- Content photos get a Spanish `alt` from the page's content or from
-  `messages/es.json` (with its English twin in `en.json`); a decorative
-  band gets `alt=""`.
+- Content photos get an `alt` from `messages/*.json` or the page's content,
+  in the language of the text around it; a decorative band gets `alt=""`.
 - Add a row here.
 
 ## Photos

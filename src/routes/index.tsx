@@ -1,6 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { ContentPage } from "@/components/content/content-page";
-import { Testimonials } from "@/components/content/testimonials";
+import { HomePage } from "@/components/content/home-page";
 import { loadPage, pageHead } from "@/content/page-data";
 
 export const Route = createFileRoute("/")({
@@ -10,10 +9,5 @@ export const Route = createFileRoute("/")({
 });
 
 function Home() {
-  const data = Route.useLoaderData();
-  return (
-    <ContentPage data={data}>
-      <Testimonials items={data.testimonials} limit={3} more />
-    </ContentPage>
-  );
+  return <HomePage data={Route.useLoaderData()} />;
 }

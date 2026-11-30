@@ -39,6 +39,11 @@ export const ENGLISH_PATHS = {
   "/aviso-de-privacidad": "/privacy",
 } satisfies Record<PagePath, string>;
 
+/** Whether `path` is a page's Spanish route path, as a content link names it. */
+export function isPagePath(path: string): path is PagePath {
+  return Object.hasOwn(ENGLISH_PATHS, path);
+}
+
 interface UrlPattern {
   localized: ["es" | "en", string][];
   pattern: string;

@@ -64,9 +64,12 @@ export function OverlapCards({
                 </h2>
                 <p className="text-muted-foreground mb-3">{card.body}</p>
                 <Link
+                  // A label from the page's text can be a whole sentence:
+                  // it wraps inside the pill rather than overflow a phone.
                   className={buttonVariants({
                     variant: "brand",
-                    className: "mt-auto",
+                    className:
+                      "mt-auto h-auto min-h-12 py-2 whitespace-normal text-balance",
                   })}
                   to={card.to}
                 >
