@@ -32,9 +32,16 @@ node scripts/shrink-photos.ts <source> src/assets/fotos/<page>/<name>.jpg
   `sizes` set. List widths up to the source's own only: vite-imagetools
   never upscales, so a larger width repeats the source's in `srcset`. A
   source 1920 px or wider takes `?w=640;1280;1920&picture`, a 1024 px one
-  `?w=640;1024&picture`, one under 640 px plain `?picture`.
-- Content photos get an `alt` from `messages/*.json`, in the page's
-  language; a decorative band gets `alt=""`.
+  `?w=640;1024&picture`, one under 640 px plain `?picture`. A page's hero
+  is two sets ([`src/lib/hero-photo.ts`](../src/lib/hero-photo.ts)): 390
+  and 768 px at AVIF `quality` 25 to 40 for a phone, the full widths at 45
+  for wider screens, and its route preloads it (`pageHead(data, { hero })`).
+  Full-bleed bands and column photos add `768` (the file a 412 px phone at
+  1.75x, Lighthouse's, picks) and take `quality` 30 to 40. To show part of a
+  photo, crop it at build (`aspect=32:15&position=top`), never with CSS
+  over the whole file.
+- Content photos get an `alt` from `messages/*.json` or the page's content,
+  in the language of the text around it; a decorative band gets `alt=""`.
 - Add a row here.
 
 ## Photos
@@ -44,9 +51,9 @@ node scripts/shrink-photos.ts <source> src/assets/fotos/<page>/<name>.jpg
 | File | Source | Original | Notes |
 | --- | --- | --- | --- |
 | `hero-consultoria.jpg` | https://leanmethods.com.mx/wp-content/uploads/2023/03/LeanMethodsMain.png | 1600 x 762 | Home hero (the MX one; US original: `TrainingLoginScreen1.png`, 1936 x 922) |
-| `planeacion-estrategica.png` | https://leanmethods.com.mx/wp-content/uploads/2024/03/planeacion8-1-1024x1019-1.png | 1024 x 1019 | Home tile. The frosted lower half is in the photo |
-| `innovacion-y-diseno.png` | https://leanmethods.com.mx/wp-content/uploads/2024/03/Picture4-1024x1019-1.png | 1024 x 1019 | Home tile, same |
-| `lean-six-sigma.png` | https://leanmethods.com.mx/wp-content/uploads/2024/03/Picture6-1024x1018-1.png | 1024 x 1018 | Home tile, same |
+| `planeacion-estrategica.png` | https://leanmethods.com.mx/wp-content/uploads/2024/03/planeacion8-1-1024x1019-1.png | 1024 x 1019 | Home tile. The frosted lower half is in the photo: the Consultoría band beside "Planeación Estratégica" crops it at build to the 480 rows above it |
+| `innovacion-y-diseno.png` | https://leanmethods.com.mx/wp-content/uploads/2024/03/Picture4-1024x1019-1.png | 1024 x 1019 | Home tile, same; cropped the same in the Consultoría band |
+| `lean-six-sigma.png` | https://leanmethods.com.mx/wp-content/uploads/2024/03/Picture6-1024x1018-1.png | 1024 x 1018 | Home tile, same; cropped the same in the Consultoría band |
 | `banda-servicios.jpg` | https://leanmethods.com/wp-content/uploads/2022/05/successful-team-2021-09-01-09-41-25-utc1.png | 1932 x 571 | Band behind the Entrenamiento and Consultoría cards. Sharper than the MX copy (`successful-team-1024x303-1.png`) |
 | `banda-metodologias.jpg` | https://leanmethods.com/wp-content/uploads/2022/05/AdobeStock_2556631881.png | 2033 x 631 | "Metodologías que funcionan" band. The 18 px transparent strip on its left edge was cut off |
 | `banda-contacto.jpg` | https://leanmethods.com/wp-content/uploads/2022/05/smiling-engineers-shaking-hands-together-in-a-ship-2021-08-26-17-26-25-utc1.png | 1935 x 785 | US home call-to-action band |
@@ -94,13 +101,19 @@ node scripts/shrink-photos.ts <source> src/assets/fotos/<page>/<name>.jpg
 | --- | --- | --- | --- |
 | `hero-consultoria.jpg` | https://leanmethods.com/wp-content/uploads/2022/02/hero-image.jpg | 1783 x 1358 | US consulting hero |
 | `banda-equipo.png` | https://leanmethods.com/wp-content/uploads/2022/05/SMworking-as-a-team-2021-09-01-18-21-28-utc1.png | 1920 x 828 | US consulting band. The whole photo is 21% opaque, a faded band |
-| `profesionista.jpg` | https://leanmethods.com/wp-content/uploads/2022/05/business-professional-at-work-2021-08-28-16-49-02-utc.png | 1304 x 822 | Full size of the MX `business-professional-1024x645-1.png` |
+| `profesionista.jpg` | https://leanmethods.com/wp-content/uploads/2022/05/business-professional-at-work-2021-08-28-16-49-02-utc.png | 1304 x 822 | Full size of the MX `business-professional-1024x645-1.png`. The "Todo es posible" band, as on the US page |
 | `joven-ejecutivo.png` | https://leanmethods.com.mx/wp-content/uploads/2024/03/young-business-man-1024x415-1.png | 1024 x 415 | Double exposure, fading at the bottom edge |
 
 ## Method icons
 
-Inline SVG in [`src/components/sections/method-icons.tsx`](../src/components/sections/method-icons.tsx),
-recolored with the brand tokens.
+One SVG sprite, [`src/assets/icons/method-icons.svg`](../src/assets/icons/method-icons.svg),
+a symbol per icon; each component in
+[`src/components/sections/method-icons.tsx`](../src/components/sections/method-icons.tsx)
+is an inline `<svg>` that draws its symbol with `<use>`. The paths stay out
+of the pages' JS (about 8 KiB gzip), and the brand tokens recolor them
+through CSS variables (`--method-disc`, `--background`), dark mode included.
+/consultoria draws them once their row comes near, so the sprite is no
+request before the hero paints.
 
 | Component | Source |
 | --- | --- |

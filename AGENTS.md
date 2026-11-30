@@ -21,7 +21,7 @@ their installed sources or docs before framework work, never guess an API.
 | ------------------------- | --------------------------------------------------------------------------------------- |
 | `src/routes/`             | One thin file per route. `api/` holds server routes. `routeTree.gen.ts` is generated   |
 | `src/components/`         | React components; `ui/` is shadcn on Base UI (`components.json`), `layout/` the site shell (header, mobile menu, the navy pre-footer, footer, theme) and page blocks, `sections/` the US-site primitives pages compose (PhotoHero, Band, the cards, the method icons), `search/` the search palette |
-| `src/assets/`             | Client logos and page photos (`fotos/<page>/`), imported with `?picture` for `ResponsiveImage`. Sources and licenses: [`docs/ASSETS.md`](docs/ASSETS.md) |
+| `src/assets/`             | Client logos and page photos (`fotos/<page>/`), imported with `?picture` for `ResponsiveImage`; the method icons' SVG sprite (`icons/`). Sources and licenses: [`docs/ASSETS.md`](docs/ASSETS.md) |
 | `content/`                | Every page's text (`es/*.md`), programs, class dates, testimonials, Doc and Sheet ids. Synced from Google Docs and a Sheet: [`CONTRIBUTING.md`](CONTRIBUTING.md) |
 | `src/content/`            | The content schemas, the loader that validates `content/` at build, the Markdown subset, the cohort date rules, the Docs and Sheet mapping |
 | `src/i18n/`               | English slugs per page, typed by the route tree, compiled into Paraglide's URL patterns |
@@ -193,13 +193,22 @@ Git and PRs:
 - cmdk's own `Command.Dialog` throws: `vite.config.ts` aliases its Radix
   Dialog to `src/lib/radix-dialog-stub.ts`. Use `CommandDialog` from
   `src/components/ui/command.tsx` (Base UI).
-- Pages sit 9 to 13 KiB under `JS_GATE`, which stays at 150 KiB. Shell
+- Pages sit 6 to 12 KiB under `JS_GATE`, which stays at 150 KiB. Shell
   and page code style links and native buttons with `buttonVariants` from
   `src/components/ui/button-variants.ts`; importing `button.tsx` puts Base
   UI's Button in every page's first chunk. Code a page needs only later is
   a dynamic `import()`: the server function (`loadPage`), the palette, the
   mobile menu and the lead form (`src/components/lazy-lead-form.tsx`, a
-  screen before it scrolls into view).
+  screen before it scrolls into view). Artwork stays out of JS: the method
+  icons are one SVG sprite drawn with `<use>` (inlined, their paths were 8
+  KiB gzip on /consultoria).
+- A page whose LCP is a photo pays, in Lighthouse's simulation, for every
+  request that finishes before that photo paints (the shared JS and fonts
+  included); a text LCP counts only render-blocking ones. So a photo hero
+  is preloaded through `pageHead(data, { hero })` with a light phone set
+  (`src/lib/hero-photo.ts`), what follows the first screen sits in
+  `BelowTheFold` (`content-visibility: auto`, so its lazy photos wait), and
+  nothing else loads early: the method icons' sprite waits for its row.
 
 ## Where things live
 

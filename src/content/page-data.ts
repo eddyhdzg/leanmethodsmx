@@ -1,3 +1,5 @@
+import type { HeroPhoto } from "@/lib/hero-photo";
+import { heroPreloadLinks } from "@/lib/hero-photo";
 import { pageHead as seoHead } from "@/lib/seo/head";
 import type { JsonLdObject } from "@/lib/seo/jsonld";
 import { courseJsonLd, eventsJsonLd } from "@/lib/seo/jsonld";
@@ -18,12 +20,14 @@ export async function loadPage(id: string): Promise<LoadedPage> {
   return await fetchPage({ data: { id, locale: getLocale() } });
 }
 
-/** What a page adds to its head: its program's Course, or the calendar's
- * Events. */
+/** What a page adds to its head: its program's Course, the calendar's
+ * Events, or its hero photo's preload. */
 export interface HeadOptions {
   /** The program slug a program page presents. */
   course?: string;
   events?: boolean;
+  /** The page's hero photo, preloaded (src/lib/hero-photo.ts). */
+  hero?: HeroPhoto;
 }
 
 const programPath = (slug: string) => `/entrenamiento/${slug}`;
@@ -70,7 +74,7 @@ export function pageHead(
   }
   const locale = getLocale();
   const { page } = data;
-  return seoHead({
+  const head = seoHead({
     path: page.path,
     locale,
     title: page.path === "/" ? SITE_NAME : page.title,
@@ -81,4 +85,7 @@ export function pageHead(
     })),
     jsonLd: structuredData(data, options, locale),
   });
+  return options.hero
+    ? { ...head, links: [...head.links, ...heroPreloadLinks(options.hero)] }
+    : head;
 }
