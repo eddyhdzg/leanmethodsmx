@@ -77,17 +77,17 @@ node scripts/shrink-photos.ts <source> src/assets/fotos/<page>/<name>.jpg
 
 | File | Source | Original | Notes |
 | --- | --- | --- | --- |
-| `hero-entrenamiento.jpg` | https://leanmethods.com/wp-content/uploads/2022/05/ConferenceRoomEdited1.png | 1920 x 931 | Conference room with the logo on the screen. Full size of the MX `ConferenceRoomEdited1-1024x497-1.png` |
-| `en-linea.png` | https://leanmethods.com.mx/wp-content/uploads/2024/03/online-course.png | 374 x 175 | Modalidad: en línea |
-| `presencial.jpg` | https://leanmethods.com.mx/wp-content/uploads/2024/03/reunion.png | 745 x 461 | Modalidad: presencial |
-| `fechas-champion.jpg` | https://leanmethods.com.mx/wp-content/uploads/2025/07/Fechas-CH.jpg | 1280 x 720 | Certification card. The belt's name is printed on the photo |
+| `hero-entrenamiento.jpg` | https://leanmethods.com/wp-content/uploads/2022/05/ConferenceRoomEdited1.png | 1920 x 931 | /entrenamiento hero, under the navy veil. Conference room with the logo on the screen. Full size of the MX `ConferenceRoomEdited1-1024x497-1.png` |
+| `en-linea.png` | https://leanmethods.com.mx/wp-content/uploads/2024/03/online-course.png | 374 x 175 | Modalidad: en línea. Cropped at build to 350 x 175 (2:1), the shape of the presencial photo beside it; two across even on a phone, since it is this small |
+| `presencial.jpg` | https://leanmethods.com.mx/wp-content/uploads/2024/03/reunion.png | 745 x 461 | Modalidad: presencial. Cropped at build to 2:1 |
+| `fechas-champion.jpg` | https://leanmethods.com.mx/wp-content/uploads/2025/07/Fechas-CH.jpg | 1280 x 720 | Certification card on /entrenamiento and its program page's hero. The belt's name is printed across the photo's middle (42 to 59% of its height): as a hero, PhotoHero's `band` tone lays a solid navy band over it, the page's title on it |
 | `fechas-yellow-belt.jpg` | https://leanmethods.com.mx/wp-content/uploads/2025/07/Fechas-YB.jpg | 1280 x 720 | Same |
 | `fechas-green-belt.jpg` | https://leanmethods.com.mx/wp-content/uploads/2024/03/Fechas-GB.jpg | 1280 x 720 | Same |
-| `fechas-black-belt.jpg` | https://leanmethods.com.mx/wp-content/uploads/2024/03/Fechas-BB-1024x576-1.jpg | 1024 x 576 | Same |
+| `fechas-black-belt.jpg` | https://leanmethods.com.mx/wp-content/uploads/2024/03/Fechas-BB-1024x576-1.jpg | 1024 x 576 | Same, for Black Belt and for Upgrade a Black Belt, which has no photo of its own (`src/components/content/belt-photo.ts`) |
 | `fechas-master-black-belt.jpg` | https://leanmethods.com.mx/wp-content/uploads/2025/07/Fechas-MBB.jpg | 1280 x 720 | Same |
-| `banner-fechas.jpg` | https://leanmethods.com.mx/wp-content/uploads/2024/03/banner-fechas-1024x682-1.jpg | 1024 x 682 | Cohort card photo |
-| `banner-fechas-4.jpg` | https://leanmethods.com.mx/wp-content/uploads/2024/03/banner-fechas4-1024x452-1.png | 1024 x 452 | Cohort card photo, a crop of the contact hero |
-| `programas.jpg` | https://leanmethods.com.mx/wp-content/uploads/2025/04/programas.jpg | 796 x 900 | Belt matrix, a table drawn as an image: it needs a text alternative |
+| `banner-fechas.jpg` | https://leanmethods.com.mx/wp-content/uploads/2024/03/banner-fechas-1024x682-1.jpg | 1024 x 682 | /entrenamiento's next-dates card |
+| `banner-fechas-4.jpg` | https://leanmethods.com.mx/wp-content/uploads/2024/03/banner-fechas4-1024x452-1.png | 1024 x 452 | Cohort card photo, a crop of the contact hero. Not shown yet |
+| `programas.jpg` | https://leanmethods.com.mx/wp-content/uploads/2025/04/programas.jpg | 796 x 900 | Belt matrix on /entrenamiento, a table drawn as an image: its alt text (`training_programs_alt`) reads the table out, belt by belt. On white paper in both themes |
 
 ### `contacto/`
 

@@ -41,8 +41,9 @@ an email address or phone number in any page or testimonial.
    section): the files above plus the page's route. Update the Doc to match.
 
 Class dates are listed through their last day in Monterrey and drop off at
-the next build after it. With no upcoming date, the calendar and each program
-page show "Próximas fechas: contáctanos".
+the next build after it. The calendar lists every upcoming date and
+/entrenamiento the next one; with none, the calendar, /entrenamiento and each
+program page show "Próximas fechas: contáctanos".
 
 ## The Docs
 
@@ -61,6 +62,9 @@ One Google Doc per page, its id in `content/sources.json` (`docs`).
   "Nuestras metodologías" (one per photo tile), and in each later section
   an Encabezado 3 with a paragraph and a link to a page of the site (a card
   and its button). A fourth method needs a photo first: ask for it.
+- A section that is only a bulleted list of figures, each in **bold** before
+  its label (`**10,521** Ejecutivos y Champions`), shows as big numerals: on
+  Quiénes somos, and on Entrenamiento after Modalidades.
 - Bullets and numbered lists (one nested level), **bold**, *italic* and links.
   A link to leanmethods.com.mx becomes a link to the same page here, and an
   old WordPress address copied from the live site (such as
