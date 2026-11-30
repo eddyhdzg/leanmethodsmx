@@ -360,8 +360,8 @@ test("Tab walks the open mobile menu in order and wraps, and Shift+Tab never lea
   page,
 }) => {
   // NAV_LINKS' labels in order, mobile-nav.tsx's buttons (the language
-  // switch only with FEATURE_EN, read as the build reads it), then the
-  // Sheet's close button.
+  // switch a link with FEATURE_EN, read as the build reads it, else the
+  // disabled button, still a stop), then the Sheet's close button.
   const english = parseBuildEnv(process.env).FEATURE_EN;
   const stops = [
     "Inicio",
@@ -370,7 +370,7 @@ test("Tab walks the open mobile menu in order and wraps, and Shift+Tab never lea
     "Quiénes somos",
     "Contacto",
     "Buscar",
-    ...(english ? ["English"] : []),
+    english ? "English" : "English, coming soon",
     "Tema oscuro",
     "Cerrar",
   ];

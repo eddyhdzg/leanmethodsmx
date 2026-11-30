@@ -38,8 +38,9 @@ const MobileNav = lazy(
 );
 
 /**
- * From 1024 px, the US header: the logo centered at 180 px, search and the
- * theme at the right of its row, the nav spread evenly on a row beneath.
+ * From 1024 px, the US header: the logo centered at 180 px, search, the
+ * language and the theme at the right of its row, the nav spread evenly on
+ * a row beneath.
  * Below, the logo on the left (144 px) and the hamburger. No bottom border:
  * a page's hero starts right under it.
  */
@@ -58,9 +59,7 @@ export function Header() {
           {/* Copiar correo only once PUBLIC_CONTACT gives the site an email
               (src/content/contact.ts), as the footer prints it. */}
           <SearchLauncher email={contact?.email ?? null} />
-          {__FEATURE_EN__ ? (
-            <LanguageSwitch className="hidden lg:inline-flex" />
-          ) : null}
+          <LanguageSwitch className="hidden lg:inline-flex" />
           <ThemeToggle className="hidden lg:inline-flex" />
           <MobileMenu />
         </div>

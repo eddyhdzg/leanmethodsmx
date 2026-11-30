@@ -105,6 +105,47 @@ jobs:
           include-hidden-files: true
           if-no-files-found: ignore
 
+  # Brief 08: the language switch with English on. Production and every
+  # preview leave FEATURE_EN unset; only this job builds with it, then runs
+  # the specs that read it: the switch's link to each page's English slug
+  # (language.spec.ts), the mobile menu's stops, the hreflang alternates.
+  english:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      FEATURE_EN: "true"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+
+      - name: Cache Playwright browsers
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+
+      - run: pnpm exec playwright install --with-deps chromium
+
+      - run: pnpm e2e e2e/language.spec.ts e2e/layout.spec.ts e2e/seo.spec.ts
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: english-reports
+          path: playwright-report
+          if-no-files-found: ignore
+
   # A pull request leaves a workflow_dispatch run's checks out of its checks
   # section, so the content sync's dispatched run reports here: a commit
   # status shows in the pull request's merge box whatever started the run.
