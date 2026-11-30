@@ -1,10 +1,12 @@
 import { createIsomorphicFn } from "@tanstack/react-start";
-import type { ComponentProps, ComponentType } from "react";
+import type { ComponentType } from "react";
 import { lazy, Suspense } from "react";
 import { keepPrerendered } from "@/lib/chunk-reload";
+// The props by `import type`: a `typeof ProgramMatrixBlockNow` would keep
+// the import below in the browser build (verbatimModuleSyntax), and with it
+// the table's whole chunk on the page's first load.
+import type { ProgramMatrixBlockProps as Props } from "./program-matrix";
 import { ProgramMatrixBlock as ProgramMatrixBlockNow } from "./program-matrix";
-
-type Props = ComponentProps<typeof ProgramMatrixBlockNow>;
 
 // The program table and its lightbox button sit below the fold, so their
 // code (the table, the zoom triggers, the icon) stays off the page's first

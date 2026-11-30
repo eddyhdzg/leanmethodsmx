@@ -132,6 +132,12 @@ function ProgramMatrixTable({
   );
 }
 
+export type ProgramMatrixBlockProps = Readonly<{
+  children?: ReactNode;
+  locale: Locale;
+  matrix: ProgramMatrix;
+}>;
+
 /**
  * The table, then a button that opens the MX drawing it was read from
  * (`programas.jpg`, 2025) in the lightbox, and what the page adds beside
@@ -141,11 +147,7 @@ export function ProgramMatrixBlock({
   children,
   locale,
   matrix,
-}: Readonly<{
-  children?: ReactNode;
-  locale: Locale;
-  matrix: ProgramMatrix;
-}>) {
+}: ProgramMatrixBlockProps) {
   return (
     <div className="flex flex-col items-center gap-8">
       <ProgramMatrixTable className="max-w-3xl" matrix={matrix} />
