@@ -63,7 +63,6 @@ interface Entry {
 }
 
 /** Páginas, Programas, Próximas fechas, Acciones. */
-const GROUPS: Group[] = ["page", "program", "cohort", "action"];
 const HEADINGS: Record<Group, () => string> = {
   page: m.search_group_pages,
   program: m.search_group_programs,
@@ -150,10 +149,14 @@ function Results({
           value: "retry",
         },
       ];
+  // Groups in the order of their best hit, so the first row, which cmdk
+  // selects, is the ranking's first: "champion" must not open a page that
+  // merely mentions it. With no query the index order holds (pages first),
+  // and the actions, appended last, stay last.
+  const groups = [...new Set(entries.map((entry) => entry.group))];
   return (
     <>
-      <CommandEmpty>{m.search_empty()}</CommandEmpty>
-      {GROUPS.map((group) => {
+      {groups.map((group) => {
         const rows = entries.filter((entry) => entry.group === group);
         return rows.length > 0 ? (
           <CommandGroup heading={HEADINGS[group]()} key={group}>
@@ -165,6 +168,12 @@ function Results({
       })}
     </>
   );
+}
+
+/** "Sin resultados" once the index is in, when cmdk counts no row. */
+function NoResults() {
+  use(loadIndex(getLocale()));
+  return <CommandEmpty>{m.search_empty()}</CommandEmpty>;
 }
 
 function lightOnServer() {
@@ -279,17 +288,7 @@ export function CommandPalette({
         />
         {/* cmdk labels the listbox "Suggestions" unless told otherwise. */}
         <CommandList label={m.search_results()}>
-          <Suspense
-            fallback={
-              // A plain div: a listbox may only hold options and groups.
-              <div
-                aria-live="polite"
-                className="text-muted-foreground py-6 text-center text-sm"
-              >
-                {m.search_loading()}
-              </div>
-            }
-          >
+          <Suspense fallback={null}>
             <Results
               actions={actions}
               go={go}
@@ -300,6 +299,22 @@ export function CommandPalette({
             />
           </Suspense>
         </CommandList>
+        {/* After the listbox, not in it: a listbox may hold only options and
+            groups, and text in an empty one fails axe's
+            aria-required-children. The list stays mounted, so the input's
+            aria-controls always names it. */}
+        <Suspense
+          fallback={
+            <div
+              aria-live="polite"
+              className="text-muted-foreground py-6 text-center text-sm"
+            >
+              {m.search_loading()}
+            </div>
+          }
+        >
+          <NoResults key={attempt} />
+        </Suspense>
         {/* Says "Correo copiado" to a screen reader as the label changes. */}
         <p aria-live="polite" className="sr-only">
           {copied ? m.search_copied() : ""}
