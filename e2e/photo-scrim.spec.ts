@@ -7,7 +7,7 @@ import sharp from "sharp";
 // and its shadow hidden, the lightest 2% of the pixels under each line
 // against its white text. AA asks 3:1 of a large line (24 px, or 18.66 px
 // bold, and the chevron) and 4.5:1 of the rest. Against the bare photo,
-// with every layer over it hidden, the photo's corners keep their light,
+// with the layers over it hidden, the photo's corners keep their light,
 // and from 768 px the strips on both sides of the text keep most of
 // theirs, wherever the text sits: centered, or at the column's start (the
 // home's band). Below 768 px the text fills more of the column, and the
@@ -156,9 +156,10 @@ function linesOf(page: Page, index: number) {
         const size = Number.parseFloat(style.fontSize);
         const large =
           size >= 24 || (size >= 18.66 && Number(style.fontWeight) >= 700);
-        const white = [element, ...element.querySelectorAll("*")].every(
-          isWhite
-        );
+        // Screen-reader-only text is not measured, so its color is not asked.
+        const white = [element, ...element.querySelectorAll("*")]
+          .filter((node) => !node.closest(".sr-only"))
+          .every(isWhite);
         for (const rect of shown(element)) {
           found.push({
             label: `${element.tagName} ${element.textContent?.trim().slice(0, 24)}`,
@@ -239,9 +240,11 @@ async function measure(
     ];
   });
   // The corners, and from 768 px the strips on both sides of the text,
-  // against the photo bare: every layer over it hidden, however it is
-  // drawn, the photo as the page lifts it (its filter).
-  const overlaysOff = `${scope} > :not(picture),${scope}::before,${scope}::after{visibility:hidden!important}`;
+  // against the photo bare: the section's children but the picture, and
+  // the section's and the picture's ::before and ::after, hidden; the photo
+  // as the page lifts it (its filter). A mask or a blend mode on the photo
+  // would get past this; nothing here uses one.
+  const overlaysOff = `${scope} > :not(picture),${scope}::before,${scope}::after,${scope} > picture::before,${scope} > picture::after{visibility:hidden!important}`;
   const bare = await shotWith(page, index, overlaysOff);
   // And as its file has it: the page may lift the photo, never dim it.
   const raw = await shotWith(
