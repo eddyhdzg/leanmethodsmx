@@ -7,11 +7,12 @@ import sharp from "sharp";
 // and its shadow hidden, the lightest 2% of the pixels under each line
 // against its white text. AA asks 3:1 of a large line (24 px, or 18.66 px
 // bold, and the chevron) and 4.5:1 of the rest. Against the bare photo,
-// with everything over it hidden, the photo's corners keep their light,
+// with every layer over it hidden, the photo's corners keep their light,
 // and from 768 px the strips on both sides of the text keep most of
 // theirs, wherever the text sits: centered, or at the column's start (the
 // home's band). Below 768 px the text fills more of the column, and the
-// sides beside it stay shaded.
+// sides beside it stay shaded. The bare photo itself is lifted, never
+// dimmed: as light as its file, or lighter.
 
 const PAGES = [
   "/",
@@ -24,9 +25,9 @@ const PAGES = [
   "/contacto",
 ];
 /**
- * A phone, and an iPad mini, the phone's scrim at its widest (a landscape
- * photo shows nearly whole); then the wider scrim: a tablet, a small
- * laptop, a desktop.
+ * A phone, and an iPad mini, the phone's scrim near its widest (a
+ * landscape photo shows nearly whole); then the wider scrim: a tablet, a
+ * small laptop, a desktop.
  */
 const WIDTHS = [390, 744, 768, 1024, 1440];
 /** From this width the strips beside the text keep most of their light. */
@@ -92,13 +93,23 @@ function luminances({ data, info }: Pixels, box: Box) {
  */
 function markPhotoSections(page: Page) {
   return page.evaluate((attribute) => {
+    /** Text a reader sees: screen-reader-only text lays out, unseen. */
+    const shows = (root: Element) => {
+      const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        const text = node.textContent?.trim() ?? "";
+        if (text !== "" && !node.parentElement?.closest(".sr-only")) {
+          return true;
+        }
+      }
+      return false;
+    };
     const marked: number[] = [];
     for (const [index, section] of [
       ...document.querySelectorAll("main section"),
     ].entries()) {
       const photo = section.querySelector(":scope > picture > img.absolute");
-      const text = section.textContent?.trim() ?? "";
-      if (photo && text !== "") {
+      if (photo && shows(section)) {
         section.setAttribute(attribute, String(index));
         marked.push(index);
       }
@@ -125,6 +136,21 @@ function linesOf(page: Page, index: number) {
       });
       const isWhite = (node: Element) =>
         getComputedStyle(node).color === "rgb(255, 255, 255)";
+      /** The boxes of an element's text a reader sees, line by line. */
+      const shown = (element: Element) => {
+        const rects: DOMRect[] = [];
+        const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+        for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+          const text = node.textContent?.trim() ?? "";
+          // Screen-reader-only text lays out a line nobody sees.
+          if (text !== "" && !node.parentElement?.closest(".sr-only")) {
+            const range = document.createRange();
+            range.selectNodeContents(node);
+            rects.push(...range.getClientRects());
+          }
+        }
+        return rects.filter((rect) => rect.width > 4 && rect.height > 4);
+      };
       for (const element of section.querySelectorAll("h1, h2, h3, h4, p, li")) {
         const style = getComputedStyle(element);
         const size = Number.parseFloat(style.fontSize);
@@ -133,17 +159,13 @@ function linesOf(page: Page, index: number) {
         const white = [element, ...element.querySelectorAll("*")].every(
           isWhite
         );
-        const range = document.createRange();
-        range.selectNodeContents(element);
-        for (const rect of range.getClientRects()) {
-          if (rect.width > 4 && rect.height > 4) {
-            found.push({
-              label: `${element.tagName} ${element.textContent?.trim().slice(0, 24)}`,
-              large,
-              white,
-              box: relative(rect),
-            });
-          }
+        for (const rect of shown(element)) {
+          found.push({
+            label: `${element.tagName} ${element.textContent?.trim().slice(0, 24)}`,
+            large,
+            white,
+            box: relative(rect),
+          });
         }
       }
       const chevron = section.querySelector('a[href^="#"] svg');
@@ -161,10 +183,15 @@ function linesOf(page: Page, index: number) {
   );
 }
 
-/** A screenshot of a section with a stylesheet applied, then taken off. */
+/**
+ * A screenshot of a section with a stylesheet applied, then taken off.
+ * Transitions finish first: none caught mid-fade.
+ */
 async function shotWith(page: Page, index: number, css: string) {
   const style = await page.addStyleTag({ content: css });
-  const shot = await page.locator(`[${MEASURED}="${index}"]`).screenshot();
+  const shot = await page
+    .locator(`[${MEASURED}="${index}"]`)
+    .screenshot({ animations: "disabled" });
   await style.evaluate((node) => node.parentNode?.removeChild(node));
   return decode(shot);
 }
@@ -212,14 +239,20 @@ async function measure(
     ];
   });
   // The corners, and from 768 px the strips on both sides of the text,
-  // against the photo bare: everything over it hidden, however it is drawn.
-  const bare = await shotWith(
+  // against the photo bare: every layer over it hidden, however it is
+  // drawn, the photo as the page lifts it (its filter).
+  const overlaysOff = `${scope} > :not(picture),${scope}::before,${scope}::after{visibility:hidden!important}`;
+  const bare = await shotWith(page, index, overlaysOff);
+  // And as its file has it: the page may lift the photo, never dim it.
+  const raw = await shotWith(
     page,
     index,
-    `${scope} > :not(picture),${scope}::before,${scope}::after{visibility:hidden!important}`
+    `${overlaysOff}${scope},${scope} > picture,${scope} > picture > img{filter:none!important;opacity:1!important}`
   );
   // The section's own width: a classic scrollbar makes it the narrower.
   const { width, height } = hidden.info;
+  const whole = { x: 0, y: 0, width, height };
+  const lift = mean(luminances(bare, whole)) / mean(luminances(raw, whole));
   const top = Math.min(...lines.map((line) => line.box.y));
   const bottom = Math.max(...lines.map((line) => line.box.y + line.box.height));
   const corners = [
@@ -247,6 +280,9 @@ async function measure(
       ? []
       : [`${label}: ${kept.toFixed(2)} of the photo`];
   });
+  if (!(Number.isFinite(lift) && lift >= 1)) {
+    dimmed.push(`the photo: ${lift.toFixed(2)} of its own light`);
+  }
   return [...failures, ...dimmed];
 }
 
