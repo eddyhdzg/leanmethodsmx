@@ -77,9 +77,9 @@ const PLANNING = "/consultoria/planeacion-estrategica";
  * The business transformation model's five methods, as the MX page lists
  * them: each its MX icon over its name, a link to its section on
  * Planeación estratégica. Two across on a phone (the last centered),
- * three on a tablet, the five in one row from 1024 px. The names are in the language of the
- * page's text, as the rest of it. The icons are lazy images (2 KB at
- * most), fetched as the row nears.
+ * three on a tablet, the five in one row from 1024 px. The names are in
+ * the language of the page's text, as the rest of it. The icons are lazy
+ * images, 2 KB at most.
  */
 function MethodRow({ locale }: Readonly<{ locale: Locale }>) {
   return (
