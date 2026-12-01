@@ -3,13 +3,14 @@ import { expect, test } from "@playwright/test";
 import sharp from "sharp";
 
 // Dark mode shades a photo only behind its text (`scrim-text`, app.css),
-// never the whole photo. Measured as photo-hero.tsx and band.tsx describe:
-// the text and its shadow hidden, the lightest 2% of the pixels under each
-// line against its white text. AA asks 3:1 of a large line (24 px, or
-// 18.66 px bold, and the chevron) and 4.5:1 of the rest. The photo's
-// corners stay as the photo is, and from 768 px the sides beside centered
-// text mostly so: each patch against the photo bare, without a veil or a
-// scrim. On a phone the text fills the column, and the sides beside it
+// never the whole photo. Measured as photo-hero.tsx describes: the text
+// and its shadow hidden, the lightest 2% of the pixels under each line
+// against its white text. AA asks 3:1 of a large line (24 px, or 18.66 px
+// bold, and the chevron) and 4.5:1 of the rest. Against the bare photo,
+// without a veil or a scrim, the photo's corners keep their light, and
+// from 768 px the strips on both sides of the text keep most of theirs,
+// wherever the text sits: centered, or at the column's start (the home's
+// band). On a phone the text fills the column, and the sides beside it
 // stay shaded.
 
 const PAGES = [
@@ -24,7 +25,7 @@ const PAGES = [
 ];
 /** A phone, then the wider scrim: a tablet, a small laptop, a desktop. */
 const WIDTHS = [390, 768, 1024, 1440];
-/** From this width the photo's sides beside centered text stay clear. */
+/** From this width the strips beside the text keep most of their light. */
 const WIDE = 768;
 /** A patch, in px: each corner, and each side's strip beside the text. */
 const PATCH = 24;
@@ -44,6 +45,8 @@ interface Line {
   box: Box;
   label: string;
   large: boolean;
+  /** The ratios assume white text: the line's, its links' included. */
+  white: boolean;
 }
 
 /** sRGB channel to linear light, then relative luminance (WCAG). */
@@ -111,11 +114,16 @@ function linesOf(page: Page, index: number) {
         width: rect.width,
         height: rect.height,
       });
+      const isWhite = (node: Element) =>
+        getComputedStyle(node).color === "rgb(255, 255, 255)";
       for (const element of section.querySelectorAll("h1, h2, h3, p")) {
         const style = getComputedStyle(element);
         const size = Number.parseFloat(style.fontSize);
         const large =
           size >= 24 || (size >= 18.66 && Number(style.fontWeight) >= 700);
+        const white = [element, ...element.querySelectorAll("*")].every(
+          isWhite
+        );
         const range = document.createRange();
         range.selectNodeContents(element);
         for (const rect of range.getClientRects()) {
@@ -123,6 +131,7 @@ function linesOf(page: Page, index: number) {
             found.push({
               label: `${element.tagName} ${element.textContent?.trim().slice(0, 24)}`,
               large,
+              white,
               box: relative(rect),
             });
           }
@@ -133,6 +142,7 @@ function linesOf(page: Page, index: number) {
         found.push({
           label: "chevron",
           large: true,
+          white: isWhite(chevron),
           box: relative(chevron.getBoundingClientRect()),
         });
       }
@@ -158,11 +168,17 @@ async function measure(page: Page, index: number): Promise<string[]> {
   const scope = `[${MEASURED}="${index}"]`;
   const section = page.locator(scope);
   await section.scrollIntoViewIfNeeded();
-  await expect(section.locator("img").first()).toHaveJSProperty(
-    "complete",
-    true
-  );
+  // Loaded is not painted: a band's photo is lazy and decodes async.
+  const photo = section.locator(":scope > picture > img");
+  await expect(photo).toHaveJSProperty("complete", true);
+  await photo.evaluate(async (img) => {
+    if (img instanceof HTMLImageElement) {
+      await img.decode();
+    }
+  });
   const lines = await linesOf(page, index);
+  // With no lines there would be nothing to measure, and nothing to fail.
+  expect(lines.length, scope).toBeGreaterThan(0);
   const hidden = await shotWith(
     page,
     index,
@@ -170,14 +186,19 @@ async function measure(page: Page, index: number): Promise<string[]> {
   );
   const failures = lines.flatMap((line) => {
     const values = luminances(hidden, line.box).sort((a, b) => a - b);
-    const lightest = values[Math.floor(values.length * 0.98)] ?? 1;
-    const ratio = 1.05 / (lightest + 0.05);
-    return ratio < (line.large ? 3 : 4.5)
-      ? [`${line.label}: ${ratio.toFixed(2)}:1`]
-      : [];
+    const lightest = values[Math.floor(values.length * 0.98)];
+    const ratio =
+      lightest === undefined ? Number.NaN : 1.05 / (lightest + 0.05);
+    return [
+      ...(line.white ? [] : [`${line.label}: not white, measured as white`]),
+      // NaN (no pixels under the line) fails too.
+      ...(ratio >= (line.large ? 3 : 4.5)
+        ? []
+        : [`${line.label}: ${ratio.toFixed(2)}:1`]),
+    ];
   });
-  // The corners, and from 768 px the strips beside the text, with and
-  // without everything laid over the photo.
+  // The corners, and from 768 px the strips on both sides of the text,
+  // with and without everything laid over the photo.
   const shown = await decode(await section.screenshot());
   const bare = await shotWith(
     page,
@@ -197,20 +218,19 @@ async function measure(page: Page, index: number): Promise<string[]> {
     least: CORNER_KEPT,
     box: { x, y, width: PATCH, height: PATCH },
   }));
-  const left = Math.min(...lines.map((line) => line.box.x));
-  const right = Math.max(...lines.map((line) => line.box.x + line.box.width));
-  // Text set to one side (the home's band) sits at the column's edge.
-  const centered = Math.abs(left - (width - right)) < 2;
-  const sides = (width >= WIDE && centered ? [0, width - PATCH] : []).map(
-    (x) => ({
-      label: `side ${x}, ${Math.round(top)} to ${Math.round(bottom)}`,
-      least: SIDE_KEPT,
-      box: { x, y: top, width: PATCH, height: bottom - top },
-    })
-  );
+  // Both sides, wherever the text sits: the home's band sets its title at
+  // the column's start, a gutter from the photo's left edge.
+  const sides = (width >= WIDE ? [0, width - PATCH] : []).map((x) => ({
+    label: `side ${x}, ${Math.round(top)} to ${Math.round(bottom)}`,
+    least: SIDE_KEPT,
+    box: { x, y: top, width: PATCH, height: bottom - top },
+  }));
   const dimmed = [...corners, ...sides].flatMap(({ box, label, least }) => {
     const kept = mean(luminances(shown, box)) / mean(luminances(bare, box));
-    return kept < least ? [`${label}: ${kept.toFixed(2)} of the photo`] : [];
+    // An empty patch, or a black bare one, gives NaN or Infinity: a fail.
+    return Number.isFinite(kept) && kept >= least
+      ? []
+      : [`${label}: ${kept.toFixed(2)} of the photo`];
   });
   return [...failures, ...dimmed];
 }
