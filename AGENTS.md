@@ -225,8 +225,10 @@ Git and PRs:
   in pr-preview.yml is HTTP/2, one connection). So a photo hero is
   preloaded through `pageHead(data, { hero })` with a light phone set
   (`src/lib/hero-photo.ts`), and nothing else loads early: the method
-  icons' sprite waits for its row, and the accent italic (Newsreader)
-  waits until the hero has painted (`src/lib/accent-font.ts`). Keep the
+  icons are lazy images of 2 KB at most (on a phone, /consultoria's row
+  and Planeación's first icons start as the hero paints and finish after
+  it), and the accent italic (Newsreader) waits until the hero has
+  painted (`src/lib/accent-font.ts`). Keep the
   HTML inside that first window, gzipped and with its headers, where a
   page's words allow: past it, a page pays another round trip before its
   stylesheet starts (Entrenamiento was 15.7 KB). Three pages are still one
