@@ -5,13 +5,14 @@ import { expect, test } from "@playwright/test";
 import { upcomingCohorts } from "../src/content/cohort";
 import { readContent } from "../src/content/read-content";
 import { ENGLISH_PATHS, englishPath } from "../src/i18n/url-patterns";
-import { parseBuildEnv } from "../src/lib/build-env";
+import { parseBuildEnv, siteFor } from "../src/lib/build-env";
 import { oldUrls } from "../src/lib/redirects";
 import { OLD_URLS } from "../test/old-wordpress-urls";
 
 // What this build was given (src/lib/build-env.ts) and the content it
 // prerendered: the expectations follow the data, never a fixed date.
 const env = parseBuildEnv(process.env);
+const site = siteFor(env);
 const content = readContent();
 const upcoming = upcomingCohorts(content.cohorts, new Date());
 
@@ -130,9 +131,15 @@ async function answerOf(
   return [path, response.status(), locationOf(response)];
 }
 
-for (const path of env.FEATURE_EN
-  ? Object.keys(ENGLISH_PATHS).flatMap((spanish) => englishPath(spanish) ?? [])
-  : []) {
+/** Each page's Spanish path and its English URL, with English on. */
+const ENGLISH_PAIRS = env.FEATURE_EN
+  ? Object.keys(ENGLISH_PATHS).flatMap((spanish): [string, string][] => {
+      const english = englishPath(spanish);
+      return english ? [[spanish, english]] : [];
+    })
+  : [];
+
+for (const [spanish, path] of ENGLISH_PAIRS) {
   test(`${path} is prerendered English with no axe violations, no Spanish word`, async ({
     page,
   }) => {
@@ -140,6 +147,19 @@ for (const path of env.FEATURE_EN
     expect(response?.status()).toBe(200);
     await expect(page).toHaveURL(path);
     await expect(page.locator("html")).toHaveAttribute("lang", "en");
+    // Its alternates: itself in English, the Spanish page as es-MX and as
+    // x-default.
+    const alternate = (hreflang: string) =>
+      page.locator(`link[rel="alternate"][hreflang="${hreflang}"]`);
+    await expect(alternate("en")).toHaveAttribute("href", `${site.url}${path}`);
+    await expect(alternate("es-MX")).toHaveAttribute(
+      "href",
+      `${site.url}${spanish}`
+    );
+    await expect(alternate("x-default")).toHaveAttribute(
+      "href",
+      `${site.url}${spanish}`
+    );
     // The text is English too: never the Spanish page's, marked es-MX.
     await expect(page.locator('[lang="es-MX"]')).toHaveCount(0);
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
