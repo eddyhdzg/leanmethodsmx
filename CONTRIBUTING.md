@@ -60,10 +60,10 @@ One Google Doc per page, its id in `content/sources.json` (`docs`).
   (accents and capitals aside). Renaming a section is a code change.
 - **Encabezado 3 and 4**: sub-headings inside a section.
 - **Inicio** is laid out block by block, so its shape is fixed too: two
-  paragraphs before the first section (the hero's line, then the
-  statement), three Encabezado 3 methods with a paragraph each in
-  "Nuestras metodologías" (one per photo tile), and in each later section
-  an Encabezado 3 with a paragraph and a link to a page of the site (a card
+  paragraphs (the hero's line, then the statement), then three Encabezado 3
+  methods with a paragraph each (one per photo tile, with no Encabezado 2
+  over them, as on the MX site), and in each section after them an
+  Encabezado 3 with a paragraph and a link to a page of the site (a card
   and its button). A fourth method needs a photo first: ask for it.
 - A section that is only a bulleted list of figures, each in **bold** before
   its label (`**1,500+** participantes`), shows as big numerals: on Quiénes
