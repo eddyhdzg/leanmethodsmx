@@ -10,7 +10,7 @@ const VARIANTS = {
   muted: "bg-muted",
   // Navy with white text; on dark, a card with a steel top edge.
   navy: "bg-band text-band-foreground dark:border-t-2 dark:border-brand-steel",
-  // On dark, a shadow on the text too, over the band's one scrim.
+  // On dark, a shadow on the text too, over the scrim behind it.
   photo:
     "text-band-foreground dark:text-on-photo dark:text-shadow-lg dark:text-shadow-overlay",
 };
@@ -34,9 +34,14 @@ type BandProps = Omit<ComponentProps<"section">, "title"> & {
         image: Picture;
         /**
          * The veil under the band's text: navy at 60%, which keeps even
-         * small white text at 4.55:1 over pure white, just past AA; on
-         * dark, `scrim-center` (app.css), darkest under the centered text
-         * and clear at the edges. Off for a band with no text on it.
+         * small white text at 4.55:1 over pure white, just past AA. On
+         * dark, no veil: each piece of text has the scrim behind it
+         * (`scrim-text`, app.css), reaching 0.75rem above and below, half
+         * the gap between two pieces, so their boxes meet rather than
+         * stack. The photo's corners stay clear, and from 768 px each
+         * scrim's box stays 2rem or more inside the photo's sides; a piece
+         * set at the column's start edge takes `scrim-start`. Off for a
+         * band with no text on it.
          */
         overlay?: boolean;
       }
@@ -59,6 +64,8 @@ export function Band({
     <section
       className={cn(
         "relative isolate overflow-hidden py-24 md:py-32",
+        // The scrim measures the photo by its width (`100cqw`, app.css).
+        image && overlay && "@container",
         VARIANTS[variant],
         className
       )}
@@ -76,12 +83,17 @@ export function Band({
             aria-hidden="true"
             className={cn(
               "absolute inset-0 -z-10",
-              overlay && "bg-overlay/60 dark:scrim-center dark:bg-transparent"
+              overlay && "bg-overlay/60 dark:bg-transparent"
             )}
           />
         </>
       ) : null}
-      <Container className="flex flex-col items-center gap-6 text-center">
+      <Container
+        className={cn(
+          "flex flex-col items-center gap-6 text-center",
+          image && overlay && "dark:*:scrim-text [--scrim-block:-0.75rem]"
+        )}
+      >
         {title ? (
           <h2 className={cn("font-title-caps text-balance", TITLE[variant])}>
             {title}

@@ -424,28 +424,56 @@
   line-height: 1.4;
 }
 
-/* Dark mode's one scrim over a photo (PhotoHero, Band): darkest where the
-   centered text sits, lighter toward the edges, so the photo is never
-   darkened whole; the photo itself is lifted a little (`dark:brightness`).
-   Measured at the lightest 2% of the pixels under each line (white text,
-   3:1 for large text): a phone's text fills most of its hero, so the
-   scrim reaches its edges there; from 768 px it hugs the text and clears.
-   Light mode keeps its own veils. */
-@utility scrim-center {
-  background-image: radial-gradient(
-    ellipse 120% 95% at 50% 50%,
-    color-mix(in oklab, var(--overlay) 72%, transparent) 0%,
-    color-mix(in oklab, var(--overlay) 66%, transparent) 60%,
-    color-mix(in oklab, var(--overlay) 30%, transparent) 100%
-  );
-  @media (width >= 48rem) {
-    background-image: radial-gradient(
-      ellipse 70% 65% at 50% 50%,
-      color-mix(in oklab, var(--overlay) 66%, transparent) 0%,
-      color-mix(in oklab, var(--overlay) 52%, transparent) 55%,
-      transparent 100%
-    );
+/* Dark mode's scrim on a photo (PhotoHero, Band), behind the text only:
+   the box that holds the text, the overlay at 58%, its edges blurred
+   away just past it; the photo itself is lifted a little
+   (`dark:brightness`). PhotoHero's box is as wide as its widest line, or
+   as the column once a line wraps; each piece of a band's text is its
+   own box. Above and below the text the photo is clear, its corners too.
+   On a phone the text fills its column, so the sides beside it stay
+   shaded. From 768 px the box reaches 2.5rem past the text where the
+   photo has room, and stops 2rem short of the photo's side where it has
+   not, so the strips beside the text keep most of their light. The room
+   is half of what centered text leaves of the photo; text set at the
+   column's start edge takes `scrim-start`. `100cqw` is the photo
+   section's width (`@container` on it), which, unlike `100vw`, leaves
+   out a classic scrollbar. `--scrim-block` sets the reach above and
+   below the text (a band's pieces sit closer). Measured at the lightest
+   2% of the pixels under each line, the text and its shadow hidden, and
+   the corners and side strips against the bare photo
+   (e2e/photo-scrim.spec.ts). Light mode keeps its own veils. */
+@utility scrim-text {
+  position: relative;
+  &::before {
+    position: absolute;
+    inset: var(--scrim-block, -1.25rem) -0.5rem;
+    z-index: -1;
+    pointer-events: none;
+    content: "";
+    background-color: color-mix(in oklab, var(--overlay) 58%, transparent);
+    border-radius: 2rem;
+    filter: blur(1rem);
   }
+  @media (width >= 48rem) {
+    &::before {
+      inset-block: var(--scrim-block, -2rem);
+      inset-inline-start: max(
+        -2.5rem,
+        calc(2rem - var(--scrim-room-start, (100cqw - 100%) / 2))
+      );
+      inset-inline-end: max(-2.5rem, calc(2rem - (100cqw - 100%) / 2));
+      border-radius: 4rem;
+      filter: blur(2rem);
+    }
+  }
+}
+
+/* Text set at the column's start edge (the home's methods band): on that
+   side the photo's edge is the column's gutter away, not half of what
+   the text leaves. Container (`max-w-6xl md:px-6`): 1.5rem of padding,
+   plus its margin once the photo is wider than 72rem. */
+@utility scrim-start {
+  --scrim-room-start: calc(max(0px, 50cqw - 36rem) + 1.5rem);
 }
 
 @layer base {
