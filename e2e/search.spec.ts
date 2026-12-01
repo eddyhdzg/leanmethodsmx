@@ -20,6 +20,7 @@ const SECTION = /^## \S+\.md \(score: \d\.\d{3}\)$/mu;
 const PRIVATE_SECTION = /^## \/(?:admin|api)\b/mu;
 const PRIVATE_PATH = /^\/(?:admin|api)(?:\/|$)/u;
 const ENDPOINT = "/.well-known/search";
+const ENGLISH_PAGE = /^\/en(?:\/|$)/u;
 const GREEN_BELT = /Green Belt/u;
 const GREEN_BELT_PROGRAM = /^Green Belt/u;
 // A page title with brief 02's content, the home's summary with M0's.
@@ -513,7 +514,6 @@ test("every page's head names the search endpoint on this host", async ({
     .evaluateAll((links) => links.map((link) => link.getAttribute("href")));
   const paths = [...new Set(hrefs)].flatMap((href) => (href ? [href] : []));
   expect(paths.length).toBeGreaterThanOrEqual(6);
-  const endpoint = `${builtOrigin()}${ENDPOINT}`;
   const pages = await Promise.all(
     paths.map(async (path) => ({
       path,
@@ -521,6 +521,9 @@ test("every page's head names the search endpoint on this host", async ({
     }))
   );
   for (const { path, html } of pages) {
+    // An English page (the language switch's link) names the English index.
+    const prefix = ENGLISH_PAGE.test(path) ? "/en" : "";
+    const endpoint = `${builtOrigin()}${prefix}${ENDPOINT}`;
     for (const name of [
       "agent:instructions",
       "agent:method",

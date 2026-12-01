@@ -1,7 +1,8 @@
 import AxeBuilder from "@axe-core/playwright";
 import type { Page, Route, TestInfo } from "@playwright/test";
 import { expect, test } from "@playwright/test";
-import { ENGLISH_PATHS } from "../src/i18n/url-patterns";
+import { ENGLISH_PATHS, englishPath } from "../src/i18n/url-patterns";
+import { parseBuildEnv } from "../src/lib/build-env";
 
 // M2's bar: axe finds nothing on any template, in light and in dark, at each
 // project's viewport (Desktop Chrome, Pixel 7), nor in the states a visitor
@@ -24,9 +25,15 @@ const THEMES: Theme[] = ["light", "dark"];
 
 const NOT_FOUND = "/no-existe-esta-pagina";
 const CONTACT = "/contacto";
+const ENGLISH_CONTACT = "/en/contact";
 const SIGN_IN = "/admin/entrar";
+const SPANISH_PAGES = Object.keys(ENGLISH_PATHS);
+/** With English on (FEATURE_EN, as the build reads it), its pages too. */
+const ENGLISH_PAGES = parseBuildEnv(process.env).FEATURE_EN
+  ? SPANISH_PAGES.flatMap((path) => englishPath(path) ?? [])
+  : [];
 /** Every public page, the 404 and the sign-in page. */
-const PAGES = [...Object.keys(ENGLISH_PATHS), NOT_FOUND, SIGN_IN];
+const PAGES = [...SPANISH_PAGES, ...ENGLISH_PAGES, NOT_FOUND, SIGN_IN];
 
 const PALETTE = "Buscar en el sitio";
 const INDEX_FILE = /\/search\/es\.json$/u;
@@ -124,8 +131,8 @@ function isDark(page: Page) {
 }
 
 /** The prerendered send button waits for React (lead-form.tsx). */
-async function formReady(page: Page) {
-  await expect(page.getByRole("button", { name: "Enviar" })).toBeEnabled();
+async function formReady(page: Page, send = "Enviar") {
+  await expect(page.getByRole("button", { name: send })).toBeEnabled();
 }
 
 /**
@@ -348,6 +355,9 @@ for (const theme of THEMES) {
       expect(await isDark(page)).toBe(theme === "dark");
       if (path === CONTACT) {
         await formReady(page);
+      }
+      if (path === ENGLISH_CONTACT) {
+        await formReady(page, "Send");
       }
       const results = await scan(page);
       noteUndecidedContrast(results, testInfo);

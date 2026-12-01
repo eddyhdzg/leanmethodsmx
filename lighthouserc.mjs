@@ -1,11 +1,14 @@
 import { readFileSync } from "node:fs";
+import { englishPath } from "./src/i18n/url-patterns.ts";
 
 // LHCI 0.16 loads this file with require(), so it stays synchronous.
 
 // One page per template: home, the consulting hub and its subpage, the
 // training hub, a program, the calendar, the program guide, about, contact,
-// privacy. Each must be in the sitemap, or the run fails before it starts.
-const TEMPLATES = [
+// privacy; with English on, each one's English slug too (`/en`,
+// `/en/consulting`...). Each must be in the sitemap, or the run fails
+// before it starts.
+const SPANISH = [
   "/",
   "/consultoria",
   "/consultoria/planeacion-estrategica",
@@ -17,6 +20,11 @@ const TEMPLATES = [
   "/contacto",
   "/aviso-de-privacidad",
 ];
+// FEATURE_EN read as the build reads it (src/lib/build-env.ts).
+const english = ["1", "true"].includes(process.env.FEATURE_EN ?? "");
+const TEMPLATES = english
+  ? [...SPANISH, ...SPANISH.flatMap((path) => englishPath(path) ?? [])]
+  : SPANISH;
 
 // The two templates no crawler may index, so no sitemap lists them: the 404
 // page (status 404) and the /admin sign-in (noindex). LHCI_NOINDEX=1 audits

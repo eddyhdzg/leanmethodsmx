@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import { z } from "zod";
-import { ENGLISH_PATHS } from "@/i18n/url-patterns";
+import { ENGLISH_PATHS, englishPath } from "@/i18n/url-patterns";
 
 // lighthouserc.mjs as LHCI loads it: require() in a fresh Node, with only
 // the variables each case sets.
@@ -26,6 +26,7 @@ const Collect = z.object({
 const BASE = "http://localhost:4173";
 const SUBPAGE = "/consultoria/planeacion-estrategica";
 const PAGES = Object.keys(ENGLISH_PATHS);
+const ENGLISH_PAGES = PAGES.flatMap((path) => englishPath(path) ?? []);
 const dir = mkdtempSync(join(tmpdir(), "lighthouserc-"));
 
 afterAll(() => {
@@ -72,6 +73,32 @@ describe("lighthouserc.mjs", () => {
     // Gzipped as Cloudflare serves it, not `vite preview` as it is.
     expect(collect.server).toContain("scripts/preview-compressed.ts");
     expect(collect.outputDir).toBe(".lighthouseci");
+  });
+
+  it("with English on, audits each template's English slug too", () => {
+    const collect = load({
+      FEATURE_EN: "true",
+      LHCI_SITEMAP: sitemap("both.xml", [...PAGES, ...ENGLISH_PAGES]),
+    });
+    expect(collect.urls).toHaveLength(20);
+    for (const path of [
+      "/en",
+      "/en/consulting",
+      "/en/consulting/strategic-planning",
+      "/en/training",
+      "/en/training/green-belt",
+      "/en/training/schedule",
+      "/en/training/choose-a-program",
+      "/en/about",
+      "/en/contact",
+      "/en/privacy",
+    ]) {
+      expect(collect.urls).toContain(`${BASE}${path}`);
+    }
+    // A sitemap without English fails the run rather than skip it.
+    expect(
+      loadError({ FEATURE_EN: "true", LHCI_SITEMAP: sitemap("es.xml", PAGES) })
+    ).toContain("the sitemap lists no /en, /en/consulting");
   });
 
   it("fails the run when the sitemap lacks a template, or cannot be read", () => {

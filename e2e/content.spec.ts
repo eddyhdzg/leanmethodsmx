@@ -4,7 +4,7 @@ import type { APIRequestContext, APIResponse, Page } from "@playwright/test";
 import { expect, test } from "@playwright/test";
 import { upcomingCohorts } from "../src/content/cohort";
 import { readContent } from "../src/content/read-content";
-import { ENGLISH_PATHS } from "../src/i18n/url-patterns";
+import { ENGLISH_PATHS, englishPath } from "../src/i18n/url-patterns";
 import { parseBuildEnv } from "../src/lib/build-env";
 import { oldUrls } from "../src/lib/redirects";
 import { OLD_URLS } from "../test/old-wordpress-urls";
@@ -30,27 +30,60 @@ const ENGLISH_OFF = env.FEATURE_EN ? [] : ["/en", "/en/training/green-belt"];
 const CONTACT_PAGES = env.PUBLIC_CONTACT ? ["/contacto"] : [];
 
 const SPECIAL = /[.*+?^${}()|[\]\\]/gu;
+const LANGUAGE_SWITCH = /^language_switch/u;
 
-/** English UI strings that must never show on a Spanish page, as words. */
-function englishOnly(): RegExp[] {
-  const read = (locale: string): Record<string, string> =>
-    JSON.parse(readFileSync(`messages/${locale}.json`, "utf8"));
-  const es = read("es");
-  return Object.entries(read("en"))
-    .filter(([key, text]) => key !== "$schema" && text !== es[key])
+const read = (locale: string): Record<string, string> =>
+  JSON.parse(readFileSync(`messages/${locale}.json`, "utf8"));
+
+/** `text` as a whole word or phrase: "Program" never inside "Programa". */
+function word(text: string): RegExp {
+  // Nor "Company" inside the Spanish copy's "In-Company".
+  return new RegExp(
+    `(?<![\\p{L}\\p{N}-])${text.replace(SPECIAL, "\\$&")}(?![\\p{L}\\p{N}-])`,
+    "u"
+  );
+}
+
+/**
+ * The UI strings of `locale` that the other catalog words differently, as
+ * words: none may show on a page in the other language. The switch names
+ * the other language by design ("English" on a Spanish page).
+ */
+function onlyIn(locale: "es" | "en"): RegExp[] {
+  const other = read(locale === "es" ? "en" : "es");
+  return Object.entries(read(locale))
+    .filter(
+      ([key, text]) =>
+        key !== "$schema" && !LANGUAGE_SWITCH.test(key) && text !== other[key]
+    )
     .map(([, text]) => text)
     .filter((text) => !text.includes("{") && text.length >= 6)
-    .map(
-      (text) =>
-        // Whole words: "Program" must not match inside "Programa", nor
-        // "Company" inside the Spanish copy's "In-Company".
-        new RegExp(
-          `(?<![\\p{L}\\p{N}-])${text.replace(SPECIAL, "\\$&")}(?![\\p{L}\\p{N}-])`,
-          "u"
-        )
-    );
+    .map(word);
 }
-const ENGLISH = englishOnly();
+const ENGLISH = onlyIn("en");
+/**
+ * The Spanish UI strings, the words of the MX table and figures and the
+ * Spanish program name brief 11 names, and Spanish punctuation: none may
+ * show on an English page. Proper nouns (Lean Methods México, Tecnológico
+ * de Monterrey, Hoshin Kanri) are no Spanish UI words.
+ */
+const SPANISH = [
+  ...onlyIn("es"),
+  ...[
+    "Quiénes somos",
+    "Entrenamiento",
+    "Aviso de privacidad",
+    "Próximas fechas",
+    "Contáctanos",
+    "Básico",
+    "Avanzado",
+    "Definición",
+    "Medición",
+    "Ejecutivos",
+    "Upgrade a Black Belt",
+  ].map(word),
+  /[¿¡]/u,
+];
 
 /** What a visitor reads: the body's text, its scripts left out. */
 async function visibleText(page: Page): Promise<string> {
@@ -95,6 +128,29 @@ async function answerOf(
 ): Promise<[string, number, string | null]> {
   const response = await request.get(path, { maxRedirects: 0 });
   return [path, response.status(), locationOf(response)];
+}
+
+for (const path of env.FEATURE_EN
+  ? Object.keys(ENGLISH_PATHS).flatMap((spanish) => englishPath(spanish) ?? [])
+  : []) {
+  test(`${path} is prerendered English with no axe violations, no Spanish word`, async ({
+    page,
+  }) => {
+    const response = await page.goto(path);
+    expect(response?.status()).toBe(200);
+    await expect(page).toHaveURL(path);
+    await expect(page.locator("html")).toHaveAttribute("lang", "en");
+    // The text is English too: never the Spanish page's, marked es-MX.
+    await expect(page.locator('[lang="es-MX"]')).toHaveCount(0);
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await expect(page).toHaveTitle(SITE_TITLE);
+    const text = await visibleText(page);
+    expect(text).not.toMatch(SHORTCODE);
+    expect(SPANISH.filter((phrase) => phrase.test(text)).map(String)).toEqual(
+      []
+    );
+    expect(await axeViolations(page)).toEqual([]);
+  });
 }
 
 for (const path of Object.keys(ENGLISH_PATHS)) {

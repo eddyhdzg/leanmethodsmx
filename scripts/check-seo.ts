@@ -14,6 +14,7 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 import { gzipSync } from "node:zlib";
+import { englishPath } from "../src/i18n/url-patterns.ts";
 import type { Site } from "../src/lib/build-env.ts";
 import { parseBuildEnv, siteFor } from "../src/lib/build-env.ts";
 import { isSearchIndex } from "../src/lib/search/score.ts";
@@ -683,30 +684,44 @@ function checkLlms(dir: string, site: Site, pages: Page[]): void {
   }
 }
 
-/**
- * search/es.json (the palette and /.well-known/search) holds exactly the
- * Spanish pages the build prerendered.
- */
-function checkSearchIndex(dir: string, pages: Page[]): void {
-  const text = readText(dir, join("search", "es.json"));
+/** search/<locale>.json holds exactly `expected`, by Spanish route path. */
+function checkIndex(dir: string, locale: string, expected: Set<string>): void {
+  const file = `search/${locale}.json`;
+  const text = readText(dir, join("search", `${locale}.json`));
   const index = text === null ? null : parseJson(text)?.value;
-  if (!isSearchIndex(index) || index.locale !== "es") {
-    fail("search/es.json", "missing, or not a Spanish index (isSearchIndex)");
+  if (!isSearchIndex(index) || index.locale !== locale) {
+    fail(file, `missing, or not a "${locale}" index (isSearchIndex)`);
     return;
   }
   const indexed = new Set(index.docs.map((doc) => doc.path));
-  const spanish = new Set(
-    pages.map((page) => page.path).filter((path) => !ENGLISH_RE.test(path))
-  );
-  for (const path of spanish) {
+  for (const path of expected) {
     if (!indexed.has(path)) {
-      fail("search/es.json", `page ${path} is not indexed`);
+      fail(file, `page ${path} is not indexed`);
     }
   }
   for (const path of indexed) {
-    if (!spanish.has(path)) {
-      fail("search/es.json", `${path} is not a prerendered page`);
+    if (!expected.has(path)) {
+      fail(file, `${path} is not a prerendered page`);
     }
+  }
+}
+
+/**
+ * search/es.json (the palette and /.well-known/search) holds exactly the
+ * Spanish pages the build prerendered; with English pages, search/en.json
+ * holds exactly theirs (by their Spanish route path, as the index names
+ * every page).
+ */
+function checkSearchIndex(dir: string, pages: Page[]): void {
+  const paths = pages.map((page) => page.path);
+  const spanish = paths.filter((path) => !ENGLISH_RE.test(path));
+  const english = new Set(paths.filter((path) => ENGLISH_RE.test(path)));
+  checkIndex(dir, "es", new Set(spanish));
+  if (english.size > 0) {
+    const twins = spanish.filter((path) =>
+      english.has(englishPath(path) ?? "")
+    );
+    checkIndex(dir, "en", new Set(twins));
   }
 }
 
@@ -913,8 +928,17 @@ function main(): void {
   for (const page of pages) {
     checkPage(page, site, dir);
   }
-  checkDuplicates(pages, "title", titleOf);
-  checkDuplicates(pages, "description", (html) => meta(html, "description"));
+  // Within each language: a page and its English twin may share a title (a
+  // belt's name; the site's own on the home), and hreflang pairs them.
+  for (const inLanguage of [
+    pages.filter((page) => !ENGLISH_RE.test(page.path)),
+    pages.filter((page) => ENGLISH_RE.test(page.path)),
+  ]) {
+    checkDuplicates(inLanguage, "title", titleOf);
+    checkDuplicates(inLanguage, "description", (html) =>
+      meta(html, "description")
+    );
+  }
   checkRobots(dir, site);
   checkSitemap(dir, site, pages);
   checkLlms(dir, site, pages);

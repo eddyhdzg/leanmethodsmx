@@ -1,6 +1,7 @@
 import type { APIRequestContext } from "@playwright/test";
 import { expect, test } from "@playwright/test";
 import { readContent } from "../src/content/read-content";
+import { englishPath } from "../src/i18n/url-patterns";
 import { parseBuildEnv, siteFor } from "../src/lib/build-env";
 
 // The site the build under test was made for: a PR preview when the quality
@@ -112,6 +113,17 @@ test("sitemap.xml lists public pages only", async ({ request }) => {
   for (const path of locs) {
     expect(path).not.toMatch(PRIVATE_OR_MD);
   }
+});
+
+test("sitemap.xml lists every Spanish page, and with English on every English slug", async ({
+  request,
+}) => {
+  const spanish = readContent().sources.pages.map((page) => page.path);
+  const english = env.FEATURE_EN
+    ? spanish.flatMap((path) => englishPath(path) ?? [])
+    : [];
+  const locs = (await sitemapUrls(request)).map(({ loc }) => pathOf(loc));
+  expect(locs.sort()).toEqual([...spanish, ...english].sort());
 });
 
 test("every sitemap URL answers 200 HTML with the build's hreflang alternates", async ({
@@ -232,10 +244,13 @@ test("llms.txt points agents at the markdown and the search", async ({
 test("llms-full.txt holds the page content", async ({ request }) => {
   const { response, body } = await text(request, "/llms-full.txt");
   expect(response.status()).toBe(200);
-  // Every Spanish page's Markdown, as content/ holds it.
-  const spanish = readContent().pages.filter((page) => page.locale === "es");
-  for (const page of spanish) {
-    expect(body, page.id).toContain(page.body.trim());
+  // Every Spanish page's Markdown, as content/ holds it, and every English
+  // one's with English on.
+  const shown = readContent().pages.filter(
+    (page) => page.locale === "es" || env.FEATURE_EN
+  );
+  for (const page of shown) {
+    expect(body, `${page.locale} ${page.id}`).toContain(page.body.trim());
   }
 });
 
