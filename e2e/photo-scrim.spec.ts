@@ -7,11 +7,11 @@ import sharp from "sharp";
 // and its shadow hidden, the lightest 2% of the pixels under each line
 // against its white text. AA asks 3:1 of a large line (24 px, or 18.66 px
 // bold, and the chevron) and 4.5:1 of the rest. Against the bare photo,
-// without a veil or a scrim, the photo's corners keep their light, and
-// from 768 px the strips on both sides of the text keep most of theirs,
-// wherever the text sits: centered, or at the column's start (the home's
-// band). On a phone the text fills the column, and the sides beside it
-// stay shaded.
+// with everything over it hidden, the photo's corners keep their light,
+// and from 768 px the strips on both sides of the text keep most of
+// theirs, wherever the text sits: centered, or at the column's start (the
+// home's band). Below 768 px the text fills more of the column, and the
+// sides beside it stay shaded.
 
 const PAGES = [
   "/",
@@ -23,8 +23,12 @@ const PAGES = [
   "/entrenamiento/que-programa-elegir",
   "/contacto",
 ];
-/** A phone, then the wider scrim: a tablet, a small laptop, a desktop. */
-const WIDTHS = [390, 768, 1024, 1440];
+/**
+ * A phone, and an iPad mini, the phone's scrim at its widest (a landscape
+ * photo shows nearly whole); then the wider scrim: a tablet, a small
+ * laptop, a desktop.
+ */
+const WIDTHS = [390, 744, 768, 1024, 1440];
 /** From this width the strips beside the text keep most of their light. */
 const WIDE = 768;
 /** A patch, in px: each corner, and each side's strip beside the text. */
@@ -82,14 +86,19 @@ function luminances({ data, info }: Pixels, box: Box) {
   return values;
 }
 
-/** The photo sections (a hero, a photo band), each marked by index. */
+/**
+ * The photo sections with text on the photo (a hero, a photo band), each
+ * marked by index. A photo band with no text needs no scrim.
+ */
 function markPhotoSections(page: Page) {
   return page.evaluate((attribute) => {
     const marked: number[] = [];
     for (const [index, section] of [
       ...document.querySelectorAll("main section"),
     ].entries()) {
-      if (section.querySelector(":scope > picture > img.absolute")) {
+      const photo = section.querySelector(":scope > picture > img.absolute");
+      const text = section.textContent?.trim() ?? "";
+      if (photo && text !== "") {
         section.setAttribute(attribute, String(index));
         marked.push(index);
       }
@@ -116,7 +125,7 @@ function linesOf(page: Page, index: number) {
       });
       const isWhite = (node: Element) =>
         getComputedStyle(node).color === "rgb(255, 255, 255)";
-      for (const element of section.querySelectorAll("h1, h2, h3, p")) {
+      for (const element of section.querySelectorAll("h1, h2, h3, h4, p, li")) {
         const style = getComputedStyle(element);
         const size = Number.parseFloat(style.fontSize);
         const large =
@@ -164,7 +173,11 @@ const mean = (values: number[]) =>
   values.reduce((sum, value) => sum + value, 0) / values.length;
 
 /** A section's lines under AA, and the patches of its photo it darkens. */
-async function measure(page: Page, index: number): Promise<string[]> {
+async function measure(
+  page: Page,
+  index: number,
+  viewport: number
+): Promise<string[]> {
   const scope = `[${MEASURED}="${index}"]`;
   const section = page.locator(scope);
   await section.scrollIntoViewIfNeeded();
@@ -179,10 +192,11 @@ async function measure(page: Page, index: number): Promise<string[]> {
   const lines = await linesOf(page, index);
   // With no lines there would be nothing to measure, and nothing to fail.
   expect(lines.length, scope).toBeGreaterThan(0);
+  // The photo with all that lies over it but the text: veil, scrim.
   const hidden = await shotWith(
     page,
     index,
-    `${scope} :is(h1,h2,h3,p,span,a,em,strong){color:transparent!important;text-shadow:none!important}${scope} svg{visibility:hidden!important}`
+    `${scope} *{color:transparent!important;text-shadow:none!important}${scope} svg{visibility:hidden!important}`
   );
   const failures = lines.flatMap((line) => {
     const values = luminances(hidden, line.box).sort((a, b) => a - b);
@@ -198,14 +212,14 @@ async function measure(page: Page, index: number): Promise<string[]> {
     ];
   });
   // The corners, and from 768 px the strips on both sides of the text,
-  // with and without everything laid over the photo.
-  const shown = await decode(await section.screenshot());
+  // against the photo bare: everything over it hidden, however it is drawn.
   const bare = await shotWith(
     page,
     index,
-    `${scope} > div[aria-hidden="true"]{display:none!important}${scope} [class*="scrim-text"]::before,${scope} [class*="scrim-text"]>*::before{display:none!important}`
+    `${scope} > :not(picture),${scope}::before,${scope}::after{visibility:hidden!important}`
   );
-  const { width, height } = shown.info;
+  // The section's own width: a classic scrollbar makes it the narrower.
+  const { width, height } = hidden.info;
   const top = Math.min(...lines.map((line) => line.box.y));
   const bottom = Math.max(...lines.map((line) => line.box.y + line.box.height));
   const corners = [
@@ -219,14 +233,15 @@ async function measure(page: Page, index: number): Promise<string[]> {
     box: { x, y, width: PATCH, height: PATCH },
   }));
   // Both sides, wherever the text sits: the home's band sets its title at
-  // the column's start, a gutter from the photo's left edge.
-  const sides = (width >= WIDE ? [0, width - PATCH] : []).map((x) => ({
+  // the column's start, a gutter from the photo's left edge. From 768 px of
+  // viewport, as app.css's media query counts it.
+  const sides = (viewport >= WIDE ? [0, width - PATCH] : []).map((x) => ({
     label: `side ${x}, ${Math.round(top)} to ${Math.round(bottom)}`,
     least: SIDE_KEPT,
     box: { x, y: top, width: PATCH, height: bottom - top },
   }));
   const dimmed = [...corners, ...sides].flatMap(({ box, label, least }) => {
-    const kept = mean(luminances(shown, box)) / mean(luminances(bare, box));
+    const kept = mean(luminances(hidden, box)) / mean(luminances(bare, box));
     // An empty patch, or a black bare one, gives NaN or Infinity: a fail.
     return Number.isFinite(kept) && kept >= least
       ? []
@@ -262,7 +277,7 @@ for (const width of WIDTHS) {
       const failures = await sections.reduce<Promise<string[]>>(
         async (found, index) => [
           ...(await found),
-          ...(await measure(page, index)),
+          ...(await measure(page, index, width)),
         ],
         Promise.resolve([])
       );
