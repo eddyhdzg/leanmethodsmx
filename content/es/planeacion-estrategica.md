@@ -7,8 +7,6 @@ Traducir la estrategia en acción.
 
 Una empresa orientada estratégicamente pone el mismo énfasis en la creación y ejecución de la estrategia, reconociendo que el papel de la planificación estratégica es traducir la estrategia en acción.
 
-Por ejemplo, podemos ayudarle con la Planificación Estratégica mediante la metodología Hoshin Kanri o implantar la Gestión Diaria a través de los principios Lean y de Gestión del Cambio.
-
 ## Pensamiento estratégico
 
 *Investigación, análisis de datos y tiempo de incubación.*

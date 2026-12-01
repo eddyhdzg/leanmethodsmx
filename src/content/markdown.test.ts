@@ -12,6 +12,7 @@ import {
   slugify,
 } from "./markdown";
 import { readContent } from "./read-content";
+import { splitSections } from "./sections";
 
 /** The tree without its React keys, to compare shapes. */
 function shape(value: unknown): unknown {
@@ -238,12 +239,14 @@ describe("outline", () => {
     const home = readContent().pages.find(
       (page) => page.id === "inicio" && page.locale === "es"
     );
-    const { intro, sections } = outline(home?.blocks ?? []);
-    expect(paragraphs(intro)).toHaveLength(2);
-    const [methods, ...services] = sections;
-    expect(methods?.parts).toHaveLength(3);
-    for (const part of methods?.parts ?? []) {
-      expect(paragraphs(part.blocks)[0]).toBeDefined();
+    // The hero's line and the statement, then the three methods as ###
+    // with no ## over them (MX has none), then a ## per card.
+    const { intro, sections: services } = outline(home?.blocks ?? []);
+    const { lead, sections: methods } = splitSections(intro, 3);
+    expect(paragraphs(lead)).toHaveLength(2);
+    expect(methods).toHaveLength(3);
+    for (const method of methods) {
+      expect(paragraphs(method.blocks)[0]).toBeDefined();
     }
     expect(services).toHaveLength(2);
     for (const service of services) {

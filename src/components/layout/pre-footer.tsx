@@ -6,8 +6,9 @@ import { m } from "@/paraglide/messages.js";
 
 /**
  * The navy call to action closing every page, in place of the US site's
- * newsletter band (MX has none). Not on /contacto, the page it links to.
- * Its button is the brand pill inverted: white on navy, light on dark.
+ * newsletter band (MX has none): the MX home's tagline and a button to
+ * Contacto. Not on /contacto, the page it links to. Its button is the
+ * brand pill inverted: white on navy, light on dark.
  */
 export function PreFooter() {
   const contactPage = useRouterState({
@@ -19,7 +20,6 @@ export function PreFooter() {
   }
   return (
     <Band className="py-16 md:py-24" title={m.cta_title()} variant="navy">
-      <p className="max-w-2xl text-lg text-balance">{m.contact_intro()}</p>
       <Link
         className={buttonVariants({
           variant: "brand",

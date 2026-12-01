@@ -44,7 +44,10 @@ node scripts/shrink-photos.ts <source> src/assets/fotos/<page>/<name>.jpg
   size (not a photo), goes through `ZoomableImage`
   (`src/components/content/zoomable-image.tsx`): import its full size too,
   `?w=<natural>&lightbox` (one WebP at quality 90 and its size), which loads
-  only when a visitor opens it.
+  only when a visitor opens it. A diagram that comes no bigger than the
+  page shows it (the BMGI ones on Planeación) is one lossless WebP,
+  `?flatten&background=white&format=webp&lossless&picture` (on white, so
+  its dark text reads on dark too), and the lightbox opens that same file.
 - Content photos get an `alt` from `messages/*.json` or the page's content,
   in the language of the text around it; a decorative band gets `alt=""`.
 - Add a row here.
@@ -60,7 +63,7 @@ node scripts/shrink-photos.ts <source> src/assets/fotos/<page>/<name>.jpg
 | `innovacion-y-diseno.png` | https://leanmethods.com.mx/wp-content/uploads/2024/03/Picture4-1024x1019-1.png | 1024 x 1019 | Home tile, same; cropped the same in the Consultoría band |
 | `lean-six-sigma.png` | https://leanmethods.com.mx/wp-content/uploads/2024/03/Picture6-1024x1018-1.png | 1024 x 1018 | Home tile, same. /consultoria no longer shows it: its Lean Six Sigma block was the home's copy (brief 09 C3) |
 | `banda-servicios.jpg` | https://leanmethods.com/wp-content/uploads/2022/05/successful-team-2021-09-01-09-41-25-utc1.png | 1932 x 571 | Band behind the Entrenamiento and Consultoría cards. Sharper than the MX copy (`successful-team-1024x303-1.png`) |
-| `banda-metodologias.jpg` | https://leanmethods.com/wp-content/uploads/2022/05/AdobeStock_2556631881.png | 2033 x 631 | "Metodologías que funcionan" band. The 18 px transparent strip on its left edge was cut off |
+| `banda-metodologias.jpg` | https://leanmethods.com/wp-content/uploads/2022/05/AdobeStock_2556631881.png | 2033 x 631 | Photo band after the Entrenamiento and Consultoría cards, with no text: MX has no line for it (brief 10 S2). The 18 px transparent strip on its left edge was cut off |
 | `banda-contacto.jpg` | https://leanmethods.com/wp-content/uploads/2022/05/smiling-engineers-shaking-hands-together-in-a-ship-2021-08-26-17-26-25-utc1.png | 1935 x 785 | US home call-to-action band |
 | `metodo-innovacion.png` | https://leanmethods.com/wp-content/uploads/2022/05/manufacturing-equipment-in-factory-2021-08-29-00-15-12-utc1.png | 291 x 162 | US method card: Innovation |
 | `metodo-lean.png` | https://leanmethods.com/wp-content/uploads/2022/05/the-believe-in-constant-innovation-2021-08-27-17-05-42-utc1.png | 291 x 162 | US method card: Lean |
@@ -103,31 +106,46 @@ node scripts/shrink-photos.ts <source> src/assets/fotos/<page>/<name>.jpg
 
 | File | Source | Original | Notes |
 | --- | --- | --- | --- |
-| `hero-contacto.jpg` | https://leanmethods.com/wp-content/uploads/2022/05/AdobeStock_4746763571.png | 1920 x 848 | "Ready to see what's possible?" hero (MX contact has none), and the calendar's (the same files): the MX dates page bannered a 1024 px crop of it, `banner-fechas4-1024x452-1.png` |
+| `hero-contacto.jpg` | https://leanmethods.com/wp-content/uploads/2022/05/AdobeStock_4746763571.png | 1920 x 848 | Contacto's hero (MX contact has none), and the calendar's (the same files): the MX dates page bannered a 1024 px crop of it, `banner-fechas4-1024x452-1.png` |
 
 ### `consultoria/`
 
 | File | Source | Original | Notes |
 | --- | --- | --- | --- |
-| `hero-consultoria.jpg` | https://leanmethods.com/wp-content/uploads/2022/02/hero-image.jpg | 1783 x 1358 | US consulting hero, on /consultoria and Planeación estratégica (the same files) |
+| `hero-consultoria.jpg` | https://leanmethods.com.mx/wp-content/uploads/2024/03/girl-1561989_1280-1024x682-1.jpg | 1024 x 682 | The MX consulting hero (the kayak), on /consultoria and Planeación estratégica (the same files). The largest MX serves: the unsized `girl-1561989_1280.jpg` is a 404, so a screen wider than 1024 px stretches it. It replaced the US `hero-image.jpg` (brief 10) |
 | `banda-equipo.png` | https://leanmethods.com/wp-content/uploads/2022/05/SMworking-as-a-team-2021-09-01-18-21-28-utc1.png | 1920 x 828 | US consulting band. The whole photo is 21% opaque, a faded band |
 | `profesionista.jpg` | https://leanmethods.com/wp-content/uploads/2022/05/business-professional-at-work-2021-08-28-16-49-02-utc.png | 1304 x 822 | Full size of the MX `business-professional-1024x645-1.png`. The "Todo es posible" band, as on the US page |
 | `joven-ejecutivo.png` | https://leanmethods.com.mx/wp-content/uploads/2024/03/young-business-man-1024x415-1.png | 1024 x 415 | Double exposure, fading at the bottom edge |
 
+### `planeacion-estrategica/`
+
+The three BMGI diagrams in Planeación estratégica's sections, PNG on
+transparency. MX has none bigger, so each shows at its natural size at
+most, as one lossless WebP flattened on white at build, and opens in the
+lightbox as that same file.
+
+| File | Source | Original | Notes |
+| --- | --- | --- | --- |
+| `matriz-x.png` | https://leanmethods.com.mx/wp-content/uploads/2016/08/bmgi-x-matrix.png | 365 x 298 | "Planificación estratégica": BMGI's X-Matrix, with the caption "BMGI's X-Matrix". Too small for its text: a bigger original is needed (question D5) |
+| `transformacion-breakthrough.png` | https://leanmethods.com.mx/wp-content/uploads/2016/08/bmgi-breakthrough-transformation.png | 570 x 372 | "Implementación y transformación": BMGI's Breakthrough Transformation (SET, AIM, SCORE, WIN) |
+| `triangulo-de-liderazgo.png` | https://leanmethods.com.mx/wp-content/uploads/2016/08/bmgi-leadership-triangle.png | 357 x 350 | "Gestión diaria": BMGI's Leadership Triangle, labeled in Spanish |
+
 ## Method icons
 
-One SVG sprite, [`src/assets/icons/method-icons.svg`](../src/assets/icons/method-icons.svg),
-a symbol per icon; each component in
-[`src/components/sections/method-icons.tsx`](../src/components/sections/method-icons.tsx)
-is an inline `<svg>` that draws its symbol with `<use>`. The paths stay out
-of the pages' JS (about 8 KiB gzip), and the brand tokens recolor them
-through CSS variables (`--method-disc`, `--background`), dark mode included.
-/consultoria draws them once their row comes near, so the sprite is no
-request before the hero paints.
+The five icons of the MX method row, in
+[`src/assets/icons/`](../src/assets/icons): the MX files, each one lossless
+WebP at build, drawn by `MethodIcon`
+([`src/components/sections/method-icons.tsx`](../src/components/sections/method-icons.tsx))
+as a lazy image in a 96 px box, on /consultoria's row and above each
+section of Planeación estratégica. The four discs are the US site's
+drawings (`Group-3393` to `3396.svg` on leanmethods.com) on opaque white
+squares, so the page rounds them off; the planning arrow, MX's own from
+2016, is on transparency.
 
-| Component | Source |
-| --- | --- |
-| `StrategicThinkingIcon` | https://leanmethods.com/wp-content/uploads/2022/05/Group-3393.svg |
-| `BuildingStrategyIcon` | https://leanmethods.com/wp-content/uploads/2022/05/Group-3394.svg |
-| `ImplementationIcon` | https://leanmethods.com/wp-content/uploads/2022/05/Group-3395.svg |
-| `DailyManagementIcon` | https://leanmethods.com/wp-content/uploads/2022/05/Group-3396.svg |
+| File | Source | Original | Method |
+| --- | --- | --- | --- |
+| `pensamiento-estrategico.png` | https://leanmethods.com.mx/wp-content/uploads/2023/03/StrategicThinking-2.png | 112 x 112 | Pensamiento Estratégico |
+| `construccion-estrategica.png` | https://leanmethods.com.mx/wp-content/uploads/2023/03/BuildingStrategy.png | 112 x 112 | Construcción Estratégica |
+| `planificacion-estrategica.png` | https://leanmethods.com.mx/wp-content/uploads/2016/08/planificacion-estrategica.png | 112 x 90 | Planificación Estratégica |
+| `implementacion-y-transformacion.png` | https://leanmethods.com.mx/wp-content/uploads/2023/03/Implementation.png | 112 x 112 | Implementación y Transformación |
+| `gestion-diaria.png` | https://leanmethods.com.mx/wp-content/uploads/2023/03/Daily.png | 112 x 112 | Gestión Diaria |

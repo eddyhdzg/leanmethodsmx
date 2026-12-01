@@ -7,6 +7,7 @@ import {
   plainText,
 } from "../src/content/markdown";
 import { readContent } from "../src/content/read-content";
+import { splitSections } from "../src/content/sections";
 import { englishPath } from "../src/i18n/url-patterns";
 import { parseBuildEnv } from "../src/lib/build-env";
 
@@ -46,9 +47,12 @@ const PRERENDERED = [
 const home = content.pages.find(
   (page) => page.id === "inicio" && page.locale === "es"
 );
-const { intro, sections } = outline(home?.blocks ?? []);
-const [methods, ...services] = sections;
-const STATEMENT = plainText(paragraphs(intro)[1] ?? []);
+const { intro, sections: services } = outline(home?.blocks ?? []);
+// The three methods: the ### before the first ##, with no heading over
+// them (MX has none).
+const { lead, sections: methods } = splitSections(intro, 3);
+const METHOD_TITLES = methods.map((method) => method.heading.text);
+const STATEMENT = plainText(paragraphs(lead)[1] ?? []);
 const CARDS = services.map((section) => {
   const blocks = section.parts[0]?.blocks ?? [];
   return {
@@ -62,6 +66,15 @@ async function box(locator: Locator) {
   const found = await locator.boundingBox();
   expect(found).not.toBeNull();
   return found ?? { x: 0, y: 0, width: 0, height: 0 };
+}
+
+/** The method tiles' list: the one holding the first method's heading. */
+function tilesOf(main: Locator) {
+  return main.getByRole("list").filter({
+    has: main
+      .page()
+      .getByRole("heading", { name: METHOD_TITLES[0], exact: true }),
+  });
 }
 
 /** The card titled `title`: an exact heading, not a word in a body. */
@@ -128,7 +141,7 @@ test("the home's blocks come in the MX order", async ({ page }) => {
   await page.setViewportSize(DESKTOP);
   await page.goto("/");
   const main = page.getByRole("main");
-  const tiles = main.getByRole("region", { name: methods?.heading.text });
+  const tiles = tilesOf(main);
   const blocks = [
     main.getByRole("heading", { level: 1, name: "Consultoría", exact: true }),
     tiles,
@@ -136,7 +149,6 @@ test("the home's blocks come in the MX order", async ({ page }) => {
     ...CARDS.map(({ title }) =>
       main.getByRole("heading", { level: 2, name: title, exact: true })
     ),
-    main.getByRole("heading", { level: 2, name: "Metodologías que funcionan" }),
     main.getByRole("heading", {
       level: 2,
       name: "Algunos de nuestros clientes",
@@ -146,10 +158,14 @@ test("the home's blocks come in the MX order", async ({ page }) => {
   const tops = (await Promise.all(blocks.map(box))).map(({ y }) => y);
   expect(tops).toEqual([...tops].sort((a, b) => a - b));
 
-  // A tile per method, each a photo described in Spanish.
+  // A tile per method, each a photo described in Spanish, under no heading
+  // of its own: MX has none, and no band carries a line MX lacks (brief 10
+  // H3, S2).
   await expect(
-    tiles.getByRole("listitem").getByRole("heading", { level: 3 })
-  ).toHaveText(methods?.parts.map((part) => part.heading.text) ?? []);
+    tiles.getByRole("listitem").getByRole("heading", { level: 2 })
+  ).toHaveText(METHOD_TITLES);
+  await expect(main.getByText("Nuestras metodologías")).toHaveCount(0);
+  await expect(main.getByText("Metodologías que funcionan")).toHaveCount(0);
   for (const alt of await tiles
     .locator("img")
     .evaluateAll((images) =>
@@ -157,11 +173,40 @@ test("the home's blocks come in the MX order", async ({ page }) => {
     )) {
     expect(alt.length).toBeGreaterThan(10);
   }
-  // Each card's pill goes where the page's text links it.
+  // Each card's pill goes where the page's text links it, named for it:
+  // "Más información" on both, "Más información sobre entrenamiento" to a
+  // screen reader.
   await Promise.all(
     CARDS.map(({ href, title }) =>
       expect(card(main, title).getByRole("link")).toHaveAttribute("href", href)
     )
+  );
+  await Promise.all(
+    CARDS.flatMap(({ title }) => {
+      const link = card(main, title).getByRole("link");
+      return [
+        expect(link).toHaveAccessibleName(
+          `Más información sobre ${title.toLowerCase()}`
+        ),
+        expect
+          .poll(() =>
+            link.evaluate((node) =>
+              [...node.childNodes]
+                .filter(
+                  (child) =>
+                    !(
+                      child instanceof Element &&
+                      child.classList.contains("sr-only")
+                    )
+                )
+                .map((child) => child.textContent ?? "")
+                .join("")
+                .trim()
+            )
+          )
+          .toBe("Más información"),
+      ];
+    })
   );
   // The emphasis is the page's own (**…** in content/es/inicio.md).
   await expect(main.getByText(STATEMENT).locator("strong")).toHaveCount(1);
@@ -206,9 +251,7 @@ for (const width of [768, 1024]) {
   }) => {
     await page.setViewportSize({ width, height: 900 });
     await page.goto("/");
-    const tiles = page
-      .getByRole("region", { name: methods?.heading.text })
-      .locator("article");
+    const tiles = tilesOf(page.getByRole("main")).locator("article");
     await expect(tiles).toHaveCount(3);
     const shapes = await tiles.evaluateAll((articles) =>
       articles.map((article) => {
@@ -233,9 +276,7 @@ test("at 1440 the first screen is the logo, the hero photo and the tiles' tops",
   await page.setViewportSize(DESKTOP);
   await page.goto("/");
   const hero = await box(page.locator("main img[fetchpriority='high']"));
-  const tiles = await box(
-    page.getByRole("region", { name: methods?.heading.text })
-  );
+  const tiles = await box(tilesOf(page.getByRole("main")));
   const logo = await box(page.getByRole("banner").getByRole("img"));
   expect(hero.y).toBeGreaterThanOrEqual(logo.y + logo.height);
   expect(hero.width).toBe(DESKTOP.width);
@@ -320,10 +361,9 @@ test("/contacto: the photo hero, then the form on a light panel", async ({
 }) => {
   await page.setViewportSize(DESKTOP);
   await page.goto("/contacto");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-    "¿Listo para ver lo que es posible?"
-  );
-  await expect(page.getByText("Nos encantará saber de ti")).toBeVisible();
+  // Titled as the MX page is, with no tagline (brief 10 S4b).
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Contacto");
+  await expect(page.getByText("Nos encantará saber de ti")).toHaveCount(0);
   const form = page.getByRole("main").locator("form");
   expect((await panelOf(form)).background).toBe(MUTED);
   // Pill fields, and a send button as wide as the form.

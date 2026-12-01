@@ -277,11 +277,14 @@ test("a navy call to action closes the page, except on /contacto", async ({
   expect(
     await band.evaluate((node) => getComputedStyle(node).backgroundColor)
   ).toBe(NAVY);
-  await expect(band.getByRole("link", { name: "Escríbenos" })).toHaveAttribute(
+  // The MX home's tagline and a button to Contacto, nothing between them.
+  await expect(title).toHaveText("¿Listo para resolverlo con Lean Methods?");
+  await expect(band.getByRole("link", { name: "Contacto" })).toHaveAttribute(
     "href",
     "/contacto"
   );
-  // /contacto keeps its own "Escríbenos por WhatsApp" link: look for the band.
+  await expect(band.locator("p")).toHaveCount(0);
+  // /contacto names itself in the nav and the hero: look for the band.
   await page.goto("/contacto");
   await expect(
     page.getByRole("heading", { level: 2, name: CTA_TITLE })

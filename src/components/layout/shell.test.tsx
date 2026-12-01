@@ -16,7 +16,11 @@ const CLASS_ATTRIBUTE = /class="(?<names>[^"]*)"/u;
 const DESKTOP_NAV = /<nav aria-label="Principal".*?<\/nav>/u;
 const HOME_IS_CURRENT = /<a [^>]*href="\/"[^>]*aria-current="page"/u;
 const CTA_TITLE =
-  /<h2 class="font-title-caps[^"]*">¿Listo para resolverlo\?<\/h2>/u;
+  /<h2 class="font-title-caps[^"]*">¿Listo para resolverlo con Lean Methods\?<\/h2>/u;
+/** The band's button: its label, then the chevron. */
+const CONTACT_BUTTON = /href="\/contacto"[^>]*>Contacto<svg/u;
+/** A paragraph element (not the chevron's <path>). */
+const PARAGRAPH = /<p[\s>]/u;
 const LOGO_IN_FOOTER = /<footer.*?<svg[^>]*role="img"/u;
 /** The language switch while English is off: a muted, inert button. */
 const LANGUAGE_SOON =
@@ -106,17 +110,18 @@ describe("PreFooter", () => {
     const out = await renderAt("/", <PreFooter />);
     expect(classesOf(out, "section")).toContain("bg-band");
     expect(out).toMatch(CTA_TITLE);
-    expect(out).toContain("Cuéntanos qué necesitas y te contactaremos pronto.");
+    // The MX tagline and the button, no line of its own between them.
+    expect(out).not.toMatch(PARAGRAPH);
     const button = classesOf(out, "a", 'href="/contacto"');
     expect(button).toContain("rounded-full");
     expect(button).toContain("bg-band-foreground");
     expect(button).not.toContain("bg-primary");
-    expect(out).toContain("Escríbenos");
+    expect(out).toMatch(CONTACT_BUTTON);
   });
 
   it("stays off /contacto, the page it links to", async () => {
     const out = await renderAt("/contacto", <PreFooter />);
-    expect(out).not.toContain("Escríbenos");
+    expect(out).not.toMatch(CONTACT_BUTTON);
     expect(out).not.toContain("<section");
   });
 });

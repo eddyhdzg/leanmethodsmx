@@ -63,16 +63,25 @@ export function BelowTheFold({
   );
 }
 
-/** A section as two columns: its opening paragraph is the statement. */
-export function StatementSection({ section }: Readonly<{ section: Section }>) {
+/**
+ * A section as two columns: its opening paragraph is the statement. An
+ * icon goes above its title, and `children` (a diagram) after its text.
+ */
+export function StatementSection({
+  children,
+  icon,
+  section,
+}: Readonly<{ children?: ReactNode; icon?: ReactNode; section: Section }>) {
   const { opening, rest } = openingParagraph(section.blocks);
   return (
     <SplitStatement
+      icon={icon}
       id={section.heading.id}
       statement={opening ? <Inlines nodes={opening} /> : null}
       title={section.heading.text}
     >
       <ColumnMarkdown blocks={rest} />
+      {children}
     </SplitStatement>
   );
 }

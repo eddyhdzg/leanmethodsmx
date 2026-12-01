@@ -24,7 +24,7 @@ const DESKTOP = { width: 1440, height: 900 };
 /** `--brand-navy` (#116498): a navy band on light. */
 const NAVY = "rgb(17, 100, 152)";
 // messages/es.json: the section titles these pages add to their text.
-const PRE_FOOTER = "¿Listo para resolverlo?";
+const PRE_FOOTER = "¿Listo para resolverlo con Lean Methods?";
 const CERTIFICATIONS = "Explora las certificaciones disponibles";
 const UPCOMING = "Próximos entrenamientos";
 const NEXT_DATES = "Próximas fechas";
@@ -109,7 +109,7 @@ const PAGES = [
     path: "/consultoria/planeacion-estrategica",
     id: "planeacion-estrategica",
     photo: "hero-consultoria",
-    wide: ["1280w", "1783w"],
+    wide: ["768w", "1024w"],
   },
 ];
 

@@ -468,9 +468,8 @@
   }
 }
 
-/* Text set at the column's start edge (the home's methods band): on that
-   side the photo's edge is the column's gutter away, not half of what
-   the text leaves. Container (`max-w-6xl md:px-6`): 1.5rem of padding,
+/* Text set at the column's start edge: on that side the photo's edge is
+   the column's gutter away, not half of what the text leaves. Container (`max-w-6xl md:px-6`): 1.5rem of padding,
    plus its margin once the photo is wider than 72rem. */
 @utility scrim-start {
   --scrim-room-start: calc(max(0px, 50cqw - 36rem) + 1.5rem);

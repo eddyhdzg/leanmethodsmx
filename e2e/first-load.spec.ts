@@ -23,7 +23,7 @@ const PHOTO_HERO_PAGES = [
   "/contacto",
 ];
 /** Pages whose hero sets a tagline in the accent italic. */
-const TAGLINE_PAGES = ["/", "/consultoria", "/entrenamiento", "/contacto"];
+const TAGLINE_PAGES = ["/", "/consultoria", "/entrenamiento"];
 const ACCENT_FONT = /\/assets\/newsreader-[\w-]+\.woff2$/u;
 const PENDING = "accent-font-pending";
 const PHONE = { width: 390, height: 844 };

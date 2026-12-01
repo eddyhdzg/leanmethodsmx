@@ -21,11 +21,7 @@
     {
       "id": "inicio",
       "path": "/",
-      "sections": [
-        "Nuestras metodologías",
-        "Te enseñamos a solucionar",
-        "Solucionamos contigo"
-      ]
+      "sections": ["Te enseñamos a solucionar", "Solucionamos contigo"]
     },
     {
       "id": "consultoria",

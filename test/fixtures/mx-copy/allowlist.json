@@ -4,7 +4,11 @@
     "line": "22",
     "why": "E2: the date tile of a 2024 cohort; the block shows the Sheet's next cohort, none today (Próximas fechas: contáctanos)"
   },
-  { "page": "entrenamiento.md", "line": "Julio", "why": "E2: same tile" },
+  {
+    "page": "entrenamiento.md",
+    "line": "Julio",
+    "why": "E2: same tile"
+  },
   {
     "page": "entrenamiento.md",
     "line": "Julio 22 – Agosto 20, 2024",
@@ -21,8 +25,13 @@
     "why": "E3: the counters, from content/stats.json (load.test.ts checks the labels word for word)"
   },
   {
-    "page": "planeacion-estrategica-2.md",
-    "line": "Construcción Estratégica",
-    "why": "C1: the five-item method row with the MX labels is the follow-up PR; this page heads the section Construcción de estrategia"
+    "page": "quienes-somos.md",
+    "line": "Si quiere saber más de Lean Seis Sigma puede acceder al siguiente video:",
+    "why": "W2: the video's livestream.com address answers 500; back only with a working link from dad"
+  },
+  {
+    "page": "quienes-somos.md",
+    "line": "Ver video",
+    "why": "W2: same video"
   }
 ]

@@ -21,7 +21,7 @@ their installed sources or docs before framework work, never guess an API.
 | ------------------------- | --------------------------------------------------------------------------------------- |
 | `src/routes/`             | One thin file per route. `api/` holds server routes. `routeTree.gen.ts` is generated   |
 | `src/components/`         | React components; `ui/` is shadcn on Base UI (`components.json`), `layout/` the site shell (header, mobile menu, the navy pre-footer, footer, theme) and page blocks, `sections/` the US-site primitives pages compose (PhotoHero, Band, the cards, the method icons), `search/` the search palette |
-| `src/assets/`             | Client logos and page photos (`fotos/<page>/`), imported with `?picture` for `ResponsiveImage`; the method icons' SVG sprite (`icons/`). Sources and licenses: [`docs/ASSETS.md`](docs/ASSETS.md) |
+| `src/assets/`             | Client logos and page photos (`fotos/<page>/`), imported with `?picture` for `ResponsiveImage`; the five MX method icons (`icons/`). Sources and licenses: [`docs/ASSETS.md`](docs/ASSETS.md) |
 | `content/`                | Every page's text (`es/*.md`), programs, class dates, testimonials, Doc and Sheet ids. Synced from Google Docs and a Sheet: [`CONTRIBUTING.md`](CONTRIBUTING.md) |
 | `src/content/`            | The content schemas, the loader that validates `content/` at build, the Markdown subset, the cohort date rules, the Docs and Sheet mapping |
 | `src/i18n/`               | English slugs per page, typed by the route tree, compiled into Paraglide's URL patterns |
@@ -200,9 +200,9 @@ Git and PRs:
   a dynamic `import()`: the server function (`loadPage`), the palette, the
   mobile menu, the lead form (`src/components/lazy-lead-form.tsx`, a
   screen before it scrolls into view), the program table and the
-  lightbox. Artwork stays out of JS: the method icons are one SVG sprite
-  drawn with `<use>` (inlined, their paths were 8 KiB gzip on
-  /consultoria). A hero's file names do ride in the first chunk: the
+  lightbox. Artwork stays out of JS: the method icons are MX's image
+  files (the US ones, inlined as SVG paths, were 8 KiB gzip of
+  /consultoria's JS). A hero's file names do ride in the first chunk: the
   route that preloads a hero holds its sets, and route definitions share
   that chunk (the seven training heroes' names are 0.6 KiB of it).
 - A plain `lazy()` block suspends during the prerender too: React streams it
@@ -224,9 +224,13 @@ Git and PRs:
   over HTTP/1.1's six connections in ci.yml's local run (the preview's run
   in pr-preview.yml is HTTP/2, one connection). So a photo hero is
   preloaded through `pageHead(data, { hero })` with a light phone set
-  (`src/lib/hero-photo.ts`), and nothing else loads early: the method
-  icons' sprite waits for its row, and the accent italic (Newsreader)
-  waits until the hero has painted (`src/lib/accent-font.ts`). Keep the
+  (`src/lib/hero-photo.ts`), and the accent italic (Newsreader) waits
+  until the hero has painted (`src/lib/accent-font.ts`). Two pages pay a
+  little: a phone's first screen reaches the method icons, lazy images
+  of 0.7 to 2 KB, so in Lighthouse's run /consultoria's five and
+  Planeación's first three finish before the hero paints, with the 1 KiB
+  chunk that lists them (`methods`, and on Planeación the lightbox
+  trigger's); both still score 0.98. Keep the
   HTML inside that first window, gzipped and with its headers, where a
   page's words allow: past it, a page pays another round trip before its
   stylesheet starts (Entrenamiento was 15.7 KB). Three pages are still one

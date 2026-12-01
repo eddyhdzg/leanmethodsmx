@@ -12,8 +12,9 @@ import { Markdown } from "./markdown";
 
 /**
  * Contacto, as leanmethods.com draws it: the photo hero under a navy veil,
- * then the page's text and the lead form (brief 04) on a light panel, and
- * the PUBLIC_CONTACT details beside it. No details without PUBLIC_CONTACT.
+ * titled "Contacto" as the MX page is, then the page's text and the lead
+ * form (brief 04) on a light panel, and the PUBLIC_CONTACT details beside
+ * it. No details without PUBLIC_CONTACT.
  */
 export function ContactPage({
   data,
@@ -29,14 +30,7 @@ export function ContactPage({
           phone: hero.phone,
           source: hero.wide,
         }}
-        tagline={m.contact_hero_tagline()}
-        // At 28 px with the caps' 0.17em, "¿Listo para ver lo que es
-        // posible?" takes three lines on a 390 px phone; 0.1em fits two.
-        title={
-          <span className="tracking-[0.1em] sm:tracking-[inherit]">
-            {m.contact_hero_title()}
-          </span>
-        }
+        title={m.contact_title()}
         tone="overlay"
       />
       <Section>

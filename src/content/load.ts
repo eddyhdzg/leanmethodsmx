@@ -30,6 +30,8 @@ import {
   StatsSchema,
   TestimonialSchema,
 } from "./schema.ts";
+import type { Section } from "./sections.ts";
+import { splitSections } from "./sections.ts";
 
 /**
  * Validates everything under `content/` and returns it typed. Every problem
@@ -180,15 +182,17 @@ function splitFrontMatter(file: string, raw: string, problems: string[]) {
 /** The home's photo tiles (src/components/content/home-page.tsx): one per method. */
 const HOME_METHODS = 3;
 
-/** The photo tiles' section: three `###` methods, each with a paragraph. */
-function methodProblems(methods: OutlineSection | undefined): string[] {
-  const parts = methods?.parts ?? [];
-  const tiles = parts.filter((part) => paragraphs(part.blocks).length > 0);
-  if (parts.length === HOME_METHODS && tiles.length === HOME_METHODS) {
+/**
+ * The photo tiles: three `###` methods before the first `##`, each with a
+ * paragraph. MX puts no heading over them, so neither does the text.
+ */
+function methodProblems(methods: Section[]): string[] {
+  const tiles = methods.filter((part) => paragraphs(part.blocks).length > 0);
+  if (methods.length === HOME_METHODS && tiles.length === HOME_METHODS) {
     return [];
   }
   return [
-    `"## ${methods?.heading.text ?? ""}" needs ${HOME_METHODS} ### methods, each with a paragraph: one per photo tile`,
+    `write ${HOME_METHODS} ### methods before the first ##, each with a paragraph: one per photo tile`,
   ];
 }
 
@@ -209,17 +213,18 @@ function cardProblems(
 
 /**
  * What the home lays out from its text (home-page.tsx), as problems: two
- * paragraphs before the first `##` (the hero's line, the statement), the
- * photo tiles' methods under the first `##`, a card under each other one.
+ * paragraphs before the first `###` (the hero's line, the statement), the
+ * photo tiles' methods as the `###` before the first `##`, a card under
+ * each `##`.
  */
 function homeProblems(blocks: Block[], knownPaths: Set<string>): string[] {
-  const { intro, sections } = outline(blocks);
-  const [methods, ...cards] = sections;
+  const { intro, sections: cards } = outline(blocks);
+  const { lead, sections: methods } = splitSections(intro, 3);
   const introProblems =
-    paragraphs(intro).length === 2
+    paragraphs(lead).length === 2
       ? []
       : [
-          "write two paragraphs before the first ## (the hero's line, then the statement)",
+          "write two paragraphs before the first ### (the hero's line, then the statement)",
         ];
   return [
     ...introProblems,

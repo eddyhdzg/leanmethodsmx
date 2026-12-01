@@ -13,6 +13,9 @@ import { PhotoTile } from "@/components/sections/photo-tile";
 import type { OutlineSection } from "@/content/markdown";
 import { firstLink, outline, paragraphs, plainText } from "@/content/markdown";
 import type { LoadedPage } from "@/content/page-data";
+import type { Locale } from "@/content/schema";
+import type { Section } from "@/content/sections";
+import { splitSections } from "@/content/sections";
 import { isPagePath } from "@/i18n/url-patterns";
 import { keepPrerendered } from "@/lib/chunk-reload";
 import type { HeroPhoto } from "@/lib/hero-photo";
@@ -73,11 +76,13 @@ const TILE_PHOTOS = [
 
 /**
  * A service card from its `##` section: the section's title as the italic
- * line, its `###` as the title, the first paragraph and the first link.
- * `null` when the text lacks one of them or links outside the site, which
- * the loader rejects (src/content/load.ts) before a page could show it.
+ * line, its `###` as the title, the first paragraph and the first link,
+ * whose accessible name adds the title ("Más información sobre
+ * entrenamiento", in the text's language). `null` when the text lacks one
+ * of them or links outside the site, which the loader rejects
+ * (src/content/load.ts) before a page could show it.
  */
-function serviceCard(section: OutlineSection) {
+function serviceCard(section: OutlineSection, locale: Locale) {
   const [part] = section.parts;
   const [body] = paragraphs(part?.blocks ?? []);
   const link = firstLink(part?.blocks ?? []);
@@ -86,11 +91,16 @@ function serviceCard(section: OutlineSection) {
   if (!(part && body && link && isPagePath(path))) {
     return null;
   }
+  const cta = plainText(link.children);
   return {
     eyebrow: section.heading.text,
     title: part.heading.text,
     body: plainText(body),
-    cta: plainText(link.children),
+    cta,
+    more: m.home_card_link_more(
+      { name: part.heading.text.toLowerCase() },
+      { locale }
+    ),
     to: path,
   };
 }
@@ -98,9 +108,10 @@ function serviceCard(section: OutlineSection) {
 /**
  * Inicio, as leanmethods.com.mx lays it out with the US site's blocks: the
  * photo hero, the three methods as photo tiles, the statement, the training
- * and consulting cards over a photo band, the methods band and the clients.
+ * and consulting cards over a photo band, a photo band and the clients.
  * The text is the page's Markdown (`lang` marks it, Spanish on an English
- * page until its translation exists); the labels are messages.
+ * page until its translation exists): its two lines, the three `###`
+ * methods, then a `##` per card. The labels are messages.
  */
 export function HomePage({
   data,
@@ -108,10 +119,12 @@ export function HomePage({
 }: Readonly<{ data: LoadedPage; hero: HeroPhoto }>) {
   const { page, testimonials } = data;
   const lang = HTML_LANG[page.locale];
-  const { intro, sections } = outline(page.blocks);
-  const [tagline, statement] = paragraphs(intro);
-  const [methods, ...services] = sections;
-  const cards = services.flatMap((section) => serviceCard(section) ?? []);
+  const { intro, sections: services } = outline(page.blocks);
+  const { lead, sections: methods } = splitSections(intro, 3);
+  const [tagline, statement] = paragraphs(lead);
+  const cards = services.flatMap(
+    (section) => serviceCard(section, page.locale) ?? []
+  );
   return (
     <>
       <PhotoHero
@@ -124,7 +137,9 @@ export function HomePage({
         tagline={tagline ? <span lang={lang}>{plainText(tagline)}</span> : null}
         title={m.home_hero_title()}
       />
-      {methods ? <MethodTiles lang={lang} methods={methods} /> : null}
+      {methods.length > 0 ? (
+        <MethodTiles lang={lang} methods={methods} />
+      ) : null}
       {statement ? (
         <Band className="py-16 md:py-24">
           <p
@@ -149,18 +164,14 @@ export function HomePage({
         </div>
       ) : null}
       {/* Far below the fold: laid out, and its photo fetched, only as the
-          visitor nears it, never in the race with the hero. */}
+          visitor nears it, never in the race with the hero. The photo
+          alone: MX has no line for this band (brief 10 S2). */}
       <Band
-        className="[contain-intrinsic-size:auto_22rem] [content-visibility:auto]"
+        className="[contain-intrinsic-size:auto_16rem] [content-visibility:auto]"
         image={metodologias}
+        overlay={false}
         variant="photo"
-      >
-        {/* At the column's start edge: on dark its scrim stops short of
-            the photo's left side (`scrim-start`, app.css). */}
-        <h2 className="font-title-caps scrim-start max-w-md self-start text-left text-balance">
-          {m.home_methods_title()}
-        </h2>
-      </Band>
+      />
       {/* Far below the fold too: its thirteen logos are laid out, and
           fetched, only as the visitor nears them. */}
       <div className="[contain-intrinsic-size:auto_30rem] [content-visibility:auto]">
@@ -180,24 +191,21 @@ export function HomePage({
 }
 
 /**
- * The three methods, each a photo with its title and line on a panel, under
- * the section's own heading, for screen readers only (as on the MX site).
- * The text is the page's; the photos' alt text is the UI's language.
+ * The three methods, each a photo with its title and line on a panel, with
+ * no heading over them, as on the MX site. The text is the page's; the
+ * photos' alt text is the UI's language.
  */
 function MethodTiles({
   lang,
   methods,
-}: Readonly<{ lang: string; methods: OutlineSection }>) {
+}: Readonly<{ lang: string; methods: Section[] }>) {
   return (
-    <section aria-labelledby={methods.heading.id} className="pt-10">
-      <h2 className="sr-only" id={methods.heading.id} lang={lang}>
-        {methods.heading.text}
-      </h2>
+    <div className="pt-10">
       <Container>
         {/* Three across from 1024 px: at 768 px each would be 224 px, its
             panel burying the photo. Below, one column of 448 px tiles. */}
         <ul className="mx-auto grid max-w-md gap-6 lg:max-w-none lg:grid-cols-3">
-          {methods.parts.flatMap((part, index) => {
+          {methods.flatMap((part, index) => {
             const photo = TILE_PHOTOS[index];
             const [body] = paragraphs(part.blocks);
             return photo && body ? (
@@ -218,6 +226,6 @@ function MethodTiles({
           })}
         </ul>
       </Container>
-    </section>
+    </div>
   );
 }

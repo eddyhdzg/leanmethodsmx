@@ -1,4 +1,3 @@
-import { readFileSync } from "node:fs";
 import {
   createMemoryHistory,
   createRootRoute,
@@ -9,16 +8,14 @@ import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { buttonVariants } from "@/components/ui/button-variants";
+import { readContent } from "@/content/read-content";
+import { splitSections } from "@/content/sections";
 import type { FileRouteTypes } from "@/routeTree.gen";
 import { Band } from "./band";
 import { FlowSteps } from "./flow-steps";
 import { MethodCard } from "./method-card";
-import {
-  BuildingStrategyIcon,
-  DailyManagementIcon,
-  ImplementationIcon,
-  StrategicThinkingIcon,
-} from "./method-icons";
+import { MethodIcon } from "./method-icons";
+import { METHODS } from "./methods";
 import { OverlapCards } from "./overlap-cards";
 import { PhotoHero } from "./photo-hero";
 import { PhotoTile } from "./photo-tile";
@@ -37,8 +34,6 @@ const CLASS_ATTRIBUTE = /class="(?<names>[^"]*)"/u;
 const IN_PAGE_HREF = /href="#(?<id>[^"]+)"/u;
 const HIDDEN_SVG = /<svg[^>]*aria-hidden="true"/gu;
 const LIST_ITEM = /<li/gu;
-const DECORATIVE_ICON = /^<svg aria-hidden="true"/u;
-const HEX_COLOR = /#[0-9a-f]{3,6}\b/iu;
 
 const html = (node: ReactNode) => renderToStaticMarkup(node);
 
@@ -230,6 +225,7 @@ describe("OverlapCards", () => {
     title,
     body: "Entrenamientos con asesoría de proyectos.",
     cta: "Más información",
+    more: `sobre ${title.toLowerCase()}`,
     to: training,
   });
 
@@ -246,8 +242,11 @@ describe("OverlapCards", () => {
     expect(pill).toContain("rounded-full");
     expect(pill).toContain("mt-auto");
     // Two "Más información" links would say nothing: each names its card.
+    expect(out).toContain('aria-label="Más información sobre entrenamiento"');
+    expect(out).toContain('aria-label="Más información sobre consultoría"');
+    // The text says it too, hidden, for crawlers that skip aria-label.
     expect(out).toContain(
-      'Más información<span class="sr-only"> Entrenamiento</span>'
+      'Más información<span class="sr-only"> sobre entrenamiento</span>'
     );
     expect(out).toContain('alt=""');
   });
@@ -283,7 +282,8 @@ describe("PhotoTile", () => {
       />
     );
     expect(out).toContain('alt="Una mano firma un plan"');
-    expect(out).toContain("Planeación Estratégica</h3>");
+    // An h2: no heading sits over the three tiles (MX has none).
+    expect(out).toContain("Planeación Estratégica</h2>");
     // The panel covers the photo's own frost (to 52.5% of its height).
     expect(classesOf(out, "div", "bg-card/80")).toContain("min-h-[53%]");
   });
@@ -357,48 +357,43 @@ describe("FlowSteps", () => {
 });
 
 describe("method icons", () => {
-  const sprite = readFileSync("src/assets/icons/method-icons.svg", "utf8");
-  const steel = "[--method-disc:var(--brand-steel)]";
-  const navy = "[--method-disc:var(--brand-navy)]";
-
-  it("are decorative and paint with brand tokens, not the files' hex", () => {
-    for (const { Icon, disc, id } of [
-      {
-        Icon: StrategicThinkingIcon,
-        disc: steel,
-        id: "pensamiento-estrategico",
-      },
-      {
-        Icon: BuildingStrategyIcon,
-        disc: steel,
-        id: "construccion-de-estrategia",
-      },
-      {
-        Icon: ImplementationIcon,
-        disc: navy,
-        id: "implementacion-y-transformacion",
-      },
-      { Icon: DailyManagementIcon, disc: navy, id: "gestion-diaria" },
-    ]) {
-      const out = html(<Icon />);
-      expect(out).toMatch(DECORATIVE_ICON);
-      expect(classesOf(out, "svg")).toContain(disc);
-      // The sprite's own URL: hashed at build, its path under vitest.
-      expect(out).toMatch(
-        new RegExp(`<use href="[^"]*method-icons[^"]*#${id}"`, "u")
-      );
-      expect(out).not.toMatch(HEX_COLOR);
-      expect(sprite).toContain(`<symbol id="${id}"`);
-    }
+  it("are lazy, decorative images with their size, discs rounded off", () => {
+    const disc = html(<MethodIcon icon={{ disc: true, source: PHOTO }} />);
+    expect(disc).toContain('alt=""');
+    expect(disc).toContain('loading="lazy"');
+    expect(disc).toContain('width="1280"');
+    expect(disc).toContain('height="720"');
+    // The four MX discs come with opaque white corners and rim.
+    expect(classesOf(disc, "img")).toContain("[clip-path:circle(48%)]");
+    const arrow = html(<MethodIcon icon={{ disc: false, source: PHOTO }} />);
+    expect(classesOf(arrow, "img")).not.toContain("[clip-path:circle(48%)]");
   });
 
-  it("draw from a sprite colored only by the page's variables", () => {
-    // A browser drops an SVG that is not well-formed XML; a comment with
-    // "--" in it is enough, so the sprite carries none.
-    expect(sprite).not.toContain("<!--");
-    expect(sprite).toContain('style="fill: var(--method-disc);"');
-    expect(sprite).toContain('style="fill: var(--background);"');
-    expect(sprite).not.toMatch(HEX_COLOR);
+  it("name the five MX methods, the arrow the only one not a disc", () => {
+    expect(METHODS.map((method) => method.label())).toEqual([
+      "Pensamiento Estratégico",
+      "Construcción Estratégica",
+      "Planificación Estratégica",
+      "Implementación y Transformación",
+      "Gestión Diaria",
+    ]);
+    expect(METHODS.map((method) => method.icon.disc)).toEqual([
+      true,
+      true,
+      false,
+      true,
+      true,
+    ]);
+  });
+
+  it("link to Planeación estratégica's sections, in their order", () => {
+    const page = readContent().pages.find(
+      (p) => p.id === "planeacion-estrategica" && p.locale === "es"
+    );
+    const ids = splitSections(page?.blocks ?? []).sections.map(
+      (section) => section.heading.id
+    );
+    expect(METHODS.map((method) => method.id)).toEqual(ids);
   });
 });
 

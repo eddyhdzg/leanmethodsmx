@@ -1,5 +1,4 @@
 import { ChevronRightIcon } from "lucide-react";
-import { useCallback, useState } from "react";
 import type { Picture } from "vite-imagetools";
 import profesionista from "@/assets/fotos/consultoria/profesionista.jpg?w=640;768;1280&quality=40&picture";
 // The MX method photos (the home's tiles) carry a frosted panel over their
@@ -9,12 +8,8 @@ import innovacion from "@/assets/fotos/inicio/innovacion-y-diseno.png?w=640;768;
 import planeacion from "@/assets/fotos/inicio/planeacion-estrategica.png?w=640;768;1024&aspect=32:15&position=top&quality=30&picture";
 import { Band } from "@/components/sections/band";
 import { ImageText } from "@/components/sections/image-text";
-import {
-  BuildingStrategyIcon,
-  DailyManagementIcon,
-  ImplementationIcon,
-  StrategicThinkingIcon,
-} from "@/components/sections/method-icons";
+import { MethodIcon } from "@/components/sections/method-icons";
+import { METHODS } from "@/components/sections/methods";
 import { PhotoHero } from "@/components/sections/photo-hero";
 import type { Block, ListItem } from "@/content/markdown";
 import type { LoadedPage } from "@/content/page-data";
@@ -28,6 +23,7 @@ import type { HeroPhoto } from "@/lib/hero-photo";
 import { HTML_LANG } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { m } from "@/paraglide/messages.js";
+import { localizeHref } from "@/paraglide/runtime.js";
 import { Inlines } from "./markdown";
 import {
   BelowTheFold,
@@ -74,67 +70,35 @@ const BANDS: readonly PhotoBand[] = [
 ];
 const LAID_OUT = new Set([OPENING, ...BANDS.map((band) => band.id)]);
 
-/**
- * The business transformation model's four methods, as the US consulting
- * page shows them, under the names /consultoria/planeacion-estrategica
- * gives them.
- */
-const METHODS = [
-  { Icon: StrategicThinkingIcon, label: m.method_strategic_thinking },
-  { Icon: BuildingStrategyIcon, label: m.method_building_strategy },
-  { Icon: ImplementationIcon, label: m.method_implementation },
-  { Icon: DailyManagementIcon, label: m.method_daily_management },
-];
-
-/** A screen ahead, as the lead form: the icons draw before they show. */
-const NEAR = "600px 0px";
+/** Where each method has its section (its heading's id). */
+const PLANNING = "/consultoria/planeacion-estrategica";
 
 /**
- * The names in the language of the page's text, as the rest of it. The
- * icons draw from their sprite only once the row comes near: fetched with
- * the page, the sprite would be one more request before the hero paints.
- * Until then each icon is an empty box of its size, so nothing moves.
+ * The business transformation model's five methods, as the MX page lists
+ * them: each its MX icon over its name, a link to its section on
+ * Planeación estratégica. Two across on a phone (the last centered),
+ * three on a tablet, the five in one row from 1024 px. The names are in
+ * the language of the page's text, as the rest of it. The icons are lazy
+ * images, 2 KB at most.
  */
-function MethodIcons({ locale }: Readonly<{ locale: Locale }>) {
-  const [near, setNear] = useState(false);
-  const watch = useCallback((element: HTMLUListElement | null) => {
-    if (!element) {
-      return;
-    }
-    if (!("IntersectionObserver" in window)) {
-      setNear(true);
-      return;
-    }
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries.some((entry) => entry.isIntersecting)) {
-          setNear(true);
-          observer.disconnect();
-        }
-      },
-      { rootMargin: NEAR }
-    );
-    observer.observe(element);
-    return () => {
-      observer.disconnect();
-    };
-  }, []);
+function MethodRow({ locale }: Readonly<{ locale: Locale }>) {
   return (
     <Band className="py-16 md:py-20" variant="muted">
-      <ul
-        className="grid w-full grid-cols-2 gap-x-6 gap-y-10 md:grid-cols-4"
-        ref={watch}
-      >
-        {METHODS.map(({ Icon, label }) => (
-          <li className="flex flex-col items-center gap-4" key={label()}>
-            {near ? (
-              <Icon />
-            ) : (
-              <span aria-hidden="true" className="size-24 shrink-0" />
-            )}
-            <span className="font-ui text-ink text-lg font-medium text-balance">
-              {label({}, { locale })}
-            </span>
+      <ul className="flex w-full flex-wrap justify-center gap-x-6 gap-y-10">
+        {METHODS.map((method) => (
+          <li
+            className="basis-[calc(50%-0.75rem)] md:basis-48 lg:flex-1 lg:basis-0"
+            key={method.id}
+          >
+            <a
+              className="group focus-visible:ring-ring flex flex-col items-center gap-4 rounded-md focus-visible:ring-3 focus-visible:outline-hidden"
+              href={localizeHref(`${PLANNING}#${method.id}`)}
+            >
+              <MethodIcon icon={method.icon} />
+              <span className="font-ui text-ink text-lg font-medium text-balance underline-offset-4 group-hover:underline">
+                {method.label({}, { locale })}
+              </span>
+            </a>
           </li>
         ))}
       </ul>
@@ -185,11 +149,11 @@ function BandText({ blocks }: Readonly<{ blocks: Block[] }>) {
 }
 
 /**
- * /consultoria in the US consulting page's order: the meeting photo, the
- * opening in two columns, the four method icons, then each service beside
- * its photo. Every word comes from content/es/consultoria.md; text the
- * layout does not know shows plainly (ExtraLead, OtherSections). Alt text
- * and the method names follow the text's language, `page.locale`.
+ * /consultoria in the US consulting page's order: the MX kayak photo, the
+ * opening in two columns, the five methods, then each service beside its
+ * photo. Every word comes from content/es/consultoria.md; text the layout
+ * does not know shows plainly (ExtraLead, OtherSections). Alt text and the
+ * method names follow the text's language, `page.locale`.
  */
 export function ConsultoriaPage({
   data,
@@ -220,7 +184,7 @@ export function ConsultoriaPage({
       />
       <ExtraLead blocks={rest} />
       {opening ? <StatementSection section={opening} /> : null}
-      <MethodIcons locale={locale} />
+      <MethodRow locale={locale} />
       {BANDS.map((band, index) => {
         const section = find(band.id);
         if (!section) {

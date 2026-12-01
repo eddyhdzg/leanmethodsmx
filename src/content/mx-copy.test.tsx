@@ -7,26 +7,30 @@ import {
   RouterProvider,
 } from "@tanstack/react-router";
 import type { ReactNode } from "react";
-import { renderToStaticMarkup } from "react-dom/server";
+import { renderToReadableStream } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import { ChooseProgramPage } from "@/components/content/choose-program-page";
 import { ConsultoriaPage } from "@/components/content/consultoria-page";
+import { ContactPage } from "@/components/content/contact-page";
+import { HomePage } from "@/components/content/home-page";
 import { PlanningPage } from "@/components/content/planning-page";
 import { ProgramPage } from "@/components/content/program-page";
+import { QuienesSomosPage } from "@/components/content/quienes-somos-page";
 import { TrainingPage } from "@/components/content/training-page";
 import type { LoadedPage } from "@/content/page-data";
 import type { HeroPhoto } from "@/lib/hero-photo";
 import { readContent } from "./read-content";
 import { FixSetSchema } from "./schema";
 
-// Brief 09 §5.1, for the pages this PR restores: every line of the MX page
-// (a frozen copy of leanmethods.com.mx, test/fixtures/mx-copy/) is on the
-// page that replaced it, as the prerender writes it, word for word. The
-// only differences allowed: an error fix (fixes.json, planeacion-b.json),
-// case (MX caps are a CSS style here) and spacing or a final stop; lines
-// left out on purpose are in allowlist.json, each with its reason. A new
-// paraphrase fails, naming its line.
+// Brief 09 §5.1 and brief 10 §3, on the 13 live MX pages: every line of the
+// MX page (a frozen copy of leanmethods.com.mx, test/fixtures/mx-copy/; its
+// WordPress "Last modified" matched the live page's on 30 Nov 2026) is on
+// the page that replaced it, as the prerender writes it, word for word.
+// The only differences allowed: an error fix (fixes.json,
+// planeacion-b.json), case (MX caps are a CSS style here) and spacing or a
+// final stop; lines left out on purpose are in allowlist.json, each with
+// its reason. A new paraphrase fails, naming its line.
 
 const FIXTURES = join(process.cwd(), "test/fixtures/mx-copy");
 const fixture = (name: string) =>
@@ -45,8 +49,9 @@ const FixesSchema = z.array(
 const AllowlistSchema = z.array(
   z.strictObject({ page: z.string(), line: z.string(), why: z.string() })
 );
-/** The MX pages this PR answers for, and the pages that replaced each. */
+/** The live MX pages, and the pages that replaced each. */
 const PAGES: Record<string, string[]> = {
+  "home.md": ["inicio"],
   "entrenamiento.md": ["entrenamiento"],
   "que-programa-elegir.md": ["que-programa-elegir"],
   "champion-detalle.md": ["champion"],
@@ -56,6 +61,10 @@ const PAGES: Record<string, string[]> = {
   "master-black-belt-detalle.md": ["master-black-belt"],
   "que-programa-elegir--upgrade.md": ["upgrade-black-belt"],
   "planeacion-estrategica-2.md": ["consultoria", "planeacion-estrategica"],
+  "quienes-somos.md": ["quienes-somos"],
+  // Its letter is a section of /quienes-somos (src/lib/redirects.ts).
+  "mensaje-del-director.md": ["quienes-somos"],
+  "contacto-2.md": ["contacto"],
 };
 
 /**
@@ -87,6 +96,8 @@ const ALLOWED = AllowlistSchema.parse(JSON.parse(fixture("allowlist.json")));
 const HEADING = /^#{1,6}\s+/u;
 const BULLET = /^-\s+/u;
 const LINK = /\[(?<label>[^\]]*)\]\([^)]*\)/gu;
+/** The same links, without their labels: what splits a line into runs. */
+const LINK_SPLIT = /\[[^\]]*\]\([^)]*\)/u;
 const SHORTCODE = /\[\/?[a-z]+[^\]]*\]/giu;
 const SPACE = /\s+/gu;
 const SPACE_BEFORE = /\s+(?=[.,;:!?)…])/gu;
@@ -124,15 +135,20 @@ function norm(text: string): string {
     .replace(END_STOP, "");
 }
 
-/** A WordPress line's words: each link's label apart, shortcodes dropped. */
+/**
+ * A WordPress line's words: each link's label apart, and the text around
+ * the links in runs, as a link inside a sentence splits it ("… GROUP (
+ * [www.leanmethods.com](…) ) (antes BMGI) …"). Shortcodes dropped.
+ */
 function lineTexts(line: string): string[] {
   const text = line
     .replace(HEADING, "")
     .replace(BULLET, "")
     .replace(CLOSE_MARK, "");
   const labels = [...text.matchAll(LINK)].map((m) => m.groups?.label ?? "");
-  const rest = text.replace(LINK, " ").replace(SHORTCODE, " ");
-  return [...labels, rest].map((t) => t.trim()).filter(Boolean);
+  // Links first: a link's [label] reads as a shortcode too.
+  const runs = text.split(LINK_SPLIT).map((run) => run.replace(SHORTCODE, " "));
+  return [...labels, ...runs].map((t) => t.trim()).filter(Boolean);
 }
 
 /** The MX page's lines: headings, paragraphs, list items, link labels. */
@@ -182,6 +198,7 @@ function dataFor(id: string): LoadedPage {
 
 /** Each page id's component, as its route renders it. */
 const VIEWS: Record<string, (data: LoadedPage) => ReactNode> = {
+  inicio: (data) => <HomePage data={data} hero={HERO} />,
   entrenamiento: (data) => <TrainingPage data={data} hero={HERO} />,
   "que-programa-elegir": (data) => (
     <ChooseProgramPage data={data} hero={HERO} />
@@ -204,9 +221,14 @@ const VIEWS: Record<string, (data: LoadedPage) => ReactNode> = {
   ),
   consultoria: (data) => <ConsultoriaPage data={data} hero={HERO} />,
   "planeacion-estrategica": (data) => <PlanningPage data={data} hero={HERO} />,
+  "quienes-somos": (data) => <QuienesSomosPage data={data} hero={HERO} />,
+  contacto: (data) => <ContactPage data={data} hero={HERO} />,
 };
 
-/** The page's text as the prerender writes it, tags out. */
+/**
+ * The page's text as the prerender writes it, tags out: streamed to the
+ * end, so a block the browser loads lazily (the home's statement) is in it.
+ */
 async function renderedText(id: string): Promise<string> {
   const view = VIEWS[id];
   if (!view) {
@@ -219,7 +241,12 @@ async function renderedText(id: string): Promise<string> {
     history: createMemoryHistory({ initialEntries: ["/"] }),
   });
   await router.load();
-  return renderToStaticMarkup(<RouterProvider router={router} />)
+  const stream = await renderToReadableStream(
+    <RouterProvider router={router} />
+  );
+  await stream.allReady;
+  const html = await new Response(stream).text();
+  return html
     .replace(TAG, " ")
     .replace(ENTITY, (entity) => ENTITIES[entity] ?? entity);
 }
@@ -239,6 +266,31 @@ describe("the MX copy, word for word (test/fixtures/mx-copy)", () => {
       (line) => !(allowed.has(norm(line)) || text.includes(fixed(line, name)))
     );
     expect(missing).toEqual([]);
+  });
+
+  // Brief 10: lines the rebuild had written that MX never had (H2, H3, S2,
+  // S4b), and C2's paragraph, which MX prints once, on /consultoria.
+  it.each([
+    [
+      "inicio",
+      [
+        "Nuestras metodologías",
+        "Metodologías que funcionan",
+        "Consulte nuestros entrenamientos y certificaciones",
+        "Conozca nuestras soluciones de consultoría para su empresa",
+      ],
+    ],
+    [
+      "contacto",
+      ["¿Listo para ver lo que es posible?", "Nos encantará saber de ti"],
+    ],
+    [
+      "planeacion-estrategica",
+      ["Por ejemplo, podemos ayudarle con la Planificación Estratégica"],
+    ],
+  ])("%s holds none of the lines MX lacks", async (id, lines) => {
+    const text = await pageText([id]);
+    expect(lines.filter((line) => text.includes(norm(line)))).toEqual([]);
   });
 
   it("allows only lines the MX pages hold", () => {

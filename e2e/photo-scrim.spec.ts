@@ -9,8 +9,8 @@ import sharp from "sharp";
 // bold, and the chevron) and 4.5:1 of the rest. Against the bare photo,
 // with the layers over it hidden, the photo's corners keep their light,
 // and from 768 px the strips on both sides of the text keep most of
-// theirs, wherever the text sits: centered, or at the column's start (the
-// home's band). Below 768 px the text fills more of the column, and the
+// theirs, wherever the text sits: centered, or at the column's start
+// (`scrim-start`). Below 768 px the text fills more of the column, and the
 // sides beside it stay shaded. The bare photo itself is lifted, never
 // dimmed: as light as its file, or lighter.
 
@@ -169,7 +169,10 @@ function linesOf(page: Page, index: number) {
           });
         }
       }
-      const chevron = section.querySelector('a[href^="#"] svg');
+      // The bare chevron, named by its aria-label: a pill's (Quiénes somos's
+      // "Conoce más sobre nosotros") sits on the pill's own fill, not the
+      // photo, and is the pill's text color.
+      const chevron = section.querySelector('a[aria-label][href^="#"] svg');
       if (chevron) {
         found.push({
           label: "chevron",
@@ -268,8 +271,8 @@ async function measure(
     least: CORNER_KEPT,
     box: { x, y, width: PATCH, height: PATCH },
   }));
-  // Both sides, wherever the text sits: the home's band sets its title at
-  // the column's start, a gutter from the photo's left edge. From 768 px of
+  // Both sides, wherever the text sits: centered, or at the column's start
+  // (`scrim-start`), a gutter from the photo's left edge. From 768 px of
   // viewport, as app.css's media query counts it.
   const sides = (viewport >= WIDE ? [0, width - PATCH] : []).map((x) => ({
     label: `side ${x}, ${Math.round(top)} to ${Math.round(bottom)}`,
