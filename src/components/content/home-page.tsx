@@ -97,8 +97,8 @@ function serviceCard(section: OutlineSection, locale: Locale) {
     title: part.heading.text,
     body: plainText(body),
     cta,
-    label: m.home_card_link_label(
-      { text: cta, name: part.heading.text.toLowerCase() },
+    more: m.home_card_link_more(
+      { name: part.heading.text.toLowerCase() },
       { locale }
     ),
     to: path,

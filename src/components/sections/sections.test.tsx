@@ -204,7 +204,7 @@ describe("OverlapCards", () => {
     title,
     body: "Entrenamientos con asesoría de proyectos.",
     cta: "Más información",
-    label: `Más información sobre ${title.toLowerCase()}`,
+    more: `sobre ${title.toLowerCase()}`,
     to: training,
   });
 
@@ -223,7 +223,10 @@ describe("OverlapCards", () => {
     // Two "Más información" links would say nothing: each names its card.
     expect(out).toContain('aria-label="Más información sobre entrenamiento"');
     expect(out).toContain('aria-label="Más información sobre consultoría"');
-    expect(out).not.toContain("sr-only");
+    // The text says it too, hidden, for crawlers that skip aria-label.
+    expect(out).toContain(
+      'Más información<span class="sr-only"> sobre entrenamiento</span>'
+    );
     expect(out).toContain('alt=""');
   });
 

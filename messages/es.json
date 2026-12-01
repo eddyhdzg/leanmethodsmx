@@ -169,7 +169,7 @@
   "home_tile_planning_alt": "Una mano con una pluma repasa un plan sobre la mesa",
   "home_tile_innovation_alt": "La silueta de un hombre frente a gráficas de datos",
   "home_tile_lean_six_sigma_alt": "Una instructora explica gráficas a su equipo en un rotafolio",
-  "home_card_link_label": "{text} sobre {name}",
+  "home_card_link_more": "sobre {name}",
   "contact_hero_alt": "Un ejecutivo sonríe frente a la ventana de una oficina en la ciudad",
   "lead_name": "Nombre",
   "lead_email": "Correo electrónico",

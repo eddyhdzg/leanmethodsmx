@@ -49,7 +49,7 @@ function preloadsMatchSources(page: Page) {
 const HERO_WIDTHS: Record<string, { phone: string[]; wide: string[] }> = {
   "/": { phone: ["390w", "768w"], wide: ["1280w", "1600w"] },
   "/contacto": { phone: ["390w", "768w"], wide: ["1280w", "1920w"] },
-  "/consultoria": { phone: ["390w", "768w"], wide: ["1024w"] },
+  "/consultoria": { phone: ["390w", "768w"], wide: ["768w", "1024w"] },
 };
 const WIDTH = /\s(?<width>\d+w)$/u;
 

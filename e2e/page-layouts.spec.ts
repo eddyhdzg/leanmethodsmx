@@ -185,10 +185,26 @@ test("the home's blocks come in the MX order", async ({ page }) => {
     CARDS.flatMap(({ title }) => {
       const link = card(main, title).getByRole("link");
       return [
-        expect(link).toHaveText("Más información"),
         expect(link).toHaveAccessibleName(
           `Más información sobre ${title.toLowerCase()}`
         ),
+        expect
+          .poll(() =>
+            link.evaluate((node) =>
+              [...node.childNodes]
+                .filter(
+                  (child) =>
+                    !(
+                      child instanceof Element &&
+                      child.classList.contains("sr-only")
+                    )
+                )
+                .map((child) => child.textContent ?? "")
+                .join("")
+                .trim()
+            )
+          )
+          .toBe("Más información"),
       ];
     })
   );

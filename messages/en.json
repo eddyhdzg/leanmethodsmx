@@ -169,7 +169,7 @@
   "home_tile_planning_alt": "A hand with a pen goes over a plan on the table",
   "home_tile_innovation_alt": "The silhouette of a man in front of data charts",
   "home_tile_lean_six_sigma_alt": "A trainer walks her team through charts on a flip chart",
-  "home_card_link_label": "{text} about {name}",
+  "home_card_link_more": "about {name}",
   "contact_hero_alt": "An executive smiles at an office window over the city",
   "lead_name": "Name",
   "lead_email": "Email",

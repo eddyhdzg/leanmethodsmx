@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import phone from "@/assets/fotos/consultoria/hero-consultoria.jpg?w=390;768&quality=25&picture";
-import wide from "@/assets/fotos/consultoria/hero-consultoria.jpg?w=1024&quality=45&picture";
+import wide from "@/assets/fotos/consultoria/hero-consultoria.jpg?w=768;1024&quality=45&picture";
 import { PlanningPage } from "@/components/content/planning-page";
 import { loadPage, pageHead } from "@/content/page-data";
 import type { HeroPhoto } from "@/lib/hero-photo";

@@ -109,7 +109,7 @@ const PAGES = [
     path: "/consultoria/planeacion-estrategica",
     id: "planeacion-estrategica",
     photo: "hero-consultoria",
-    wide: ["1024w"],
+    wide: ["768w", "1024w"],
   },
 ];
 
