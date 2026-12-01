@@ -49,7 +49,7 @@ const testimonialsBlock = createIsomorphicFn()
   );
 const Testimonials = testimonialsBlock();
 
-/** Links in white text, on navy or on a photo's veil. */
+/** Links in the band's text color (`band-foreground`): white on light. */
 const ON_BAND = "[&_a]:text-band-foreground";
 
 /**
@@ -131,7 +131,14 @@ function Solution({ section }: Readonly<{ section?: Section }>) {
     >
       <ColumnMarkdown
         blocks={splitSections(section.blocks, 3).lead}
-        className={cn("max-w-3xl text-xl text-balance", ON_BAND)}
+        // On dark the band's text is white (`on-photo`), its links too:
+        // `band-foreground` there is #e6eef4, about 4.3:1 where the photo
+        // under the lead is lightest (AA asks 4.5:1).
+        className={cn(
+          "max-w-3xl text-xl text-balance",
+          ON_BAND,
+          "dark:[&_a]:text-on-photo"
+        )}
       />
     </Band>
   );
