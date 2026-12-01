@@ -124,7 +124,8 @@ jobs:
         env:
           PR_NUMBER: ${{ github.event.number || inputs.pr }}
           CF_SEND_EMAIL: ${{ vars.CF_SEND_EMAIL }}
-          FEATURE_EN: ${{ vars.FEATURE_EN }}
+          # English is on (M3), as in production (release.yml).
+          FEATURE_EN: "true"
           LEAD_TEST_RECIPIENT: ${{ vars.LEAD_TEST_RECIPIENT }}
           PUBLIC_CONTACT: ${{ vars.PUBLIC_CONTACT }}
         run: pnpm build
@@ -165,7 +166,7 @@ jobs:
         timeout-minutes: 5
         env:
           SMOKE_DEPLOY_ENV: preview
-          SMOKE_FEATURE_EN: ${{ vars.FEATURE_EN }}
+          SMOKE_FEATURE_EN: "true"
         run: node scripts/smoke.mjs "$PREVIEW_URL"
 
       # One comment per PR, found by its marker and edited in place. Never
@@ -214,10 +215,11 @@ jobs:
     needs: preview
     if: needs.preview.outputs.url != ''
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # Lighthouse audits twenty templates: each Spanish one and its English twin.
+    timeout-minutes: 40
     env:
       BASE_URL: ${{ needs.preview.outputs.url }}
-      FEATURE_EN: ${{ vars.FEATURE_EN }}
+      FEATURE_EN: "true"
       PUBLIC_CONTACT: ${{ vars.PUBLIC_CONTACT }}
       # The e2e derives the expected site from it: a preview is noindex.
       PR_NUMBER: ${{ github.event.number || inputs.pr }}

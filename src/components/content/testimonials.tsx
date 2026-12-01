@@ -27,12 +27,19 @@ function Avatar({ testimonial }: Readonly<{ testimonial: Testimonial }>) {
   );
 }
 
+/**
+ * A testimonial as the Sheet holds it, in Spanish on English pages too:
+ * marked `es-MX` (the Sheet has no English column).
+ */
 function Quote({ testimonial }: Readonly<{ testimonial: Testimonial }>) {
   const byline = [testimonial.role, testimonial.company]
     .filter(Boolean)
     .join(", ");
   return (
-    <figure className="bg-card text-card-foreground flex h-full flex-col gap-4 rounded-lg border p-6">
+    <figure
+      className="bg-card text-card-foreground flex h-full flex-col gap-4 rounded-lg border p-6"
+      lang="es-MX"
+    >
       <blockquote className="flex-1 text-lg">
         <p>{testimonial.text}</p>
       </blockquote>
@@ -51,6 +58,10 @@ function Quote({ testimonial }: Readonly<{ testimonial: Testimonial }>) {
   );
 }
 
+/** The full section's anchor on /quienes-somos, the same in both languages,
+ * as the sections' are (content/sources.json). */
+const ANCHOR = "casos-de-exito";
+
 /**
  * Approved testimonials (`permiso = sí` in the Sheet). With none, nothing
  * renders: no heading, no empty state. `limit` and `more` make the home
@@ -64,12 +75,11 @@ export function Testimonials({
   if (items.length === 0) {
     return null;
   }
-  const anchor = m.testimonials_anchor();
   return (
-    <section aria-labelledby={more ? undefined : anchor} className="mt-16">
+    <section aria-labelledby={more ? undefined : ANCHOR} className="mt-16">
       <h2
         className="font-ui scroll-mt-24 text-2xl font-semibold"
-        id={more ? undefined : anchor}
+        id={more ? undefined : ANCHOR}
       >
         {m.testimonials_title()}
       </h2>
@@ -84,7 +94,7 @@ export function Testimonials({
         <p className="font-ui mt-6">
           <a
             className="text-primary inline-flex min-h-11 items-center font-semibold underline underline-offset-4"
-            href={localizeHref(`/quienes-somos#${anchor}`)}
+            href={localizeHref(`/quienes-somos#${ANCHOR}`)}
           >
             {m.testimonials_more()}
           </a>

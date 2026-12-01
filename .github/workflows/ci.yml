@@ -33,6 +33,10 @@ jobs:
   verify:
     runs-on: ubuntu-latest
     timeout-minutes: 25
+    env:
+      # English is on in production and every preview (M3): CI builds and
+      # tests the bilingual site.
+      FEATURE_EN: "true"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -57,15 +61,22 @@ jobs:
       - run: pnpm knip
       - run: pnpm react-doctor
       # Worker tests inside workerd, then the unit tests under three zones.
+      # They compile Paraglide with English off, as vitest.config.ts defines
+      # it; url-patterns.test.ts compiles the English runtime on its own.
       - run: pnpm test
+        env:
+          FEATURE_EN: ""
       - run: pnpm build
 
-      # The public Spanish pages, one per content/sources.json entry.
+      # The public pages, one per content/sources.json entry, in Spanish and
+      # in English (Spanish only without FEATURE_EN).
       - name: Prerendered pages
         run: |
           count=$(find .cloudflare/output/v1/workers/default/assets -name '*.html' | wc -l | tr -d ' ')
           echo "Prerendered: $count page(s)" >> "$GITHUB_STEP_SUMMARY"
-          test "$count" -ge 15
+          want=15
+          if [ "$FEATURE_EN" = "true" ] || [ "$FEATURE_EN" = "1" ]; then want=30; fi
+          test "$count" -ge "$want"
 
       # The built robots.txt, sitemap, llms.txt and page heads.
       - run: node scripts/check-seo.ts
@@ -81,8 +92,37 @@ jobs:
       # Playwright + axe against `vite preview` (the built Worker in workerd).
       - run: pnpm e2e
 
-      # Mobile Lighthouse on the built Worker, so every PR has scores even
-      # before previews deploy. pr-preview.yml runs it again on the preview.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: ci-reports
+          path: playwright-report
+          if-no-files-found: ignore
+
+  # Mobile Lighthouse on the built Worker, so every PR has scores even
+  # before previews deploy; pr-preview.yml runs it again on the preview.
+  # Its own job, beside verify: twenty templates (each Spanish page and its
+  # English twin) take as long as the rest of CI.
+  lighthouse:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      FEATURE_EN: "true"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+
       # lighthouserc.mjs lists the templates (the sitemap must hold each one)
       # and starts the server.
       - name: Lighthouse (mobile, local build)
@@ -97,23 +137,18 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: ci-reports
-          path: |
-            playwright-report
-            .lighthouseci
+          name: lighthouse-reports
+          path: .lighthouseci
           # .lighthouseci starts with a dot: skipped unless this is set.
           include-hidden-files: true
           if-no-files-found: ignore
 
-  # Brief 08: the language switch with English on. Production and every
-  # preview leave FEATURE_EN unset; only this job builds with it, then runs
-  # the specs that read it: the switch's link to each page's English slug
-  # (language.spec.ts), the mobile menu's stops, the hreflang alternates.
-  english:
+  # The flag stays (FEATURE_EN): a build without it is the Spanish site
+  # alone, `/en` a Spanish 404 and the language switch muted (brief 08).
+  # This job builds that and runs the specs that read the flag.
+  spanish-only:
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    env:
-      FEATURE_EN: "true"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -137,12 +172,12 @@ jobs:
 
       - run: pnpm exec playwright install --with-deps chromium
 
-      - run: pnpm e2e e2e/language.spec.ts e2e/layout.spec.ts e2e/seo.spec.ts
+      - run: pnpm e2e e2e/language.spec.ts e2e/layout.spec.ts e2e/seo.spec.ts e2e/content.spec.ts e2e/home.spec.ts
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: english-reports
+          name: spanish-only-reports
           path: playwright-report
           if-no-files-found: ignore
 
@@ -151,7 +186,7 @@ jobs:
   # status shows in the pull request's merge box whatever started the run.
   # Its own job, so the one that installs and builds gets no write scope.
   report:
-    needs: verify
+    needs: [verify, lighthouse, spanish-only]
     if: always() && github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -161,10 +196,10 @@ jobs:
       - name: Report the result on the commit
         env:
           GH_TOKEN: ${{ github.token }}
-          STATE: ${{ needs.verify.result == 'success' && 'success' || 'failure' }}
-          RESULT: ${{ needs.verify.result }}
+          STATE: ${{ needs.verify.result == 'success' && needs.lighthouse.result == 'success' && needs.spanish-only.result == 'success' && 'success' || 'failure' }}
+          RESULT: "verify: ${{ needs.verify.result }}, lighthouse: ${{ needs.lighthouse.result }}, spanish-only: ${{ needs.spanish-only.result }}"
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           gh api "repos/${GITHUB_REPOSITORY}/statuses/${GITHUB_SHA}" \
-            -f state="$STATE" -f context=CI -f description="verify: ${RESULT}" \
+            -f state="$STATE" -f context=CI -f description="$RESULT" \
             -f target_url="$RUN_URL" --jq .state

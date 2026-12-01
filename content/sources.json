@@ -21,125 +21,315 @@
     {
       "id": "inicio",
       "path": "/",
-      "sections": ["Te enseñamos a solucionar", "Solucionamos contigo"]
+      "sections": [
+        {
+          "id": "te-ensenamos-a-solucionar",
+          "es": "Te enseñamos a solucionar",
+          "en": "We teach you to solve"
+        },
+        {
+          "id": "solucionamos-contigo",
+          "es": "Solucionamos contigo",
+          "en": "We solve with you"
+        }
+      ]
     },
     {
       "id": "consultoria",
       "path": "/consultoria",
       "sections": [
-        "Cada problema requiere una solución a la medida",
-        "Planeación Estratégica",
-        "Innovación y Diseño",
-        "Todo es posible"
+        {
+          "id": "cada-problema-requiere-una-solucion-a-la-medida",
+          "es": "Cada problema requiere una solución a la medida",
+          "en": "Every problem needs a tailored solution"
+        },
+        {
+          "id": "planeacion-estrategica",
+          "es": "Planeación Estratégica",
+          "en": "Strategic Planning"
+        },
+        {
+          "id": "innovacion-y-diseno",
+          "es": "Innovación y Diseño",
+          "en": "Innovation and Design"
+        },
+        {
+          "id": "todo-es-posible",
+          "es": "Todo es posible",
+          "en": "Anything is possible"
+        }
       ]
     },
     {
       "id": "planeacion-estrategica",
       "path": "/consultoria/planeacion-estrategica",
       "sections": [
-        "Pensamiento estratégico",
-        "Construcción de estrategia",
-        "Planificación estratégica",
-        "Implementación y transformación",
-        "Gestión diaria"
+        {
+          "id": "pensamiento-estrategico",
+          "es": "Pensamiento estratégico",
+          "en": "Strategic thinking"
+        },
+        {
+          "id": "construccion-de-estrategia",
+          "es": "Construcción de estrategia",
+          "en": "Building strategy"
+        },
+        {
+          "id": "planificacion-estrategica",
+          "es": "Planificación estratégica",
+          "en": "Strategic planning"
+        },
+        {
+          "id": "implementacion-y-transformacion",
+          "es": "Implementación y transformación",
+          "en": "Implementation and transformation"
+        },
+        {
+          "id": "gestion-diaria",
+          "es": "Gestión diaria",
+          "en": "Daily management"
+        }
       ]
     },
     {
       "id": "entrenamiento",
       "path": "/entrenamiento",
       "sections": [
-        "Conviértete en un profesionista de alto valor",
-        "Modalidades"
+        {
+          "id": "conviertete-en-un-profesionista-de-alto-valor",
+          "es": "Conviértete en un profesionista de alto valor",
+          "en": "Become a high-value professional"
+        },
+        { "id": "modalidades", "es": "Modalidades", "en": "Delivery modes" }
       ]
     },
     {
       "id": "que-programa-elegir",
       "path": "/entrenamiento/que-programa-elegir",
       "sections": [
-        "Programas",
-        "Champion (CH)",
-        "Yellow Belt (YB)",
-        "Green Belt (GB)",
-        "Upgrade",
-        "Black Belt (BB)",
-        "Master Black Belt (MBB)"
+        { "id": "programas", "es": "Programas", "en": "Programs" },
+        { "id": "champion-ch", "es": "Champion (CH)", "en": "Champion (CH)" },
+        {
+          "id": "yellow-belt-yb",
+          "es": "Yellow Belt (YB)",
+          "en": "Yellow Belt (YB)"
+        },
+        {
+          "id": "green-belt-gb",
+          "es": "Green Belt (GB)",
+          "en": "Green Belt (GB)"
+        },
+        { "id": "upgrade", "es": "Upgrade", "en": "Upgrade" },
+        {
+          "id": "black-belt-bb",
+          "es": "Black Belt (BB)",
+          "en": "Black Belt (BB)"
+        },
+        {
+          "id": "master-black-belt-mbb",
+          "es": "Master Black Belt (MBB)",
+          "en": "Master Black Belt (MBB)"
+        }
       ]
     },
     {
       "id": "champion",
       "path": "/entrenamiento/champion",
       "sections": [
-        "Características de la certificación",
-        "Material de la certificación",
-        "Contenidos del Módulo",
-        "Requisitos de certificación"
+        {
+          "id": "caracteristicas-de-la-certificacion",
+          "es": "Características de la certificación",
+          "en": "Certification features"
+        },
+        {
+          "id": "material-de-la-certificacion",
+          "es": "Material de la certificación",
+          "en": "Certification materials"
+        },
+        {
+          "id": "contenidos-del-modulo",
+          "es": "Contenidos del Módulo",
+          "en": "Module contents"
+        },
+        {
+          "id": "requisitos-de-certificacion",
+          "es": "Requisitos de certificación",
+          "en": "Certification requirements"
+        }
       ]
     },
     {
       "id": "yellow-belt",
       "path": "/entrenamiento/yellow-belt",
       "sections": [
-        "Características de la certificación",
-        "Material de la certificación",
-        "Contenidos por módulo",
-        "Requisitos de certificación"
+        {
+          "id": "caracteristicas-de-la-certificacion",
+          "es": "Características de la certificación",
+          "en": "Certification features"
+        },
+        {
+          "id": "material-de-la-certificacion",
+          "es": "Material de la certificación",
+          "en": "Certification materials"
+        },
+        {
+          "id": "contenidos-por-modulo",
+          "es": "Contenidos por módulo",
+          "en": "Contents by module"
+        },
+        {
+          "id": "requisitos-de-certificacion",
+          "es": "Requisitos de certificación",
+          "en": "Certification requirements"
+        }
       ]
     },
     {
       "id": "green-belt",
       "path": "/entrenamiento/green-belt",
       "sections": [
-        "Características de la certificación",
-        "Material de la certificación",
-        "Contenidos por módulo",
-        "Requisitos de certificación"
+        {
+          "id": "caracteristicas-de-la-certificacion",
+          "es": "Características de la certificación",
+          "en": "Certification features"
+        },
+        {
+          "id": "material-de-la-certificacion",
+          "es": "Material de la certificación",
+          "en": "Certification materials"
+        },
+        {
+          "id": "contenidos-por-modulo",
+          "es": "Contenidos por módulo",
+          "en": "Contents by module"
+        },
+        {
+          "id": "requisitos-de-certificacion",
+          "es": "Requisitos de certificación",
+          "en": "Certification requirements"
+        }
       ]
     },
     {
       "id": "black-belt",
       "path": "/entrenamiento/black-belt",
       "sections": [
-        "Características de la certificación",
-        "Material de la certificación",
-        "Contenidos por módulo",
-        "Requisitos de certificación"
+        {
+          "id": "caracteristicas-de-la-certificacion",
+          "es": "Características de la certificación",
+          "en": "Certification features"
+        },
+        {
+          "id": "material-de-la-certificacion",
+          "es": "Material de la certificación",
+          "en": "Certification materials"
+        },
+        {
+          "id": "contenidos-por-modulo",
+          "es": "Contenidos por módulo",
+          "en": "Contents by module"
+        },
+        {
+          "id": "requisitos-de-certificacion",
+          "es": "Requisitos de certificación",
+          "en": "Certification requirements"
+        }
       ]
     },
     {
       "id": "upgrade-black-belt",
       "path": "/entrenamiento/upgrade-black-belt",
       "sections": [
-        "Características del Curso",
-        "Material del Curso",
-        "Contenidos por módulo"
+        {
+          "id": "caracteristicas-del-curso",
+          "es": "Características del Curso",
+          "en": "Course features"
+        },
+        {
+          "id": "material-del-curso",
+          "es": "Material del Curso",
+          "en": "Course materials"
+        },
+        {
+          "id": "contenidos-por-modulo",
+          "es": "Contenidos por módulo",
+          "en": "Contents by module"
+        }
       ]
     },
     {
       "id": "master-black-belt",
       "path": "/entrenamiento/master-black-belt",
       "sections": [
-        "Características de la certificación",
-        "Material de la certificación",
-        "Contenidos por módulo",
-        "Requisitos de certificación",
-        "Prerrequisitos de certificación"
+        {
+          "id": "caracteristicas-de-la-certificacion",
+          "es": "Características de la certificación",
+          "en": "Certification features"
+        },
+        {
+          "id": "material-de-la-certificacion",
+          "es": "Material de la certificación",
+          "en": "Certification materials"
+        },
+        {
+          "id": "contenidos-por-modulo",
+          "es": "Contenidos por módulo",
+          "en": "Contents by module"
+        },
+        {
+          "id": "requisitos-de-certificacion",
+          "es": "Requisitos de certificación",
+          "en": "Certification requirements"
+        },
+        {
+          "id": "prerrequisitos-de-certificacion",
+          "es": "Prerrequisitos de certificación",
+          "en": "Certification prerequisites"
+        }
       ]
     },
     {
       "id": "calendario",
       "path": "/entrenamiento/calendario",
-      "sections": ["Modalidades", "Entrenamientos a la medida"]
+      "sections": [
+        { "id": "modalidades", "es": "Modalidades", "en": "Delivery modes" },
+        {
+          "id": "entrenamientos-a-la-medida",
+          "es": "Entrenamientos a la medida",
+          "en": "Customized training"
+        }
+      ]
     },
     {
       "id": "quienes-somos",
       "path": "/quienes-somos",
       "sections": [
-        "Nuestras raíces",
-        "Nuestra trayectoria",
-        "La solución está dentro de su empresa",
-        "Nuestros principios básicos",
-        "Presencia global con un impacto local",
-        "Mensaje del director"
+        { "id": "nuestras-raices", "es": "Nuestras raíces", "en": "Our roots" },
+        {
+          "id": "nuestra-trayectoria",
+          "es": "Nuestra trayectoria",
+          "en": "Our track record"
+        },
+        {
+          "id": "la-solucion-esta-dentro-de-su-empresa",
+          "es": "La solución está dentro de su empresa",
+          "en": "The solution is within your company"
+        },
+        {
+          "id": "nuestros-principios-basicos",
+          "es": "Nuestros principios básicos",
+          "en": "Our basic tenets"
+        },
+        {
+          "id": "presencia-global-con-un-impacto-local",
+          "es": "Presencia global con un impacto local",
+          "en": "A global presence with local impact"
+        },
+        {
+          "id": "mensaje-del-director",
+          "es": "Mensaje del director",
+          "en": "Message from the director"
+        }
       ]
     },
     {
@@ -151,13 +341,41 @@
       "id": "aviso-de-privacidad",
       "path": "/aviso-de-privacidad",
       "sections": [
-        "Responsable de sus datos",
-        "Datos que recabamos",
-        "Para qué usamos sus datos",
-        "Proveedores y transferencias",
-        "Derechos ARCO y revocación del consentimiento",
-        "Cookies y analítica",
-        "Cambios a este aviso"
+        {
+          "id": "responsable-de-sus-datos",
+          "es": "Responsable de sus datos",
+          "en": "Who is responsible for your data"
+        },
+        {
+          "id": "datos-que-recabamos",
+          "es": "Datos que recabamos",
+          "en": "Data we collect"
+        },
+        {
+          "id": "para-que-usamos-sus-datos",
+          "es": "Para qué usamos sus datos",
+          "en": "How we use your data"
+        },
+        {
+          "id": "proveedores-y-transferencias",
+          "es": "Proveedores y transferencias",
+          "en": "Service providers and transfers"
+        },
+        {
+          "id": "derechos-arco-y-revocacion-del-consentimiento",
+          "es": "Derechos ARCO y revocación del consentimiento",
+          "en": "ARCO rights and withdrawal of consent"
+        },
+        {
+          "id": "cookies-y-analitica",
+          "es": "Cookies y analítica",
+          "en": "Cookies and analytics"
+        },
+        {
+          "id": "cambios-a-este-aviso",
+          "es": "Cambios a este aviso",
+          "en": "Changes to this notice"
+        }
       ]
     }
   ]

@@ -6,6 +6,7 @@ import { telHref, whatsappHref } from "@/lib/contact";
 import { cn } from "@/lib/utils";
 import { m } from "@/paraglide/messages.js";
 import { Container } from "./container";
+import { LanguageSwitch } from "./language-switch";
 import { LogoCopy } from "./logo";
 import { NAV_LINKS } from "./nav-links";
 
@@ -19,7 +20,8 @@ const BLUE_LINK = cn(
 
 /**
  * The US footer, white on light: the logo and the site map on the left, the
- * contact block in brand blue on the right, then the privacy notice and the
+ * contact block in brand blue on the right, then the privacy notice, the
+ * same page in the other language (the header's switch, labeled) and the
  * copyright. `null` contact (no PUBLIC_CONTACT): no block.
  */
 export function Footer({
@@ -55,9 +57,12 @@ export function Footer({
       </Container>
       <div className="border-t">
         <Container className="flex flex-col gap-2 py-4 text-sm md:flex-row md:items-center md:justify-between">
-          <Link className={cn(BLUE_LINK, "-mx-3")} to="/aviso-de-privacidad">
-            {m.footer_privacy()}
-          </Link>
+          <div className="-mx-3 flex flex-wrap items-center gap-x-2">
+            <Link className={BLUE_LINK} to="/aviso-de-privacidad">
+              {m.footer_privacy()}
+            </Link>
+            <LanguageSwitch className={BLUE_LINK} withLabel />
+          </div>
           <p className="text-muted-foreground">
             <span suppressHydrationWarning>© {year}</span> {m.home_title()}.{" "}
             {m.footer_rights()}

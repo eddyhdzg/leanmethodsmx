@@ -46,7 +46,8 @@ interface PhotoBand {
 }
 
 /**
- * The `##` sections content/es/consultoria.md holds after the opening,
+ * The `##` sections content/{es,en}/consultoria.md hold after the opening
+ * (by their id in content/sources.json, the same in both languages),
  * each beside its photo, the side alternating. A section this list misses
  * still shows, as a plain band (OtherSections).
  */
@@ -151,7 +152,7 @@ function BandText({ blocks }: Readonly<{ blocks: Block[] }>) {
 /**
  * /consultoria in the US consulting page's order: the MX kayak photo, the
  * opening in two columns, the five methods, then each service beside its
- * photo. Every word comes from content/es/consultoria.md; text the layout
+ * photo. Every word comes from content/{es,en}/consultoria.md; text the layout
  * does not know shows plainly (ExtraLead, OtherSections). Alt text and the
  * method names follow the text's language, `page.locale`.
  */

@@ -103,7 +103,7 @@ function MethodSection({
  * acción."), the rest of the opening on navy, then the five steps of the
  * model, each beside its title and MX icon with its italic line as the
  * statement, on white and muted in turn, three with MX's diagrams. Every
- * word of content/es/planeacion-estrategica.md shows, in its order. Alt
+ * word of content/{es,en}/planeacion-estrategica.md shows, in its order. Alt
  * text follows the text's language.
  */
 export function PlanningPage({

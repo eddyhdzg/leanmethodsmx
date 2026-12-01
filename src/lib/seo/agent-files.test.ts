@@ -97,6 +97,23 @@ describe("llms.txt", () => {
     );
   });
 
+  it("sums the site up from the Spanish home and names English once it is on", () => {
+    const english: Page[] = [
+      {
+        ...homePage,
+        locale: "en",
+        title: "Every problem has a solution",
+        description: "Consulting and training.",
+      },
+      ...PAGES,
+    ];
+    expect(txt).toContain("Sitio en español de México (es-MX). Cada página");
+    const both = llmsTxt(english, preview);
+    expect(both).toMatch(LLMS_HEAD);
+    expect(both).toContain("también en inglés (en), bajo /en.");
+    expect(both).toContain("- [Every problem has a solution](");
+  });
+
   it("puts every page's Markdown in llms-full.txt", () => {
     const full = llmsFullTxt(PAGES, preview);
     expect(full).toContain("## Consultoría");

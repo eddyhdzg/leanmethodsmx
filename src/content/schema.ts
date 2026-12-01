@@ -75,14 +75,29 @@ export const ProgramSchema = ProgramFileSchema.extend({ summary: Text });
 /** A figure and its label, as a StatRow shows them: `10,521` Black Belts. */
 export const StatSchema = z.strictObject({ value: Text, label: Text });
 
-/** content/stats.json: a page's figures by page id, edited by hand. */
-export const StatsSchema = z.record(SlugSchema, z.array(StatSchema).min(1));
+/**
+ * content/stats.json: a page's figures by page id, edited by hand. Each
+ * label as the MX page prints it, and `en`, its English.
+ */
+export const StatsSchema = z.record(
+  SlugSchema,
+  z.array(StatSchema.extend({ en: Text })).min(1)
+);
+
+/**
+ * content/en/programs.json: each program's English name, by slug.
+ * content/programs.json comes from the Sheet, in Spanish only.
+ */
+export const ProgramNamesSchema = z.record(SlugSchema, Text);
 
 /**
  * content/program-matrix.json: which phases of which level each program
  * covers, drawn as a table on /entrenamiento and ¿Qué programa elegir? (the
  * MX `programas.jpg`, 2025). `labels` are its column headers, as the MX
- * table prints them; `all` is every phase of that level.
+ * table prints them (the belts' names, the same in English); `all` is every
+ * phase of that level. `en` names the levels (by id) and the phases (in
+ * their order) in English; a page gets the table in its own language
+ * (load.ts), without `en`.
  */
 export const ProgramMatrixSchema = z
   .strictObject({
@@ -94,6 +109,10 @@ export const ProgramMatrixSchema = z
       SlugSchema,
       z.record(SlugSchema, z.union([z.literal("all"), z.array(Text).min(1)]))
     ),
+    en: z.strictObject({
+      levels: z.record(SlugSchema, Text),
+      phases: z.array(Text),
+    }),
   })
   .superRefine((matrix, context) => {
     const programs = new Set(matrix.programs);
@@ -107,6 +126,24 @@ export const ProgramMatrixSchema = z
           path: ["labels", slug],
         });
       }
+    }
+    const english = Object.keys(matrix.en.levels);
+    if (
+      english.length !== levels.size ||
+      english.some((id) => !levels.has(id))
+    ) {
+      context.addIssue({
+        code: "custom",
+        message: `name each level once in English: ${[...levels].join(", ")}`,
+        path: ["en", "levels"],
+      });
+    }
+    if (matrix.en.phases.length !== matrix.phases.length) {
+      context.addIssue({
+        code: "custom",
+        message: `name the ${matrix.phases.length} phases in English, in their order`,
+        path: ["en", "phases"],
+      });
     }
     for (const [slug, cover] of Object.entries(matrix.covers)) {
       if (!programs.has(slug)) {
@@ -205,6 +242,17 @@ export const ContactSchema = z.object({
   }),
 });
 
+/**
+ * A `##` section a page must have: its heading in each language, and `id`,
+ * its anchor in both (`#nuestras-raices` on /quienes-somos and on
+ * /en/about), so the layouts find it and the language switch keeps it.
+ */
+const SectionSchema = z.strictObject({
+  id: SlugSchema,
+  es: Text,
+  en: Text,
+});
+
 /** A Google Docs or Sheets id, as in its URL. */
 const GoogleId = z.string().regex(/^[\w-]{20,}$/u);
 
@@ -224,8 +272,8 @@ export const SourcesSchema = z.strictObject({
       z.strictObject({
         id: SlugSchema,
         path: PathSchema,
-        /** The `##` headings the page (and its Doc) must have. */
-        sections: z.array(Text),
+        /** The `##` sections the page (and its Doc) must have. */
+        sections: z.array(SectionSchema),
       })
     )
     .min(1),
@@ -237,7 +285,10 @@ export type Page = z.infer<typeof PageSchema>;
 export type ProgramFile = z.infer<typeof ProgramFileSchema>;
 export type Program = z.infer<typeof ProgramSchema>;
 export type Stat = z.infer<typeof StatSchema>;
-export type ProgramMatrix = z.infer<typeof ProgramMatrixSchema>;
+/** content/program-matrix.json as the file holds it, `en` included. */
+export type ProgramMatrixFile = z.infer<typeof ProgramMatrixSchema>;
+/** The table as a page draws it: its levels and phases in one language. */
+export type ProgramMatrix = Omit<ProgramMatrixFile, "en">;
 export type FixSet = z.infer<typeof FixSetSchema>;
 export type Cohort = z.infer<typeof CohortSchema>;
 export type Testimonial = z.infer<typeof TestimonialSchema>;

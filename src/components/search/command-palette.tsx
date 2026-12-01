@@ -235,8 +235,11 @@ export function CommandPalette({
         hint: m.language_switch(),
         Icon: LanguagesIcon,
         // A full load, as the language switch does: the locale is the URL's.
+        // The section's anchor is the same in both languages: it goes along.
         run: () =>
-          window.location.assign(localizeHref(pathname, { locale: other })),
+          window.location.assign(
+            `${localizeHref(pathname, { locale: other })}${window.location.hash}`
+          ),
         title: m.search_action_language(),
         value: "action-language",
       }

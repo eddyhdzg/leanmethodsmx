@@ -16,6 +16,7 @@ import type {
   Program,
   ProgramFile,
   ProgramMatrix,
+  ProgramMatrixFile,
   Sources,
   Stat,
   Testimonial,
@@ -23,9 +24,11 @@ import type {
 import {
   CohortSchema,
   FixSetSchema,
+  LocaleSchema,
   PageSchema,
   ProgramFileSchema,
   ProgramMatrixSchema,
+  ProgramNamesSchema,
   SourcesSchema,
   StatsSchema,
   TestimonialSchema,
@@ -51,16 +54,32 @@ export interface PageContent extends Page {
   blocks: Block[];
 }
 
-export interface Content {
-  cohorts: Cohort[];
+/** What a page shows in its own language beyond its text. */
+export interface Localized {
   /** The program matrix (content/program-matrix.json). */
   matrix: ProgramMatrix;
-  pages: PageContent[];
+  /** Each with its name and its page's first sentence in this language. */
   programs: Program[];
-  sources: Sources;
   /** Each page's figures by page id (content/stats.json). */
   stats: Record<string, Stat[]>;
+}
+
+/**
+ * Everything `content/` holds. The lists of `Localized` are Spanish here,
+ * the base locale's, and English under `en`: `localized()` picks a page's.
+ */
+export interface Content extends Localized {
+  cohorts: Cohort[];
+  en: Localized;
+  /** Every page in both languages: content/es and content/en. */
+  pages: PageContent[];
+  sources: Sources;
   testimonials: Testimonial[];
+}
+
+/** The lists in `locale`. */
+export function localized(content: Content, locale: Locale): Localized {
+  return locale === "en" ? content.en : content;
 }
 
 export class ContentError extends Error {
@@ -150,11 +169,7 @@ function sameHeading(a: string, b: string): boolean {
   return fold(a) === fold(b);
 }
 
-interface PageSource {
-  id: string;
-  path: string;
-  sections: string[];
-}
+type PageSource = Sources["pages"][number];
 
 function splitFrontMatter(file: string, raw: string, problems: string[]) {
   const match = FRONT_MATTER.exec(raw.replaceAll("\r\n", "\n"));
@@ -237,6 +252,7 @@ function checkBody(
   file: string,
   blocks: Block[],
   source: PageSource,
+  locale: Locale,
   knownPaths: Set<string>,
   problems: string[]
 ) {
@@ -247,9 +263,17 @@ function checkBody(
   }
   const titles = sectionTitles(blocks);
   for (const section of source.sections) {
-    if (!titles.some((title) => sameHeading(title, section))) {
-      problems.push(`${file}: missing the section heading "## ${section}"`);
+    if (!titles.some((title) => sameHeading(title, section[locale]))) {
+      problems.push(
+        `${file}: missing the section heading "## ${section[locale]}"`
+      );
     }
+  }
+  const ids = blocks.flatMap((block) =>
+    block.type === "heading" ? [block.id] : []
+  );
+  for (const id of new Set(duplicates(ids))) {
+    problems.push(`${file}: two headings share the anchor #${id}`);
   }
   for (const href of linkTargets(blocks)) {
     const path = href.split("#")[0] ?? "";
@@ -257,6 +281,25 @@ function checkBody(
       problems.push(`${file}: link to "${href}", which is not a page`);
     }
   }
+}
+
+/**
+ * The blocks with each fixed section's heading anchored at its `id`, the
+ * same in both languages, not at its words' slug: `## Our roots` is
+ * `#nuestras-raices`, as `## Nuestras raíces` is.
+ */
+function withAnchors(
+  blocks: Block[],
+  source: PageSource,
+  locale: Locale
+): Block[] {
+  return blocks.map((block) => {
+    const section =
+      block.type === "heading" && block.depth === 2
+        ? source.sections.find((s) => sameHeading(block.text, s[locale]))
+        : undefined;
+    return section ? { ...block, id: section.id } : block;
+  });
 }
 
 function parsePage(
@@ -271,7 +314,9 @@ function parsePage(
   if (!split) {
     return null;
   }
-  const { blocks, issues } = parseMarkdown(split.body, split.bodyLine);
+  const parsed = parseMarkdown(split.body, split.bodyLine);
+  const { issues } = parsed;
+  const blocks = withAnchors(parsed.blocks, source, locale);
   for (const issue of issues) {
     problems.push(`${file}:${issue.line}: ${issue.message}`);
   }
@@ -291,7 +336,7 @@ function parsePage(
     problems.push(...zodProblems(file, page.error));
     return null;
   }
-  checkBody(file, blocks, source, knownPaths, problems);
+  checkBody(file, blocks, source, locale, knownPaths, problems);
   return { ...page.data, blocks };
 }
 
@@ -300,9 +345,10 @@ function duplicates(values: string[]): string[] {
 }
 
 /**
- * sources.json against itself and content/es: each page listed once, with
- * its Spanish file and a `docs` key. The key is required even while the Doc
- * does not exist (null), so /admin lists every page's Doc.
+ * sources.json against itself and the pages: each page listed once, with
+ * its Spanish and English files and a `docs` key. The key is required even
+ * while the Doc does not exist (null), so /admin lists every page's Doc.
+ * An English page is never left to fall back to Spanish.
  */
 function checkSources(
   files: ContentFiles,
@@ -330,10 +376,11 @@ function checkSources(
     }
   }
   for (const page of sources.pages) {
-    if (files[`content/es/${page.id}.md`] === undefined) {
-      problems.push(
-        `content/es/${page.id}.md: missing (listed in content/sources.json)`
-      );
+    for (const locale of LocaleSchema.options) {
+      const file = `content/${locale}/${page.id}.md`;
+      if (files[file] === undefined) {
+        problems.push(`${file}: missing (listed in content/sources.json)`);
+      }
     }
   }
 }
@@ -363,7 +410,11 @@ function parsePages(
       pages.push(page);
     }
   }
-  return pages;
+  // Spanish first, in file order, then English: content/en sorts before
+  // content/es, and the base locale leads the agent files and the sitemap.
+  return pages.sort(
+    (a, b) => Number(a.locale === "en") - Number(b.locale === "en")
+  );
 }
 
 function checkReferences(
@@ -455,17 +506,22 @@ function textBlocks(blocks: Block[]): Inline[][] {
 const SENTENCE_END = /(?<=[.!?])\s+(?=[¿¡A-ZÁÉÍÓÚÑ])/u;
 
 /**
- * A program's summary: the first sentence of its page's first paragraph or
- * bullet without a link (Upgrade's first paragraph links its accreditors),
- * so the cards always say what the page does.
+ * The programs in `locale`: in English each takes its English name, and
+ * each its summary, the first sentence of its page in that language: its
+ * first paragraph or bullet without a link (Upgrade's first paragraph links
+ * its accreditors), so the cards always say what the page does.
  */
 function withSummaries(
   programs: ProgramFile[],
   pages: PageContent[],
+  locale: Locale,
+  names: Record<string, string>,
   problems: string[]
 ): Program[] {
   return programs.flatMap((program) => {
-    const page = pages.find((p) => p.id === program.slug && p.locale === "es");
+    const page = pages.find(
+      (p) => p.id === program.slug && p.locale === locale
+    );
     const words = textBlocks(page?.blocks ?? []).find(
       (nodes) => !hasLink(nodes)
     );
@@ -474,23 +530,96 @@ function withSummaries(
       .split(SENTENCE_END);
     if (!sentence) {
       problems.push(
-        `content/es/${program.slug}.md: needs a paragraph or bullet without a link, the program's summary`
+        `content/${locale}/${program.slug}.md: needs a paragraph or bullet without a link, the program's summary`
       );
       return [];
     }
-    return [{ ...program, summary: sentence }];
+    const name = locale === "en" ? names[program.slug] : program.name;
+    return [{ ...program, name: name ?? program.name, summary: sentence }];
   });
 }
 
-/** The matrix's and the figures' page and program references. */
+/**
+ * The table in `locale`: in English its levels' and phases' English names
+ * (the schema checked there is one for each), and no `en`.
+ */
+function matrixIn(file: ProgramMatrixFile, locale: Locale): ProgramMatrix {
+  const { en, ...matrix } = file;
+  if (locale === "es") {
+    return matrix;
+  }
+  const names = new Map(
+    matrix.phases.map((phase, index) => [phase, en.phases[index] ?? phase])
+  );
+  const english = (phase: string) => names.get(phase) ?? phase;
+  const covers = Object.fromEntries(
+    Object.entries(matrix.covers).map(([slug, cover]) => [
+      slug,
+      Object.fromEntries(
+        Object.entries(cover).map(([level, covered]) => [
+          level,
+          covered === "all" ? covered : covered.map(english),
+        ])
+      ),
+    ])
+  );
+  return {
+    ...matrix,
+    levels: matrix.levels.map((level) => ({
+      id: level.id,
+      label: en.levels[level.id] ?? level.label,
+    })),
+    phases: matrix.phases.map(english),
+    covers,
+  };
+}
+
+type StatsFile = Record<string, (Stat & { en: string })[]>;
+
+/** The figures with their labels in `locale`. */
+function statsIn(file: StatsFile, locale: Locale): Record<string, Stat[]> {
+  return Object.fromEntries(
+    Object.entries(file).map(([id, stats]) => [
+      id,
+      stats.map(({ value, label, en }) => ({
+        value,
+        label: locale === "en" ? en : label,
+      })),
+    ])
+  );
+}
+
+/** Each program's English name, no more, no fewer. */
+function checkNames(
+  names: Record<string, string>,
+  slugs: Set<string>,
+  problems: string[]
+) {
+  const file = "content/en/programs.json";
+  for (const slug of slugs) {
+    if (names[slug] === undefined) {
+      problems.push(`${file}: no English name for "${slug}"`);
+    }
+  }
+  for (const slug of Object.keys(names).filter((s) => !slugs.has(s))) {
+    problems.push(`${file} ${slug}: not in content/programs.json`);
+  }
+}
+
+/** The matrix's, the figures' and the names' page and program references. */
 function checkData(
-  matrix: ProgramMatrix,
-  stats: Record<string, Stat[]>,
+  { matrix, stats, names }: Pick<Data, "matrix" | "stats" | "names">,
   programs: ProgramFile[],
   sources: Sources,
   problems: string[]
 ) {
   const slugs = new Set(programs.map((program) => program.slug));
+  if (names) {
+    checkNames(names, slugs, problems);
+  }
+  if (!(matrix && stats)) {
+    return;
+  }
   for (const slug of matrix.programs.filter((s) => !slugs.has(s))) {
     problems.push(
       `content/program-matrix.json programs: "${slug}" is not in content/programs.json`
@@ -516,6 +645,7 @@ function parseData(files: ContentFiles, problems: string[]) {
       json("content/testimonials.json", TestimonialSchema.array()) ?? [],
     stats: json("content/stats.json", StatsSchema),
     matrix: json("content/program-matrix.json", ProgramMatrixSchema),
+    names: json("content/en/programs.json", ProgramNamesSchema),
   };
 }
 
@@ -526,18 +656,16 @@ type Data = ReturnType<typeof parseData>;
  * one problem, not one per row that points at it. The Sheet's free text
  * too: a pasted number would be committed.
  */
-function crossCheck(
-  { sources, programs, cohorts, testimonials, stats, matrix }: Data,
-  problems: string[]
-) {
+function crossCheck(data: Data, problems: string[]) {
+  const { sources, programs, cohorts, testimonials } = data;
   checkRows("content/testimonials.json", testimonials, problems);
   checkRows("content/programs.json", programs ?? [], problems);
   checkRows("content/cohorts.json", cohorts ?? [], problems);
   if (programs && cohorts) {
     checkReferences(programs, cohorts, problems);
   }
-  if (programs && sources && stats && matrix) {
-    checkData(matrix, stats, programs, sources, problems);
+  if (programs && sources) {
+    checkData(data, programs, sources, problems);
   }
 }
 
@@ -545,17 +673,21 @@ function crossCheck(
 export function loadContent(files: ContentFiles): Content {
   const problems: string[] = [];
   const data = parseData(files, problems);
-  const { sources, programs, cohorts, testimonials, stats, matrix } = data;
+  const { sources, programs, cohorts, testimonials, stats, matrix, names } =
+    data;
   const pages = sources
     ? parsePages(applyFixes(files, problems), sources, problems)
     : [];
   crossCheck(data, problems);
   // Without sources.json no page parsed: one problem, not one per program.
-  const summarized = sources
-    ? withSummaries(programs ?? [], pages, problems)
-    : [];
+  const summaries = (locale: Locale) =>
+    sources
+      ? withSummaries(programs ?? [], pages, locale, names ?? {}, problems)
+      : [];
+  const spanish = summaries("es");
+  const english = summaries("en");
   if (
-    !(sources && programs && cohorts && stats && matrix) ||
+    !(sources && programs && cohorts && stats && matrix && names) ||
     problems.length > 0
   ) {
     throw new ContentError(problems);
@@ -563,10 +695,15 @@ export function loadContent(files: ContentFiles): Content {
   return {
     sources,
     pages,
-    programs: summarized,
+    programs: spanish,
     cohorts,
     testimonials,
-    stats,
-    matrix,
+    stats: statsIn(stats, "es"),
+    matrix: matrixIn(matrix, "es"),
+    en: {
+      programs: english,
+      stats: statsIn(stats, "en"),
+      matrix: matrixIn(matrix, "en"),
+    },
   };
 }

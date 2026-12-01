@@ -92,7 +92,9 @@ jobs:
       # off. The lead inboxes reach production builds only.
       VITE_TURNSTILE_SITE_KEY: ${{ vars.TURNSTILE_SITE_KEY }}
       CF_SEND_EMAIL: ${{ vars.CF_SEND_EMAIL }}
-      FEATURE_EN: ${{ vars.FEATURE_EN }}
+      # English is on (M3), written here so a missing variable can never
+      # ship the Spanish site alone.
+      FEATURE_EN: "true"
       LEAD_RECIPIENT: ${{ vars.LEAD_RECIPIENT }}
       LEAD_BCC: ${{ vars.LEAD_BCC }}
       # Public contact details for JSON-LD and the contact page.
@@ -222,7 +224,7 @@ jobs:
         timeout-minutes: 5
         env:
           SMOKE_DEPLOY_ENV: production
-          SMOKE_FEATURE_EN: ${{ vars.FEATURE_EN }}
+          SMOKE_FEATURE_EN: "true"
         run: node scripts/smoke.mjs "$SITE_URL"
 
       - name: Shift 10 percent
@@ -244,7 +246,7 @@ jobs:
         env:
           SMOKE_VERSION_ID: ${{ steps.upload.outputs.version }}
           SMOKE_DEPLOY_ENV: production
-          SMOKE_FEATURE_EN: ${{ vars.FEATURE_EN }}
+          SMOKE_FEATURE_EN: "true"
         run: node scripts/smoke.mjs "$SITE_URL"
 
       - name: Shift 100 percent

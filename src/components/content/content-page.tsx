@@ -8,7 +8,7 @@ import { Markdown } from "./markdown";
 /**
  * A content page: its title in the hero (with what the route puts there,
  * `lead`), its Markdown, then the route's own blocks. `lang` names the
- * text's language, Spanish on an English page until its translation exists.
+ * text's language.
  */
 export function ContentPage({
   children,

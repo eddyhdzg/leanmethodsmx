@@ -2,7 +2,7 @@ import "@tanstack/react-start/server-only";
 import { notFound } from "@tanstack/react-router";
 import { upcomingCohorts } from "./cohort";
 import type { Content, PageContent } from "./load";
-import { loadContent } from "./load";
+import { loadContent, localized } from "./load";
 import type {
   Cohort,
   Locale,
@@ -70,17 +70,17 @@ export function contentPages(): PageContent[] {
   return content.pages;
 }
 
-/** Which phases each program covers (content/program-matrix.json). */
-export function programMatrix(): ProgramMatrix {
-  return content.matrix;
+/**
+ * Which phases each program covers (content/program-matrix.json), its
+ * levels and phases in `locale`.
+ */
+export function programMatrix(locale: Locale): ProgramMatrix {
+  return localized(content, locale).matrix;
 }
 
-/** The first page that matches, in `locale` or else in Spanish. */
+/** The first page that matches, in `locale`. Every page has both. */
 function inLocale(match: (page: PageContent) => boolean, locale: Locale) {
-  return (
-    content.pages.find((p) => match(p) && p.locale === locale) ??
-    content.pages.find((p) => match(p) && p.locale === "es")
-  );
+  return content.pages.find((p) => match(p) && p.locale === locale);
 }
 
 /** `/entrenamiento/green-belt` is under the `/entrenamiento` page. */
@@ -124,9 +124,10 @@ function shown({
 }
 
 /**
- * The page in `locale`, or its Spanish text while the translation does not
- * exist (the page marks it `lang="es-MX"`), with the `parts` its route asked
- * for (`pickLists`). Cohorts are the ones still upcoming on `now`.
+ * The page in `locale`, its figures, program names and summaries and the
+ * table in that language too (the loader fails a page with no English
+ * twin, so English never falls back to Spanish), with the `parts` its route
+ * asked for (`pickLists`). Cohorts are the ones still upcoming on `now`.
  */
 export function pageData(
   id: string,
@@ -139,15 +140,16 @@ export function pageData(
     // An id no route uses (anyone can call the server function): a 404.
     throw notFound();
   }
+  const { matrix, programs, stats } = localized(content, locale);
   return {
     page: shown(page),
-    stats: content.stats[page.id] ?? [],
+    stats: stats[page.id] ?? [],
     trail: trail(page.path, locale),
     ...pickLists(
       {
         cohorts: upcomingCohorts(content.cohorts, now),
-        matrix: content.matrix,
-        programs: content.programs,
+        matrix,
+        programs,
         testimonials: content.testimonials,
       },
       parts

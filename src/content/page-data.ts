@@ -11,7 +11,7 @@ import type { getPageData } from "./fetch-page";
 export type LoadedPage = Awaited<ReturnType<typeof getPageData>>;
 
 /**
- * A route's loader: the page `id` (its content/es/<id>.md) in this locale,
+ * A route's loader: the page `id` (its content/<locale>/<id>.md) in this locale,
  * and the site-wide lists its page draws (`parts`): the others come empty,
  * as every prerendered page carries its data a second time, for hydration.
  * A prerendered page hydrates from the data in its own HTML and never runs

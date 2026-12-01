@@ -17,6 +17,8 @@ import { TrainingPage } from "./training-page";
 const html = (node: React.ReactNode) => renderToStaticMarkup(node);
 
 const DL_CLASS = /^<dl class="(?<names>[^"]*)"/u;
+/** A testimonial's card, marked as the Sheet's Spanish. */
+const SPANISH_FIGURE = /<figure class="[^"]*" lang="es-MX">/u;
 /** A fact's row: a div spanning both columns, on the list's own grid. */
 const SUBGRID_ROW = /<div class="[^"]*\bgrid-cols-subgrid\b[^"]*"><dt/gu;
 
@@ -63,6 +65,18 @@ describe("UpcomingCohorts", () => {
     expect(out).toContain("En línea");
     expect(out).toContain('href="/entrenamiento/green-belt"');
     expect(out).not.toContain("contáctanos");
+  });
+
+  it("marks the Sheet's own words as Spanish, on English pages too", () => {
+    const out = html(
+      <UpcomingCohorts
+        cohorts={[{ ...cohort, format: "Abierto al público" }]}
+        programs={[greenBelt]}
+      />
+    );
+    expect(out).toContain(
+      'En línea<span lang="es-MX"> · Abierto al público</span>'
+    );
   });
 });
 
@@ -187,6 +201,12 @@ describe("Testimonials", () => {
   it("renders nothing, not even a heading, without approved rows", () => {
     expect(html(<Testimonials items={[]} />)).toBe("");
     expect(html(<Testimonials items={[]} limit={3} more />)).toBe("");
+  });
+
+  it("marks each quote as Spanish, as the Sheet writes it", () => {
+    const out = html(<Testimonials items={[testimonial]} />);
+    expect(out).toContain('<figure class="');
+    expect(out).toMatch(SPANISH_FIGURE);
   });
 
   it("anchors the full section at #casos-de-exito", () => {

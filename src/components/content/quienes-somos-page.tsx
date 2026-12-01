@@ -57,7 +57,8 @@ const Testimonials = testimonialsBlock();
 const ON_BAND = "[&_a]:text-inherit";
 
 /**
- * The `##` sections content/es/quienes-somos.md holds, by heading id. A
+ * The `##` sections content/{es,en}/quienes-somos.md hold, by their id in
+ * content/sources.json, the same in both languages. A
  * section this list misses still shows, as a plain band (OtherSections).
  */
 const ROOTS = "nuestras-raices";
@@ -248,10 +249,9 @@ function DirectorMessage({
  * /quienes-somos as both sites lay it out: the climber, the roots in two
  * columns, the figures, the three steps over the beach band, the
  * principles on navy, the map, the director's letter, then the clients.
- * Every word comes from content/es/quienes-somos.md, in its order; text
+ * Every word comes from content/{es,en}/quienes-somos.md, in its order; text
  * the layout does not know shows plainly (ExtraLead, OtherSections). The
- * photos' alt text follows the text's language, `page.locale`: Spanish
- * while /en shows the Spanish page.
+ * photos' alt text follows the text's language, `page.locale`.
  */
 export function QuienesSomosPage({
   data,

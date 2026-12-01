@@ -31,5 +31,9 @@
     "green-belt": { "basico": "all" },
     "upgrade-black-belt": { "avanzado": "all" },
     "black-belt": { "basico": "all", "avanzado": "all" }
+  },
+  "en": {
+    "levels": { "basico": "Basic", "avanzado": "Advanced" },
+    "phases": ["Definition", "Lean", "Measure", "Analyze", "Improve", "Control"]
   }
 }

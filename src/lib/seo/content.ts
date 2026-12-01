@@ -3,6 +3,7 @@ import { MATRIX_PAGES, matrixMarkdown } from "@/content/program-matrix";
 import type { Page } from "@/content/schema";
 import { isLocaleEnabled } from "@/lib/i18n";
 import { m } from "@/paraglide/messages.js";
+import { localizedPath } from "./site";
 
 /**
  * The pages the agent files and the sitemap list: `content/` as the build
@@ -10,18 +11,37 @@ import { m } from "@/paraglide/messages.js";
  * parses with Zod, which must stay out of the client bundle.
  */
 
+/** A link to a page of this site in Markdown: `](/entrenamiento#x)`. */
+const SITE_LINK = /\]\((?<href>\/[^\s)]*)\)/gu;
+
 /**
- * A page's text as agents read it: its Markdown, then, on a page that
- * draws the program table, that table as GFM (the Markdown subset has no
- * tables, so it is written from content/program-matrix.json, not a Doc).
+ * The text names its links by their Spanish paths (the loader checks
+ * them), which the HTML puts in the page's language as it renders
+ * (markdown.tsx). Agents read the Markdown: an English twin links
+ * `/en/training`, not `/entrenamiento`. Anchors are the same in both.
  */
-function forAgents(page: Page): Page {
+function withLocalLinks(page: Page): Page {
+  const body = page.body.replace(
+    SITE_LINK,
+    (_link, href: string) => `](${localizedPath(href, page.locale)})`
+  );
+  return { ...page, body };
+}
+
+/**
+ * A page's text as agents read it: its Markdown, its links in its own
+ * language, then, on a page that draws the program table, that table as
+ * GFM (the Markdown subset has no tables, so it is written from
+ * content/program-matrix.json, not a Doc).
+ */
+function forAgents(source: Page): Page {
+  const page = withLocalLinks(source);
   if (!MATRIX_PAGES.has(page.id)) {
     return page;
   }
   const locale = { locale: page.locale };
   const table = matrixMarkdown(
-    programMatrix(),
+    programMatrix(page.locale),
     m.matrix_caption({}, locale),
     {
       covered: m.matrix_included({}, locale),
