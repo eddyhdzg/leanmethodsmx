@@ -334,10 +334,10 @@ describe("method icons", () => {
     expect(disc).toContain('loading="lazy"');
     expect(disc).toContain('width="1280"');
     expect(disc).toContain('height="720"');
-    // The four MX discs come with opaque white corners.
-    expect(classesOf(disc, "img")).toContain("rounded-full");
+    // The four MX discs come with opaque white corners and rim.
+    expect(classesOf(disc, "img")).toContain("[clip-path:circle(48%)]");
     const arrow = html(<MethodIcon icon={{ disc: false, source: PHOTO }} />);
-    expect(classesOf(arrow, "img")).not.toContain("rounded-full");
+    expect(classesOf(arrow, "img")).not.toContain("[clip-path:circle(48%)]");
   });
 
   it("name the five MX methods, the arrow the only one not a disc", () => {

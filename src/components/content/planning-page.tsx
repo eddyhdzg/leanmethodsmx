@@ -73,6 +73,10 @@ function MethodSection({
         >
           <ZoomableImage
             alt={diagram.alt({}, { locale })}
+            // These draw to their corners (the triangle's caption, the
+            // X-Matrix's legend): the zoom badge sits in a strip under
+            // the drawing instead of on it.
+            className="pb-12"
             full={{
               src: diagram.source.img.src,
               width: diagram.source.img.w,
@@ -82,7 +86,8 @@ function MethodSection({
             source={diagram.source}
           />
           {diagram.caption ? (
-            <figcaption className="mt-2 text-sm italic" lang="en">
+            // Up in the badge's strip, on its left.
+            <figcaption className="-mt-9 pr-14 text-sm italic" lang="en">
               {diagram.caption({}, { locale })}
             </figcaption>
           ) : null}

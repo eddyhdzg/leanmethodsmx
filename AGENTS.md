@@ -200,9 +200,9 @@ Git and PRs:
   a dynamic `import()`: the server function (`loadPage`), the palette, the
   mobile menu, the lead form (`src/components/lazy-lead-form.tsx`, a
   screen before it scrolls into view), the program table and the
-  lightbox. Artwork stays out of JS: the method icons are lazy images,
-  MX's files (inlined, the US SVG paths were 8 KiB gzip on
-  /consultoria). A hero's file names do ride in the first chunk: the
+  lightbox. Artwork stays out of JS: the method icons are MX's image
+  files (the US ones, inlined as SVG paths, were 8 KiB gzip of
+  /consultoria's JS). A hero's file names do ride in the first chunk: the
   route that preloads a hero holds its sets, and route definitions share
   that chunk (the seven training heroes' names are 0.6 KiB of it).
 - A plain `lazy()` block suspends during the prerender too: React streams it
@@ -224,11 +224,13 @@ Git and PRs:
   over HTTP/1.1's six connections in ci.yml's local run (the preview's run
   in pr-preview.yml is HTTP/2, one connection). So a photo hero is
   preloaded through `pageHead(data, { hero })` with a light phone set
-  (`src/lib/hero-photo.ts`), and nothing else loads early: the method
-  icons are lazy images of 2 KB at most (on a phone, /consultoria's row
-  and Planeación's first icons start as the hero paints and finish after
-  it), and the accent italic (Newsreader) waits until the hero has
-  painted (`src/lib/accent-font.ts`). Keep the
+  (`src/lib/hero-photo.ts`), and the accent italic (Newsreader) waits
+  until the hero has painted (`src/lib/accent-font.ts`). Two pages pay a
+  little: a phone's first screen reaches the method icons, lazy images
+  of 0.7 to 2 KB, so in Lighthouse's run /consultoria's five and
+  Planeación's first three finish before the hero paints, with the 1 KiB
+  chunk that lists them (`methods`, and on Planeación the lightbox
+  trigger's); both still score 0.98. Keep the
   HTML inside that first window, gzipped and with its headers, where a
   page's words allow: past it, a page pays another round trip before its
   stylesheet starts (Entrenamiento was 15.7 KB). Three pages are still one
