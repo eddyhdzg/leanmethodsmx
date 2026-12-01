@@ -25,6 +25,9 @@ const LOGO_IN_FOOTER = /<footer.*?<svg[^>]*role="img"/u;
 /** The language switch while English is off: a muted, inert button. */
 const LANGUAGE_SOON =
   /<button aria-disabled="true" aria-label="EN, English, coming soon"[^>]*>EN<\/button>/u;
+/** The footer's switch, labeled, while English is off (the unit tests). */
+const FOOTER_LANGUAGE_SOON =
+  /<button aria-disabled="true" aria-label="English, coming soon"[^>]*>English<\/button>/u;
 /** Any link to an English page. */
 const EN_HREF = /href="\/en(?:\/|")/u;
 /** The prerendered hamburger is off: no handler would hear a tap yet. */
@@ -158,5 +161,20 @@ describe("Footer", () => {
       out.indexOf("Todos los derechos reservados.")
     );
     expect(out).not.toContain("mailto:");
+  });
+
+  it("puts the language switch, labeled, beside the privacy notice", async () => {
+    const out = await renderAt("/", <Footer contact={null} />);
+    const control = FOOTER_LANGUAGE_SOON.exec(out)?.[0] ?? "";
+    // Muted while English is off, though the footer's links are blue.
+    expect(control).toContain("text-muted-foreground");
+    expect(control).not.toContain("text-ink ");
+    expect(out.indexOf('href="/aviso-de-privacidad"')).toBeLessThan(
+      out.indexOf(control)
+    );
+    expect(out.indexOf(control)).toBeLessThan(
+      out.indexOf("Todos los derechos reservados.")
+    );
+    expect(out).not.toMatch(EN_HREF);
   });
 });
