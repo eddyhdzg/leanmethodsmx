@@ -39,15 +39,13 @@ export function OverlapCards({
   return (
     <section className="relative isolate pb-16 md:pb-24">
       <div className="absolute inset-x-0 top-24 bottom-0 -z-10 md:top-32">
+        {/* On dark, no veil: the cards carry the text, so the photo only
+            brightens a little, as the heroes' and bands' do. */}
         <ResponsiveImage
           alt=""
-          className="absolute inset-0 size-full object-cover"
+          className="absolute inset-0 size-full object-cover dark:brightness-[1.08]"
           sizes="100vw"
           source={image}
-        />
-        <div
-          aria-hidden="true"
-          className="dark:bg-overlay/50 absolute inset-0"
         />
       </div>
       <Container>

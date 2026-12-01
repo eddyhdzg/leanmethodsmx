@@ -49,8 +49,12 @@ const testimonialsBlock = createIsomorphicFn()
   );
 const Testimonials = testimonialsBlock();
 
-/** Links in white text, on navy or on a photo's veil. */
-const ON_BAND = "[&_a]:text-band-foreground";
+/**
+ * Links in the band's own text color, in both themes: on dark that is
+ * #e6eef4 on a navy band (a card there) and white on the photo, where
+ * #e6eef4 would read about 4.3:1 at the lead's lightest spot.
+ */
+const ON_BAND = "[&_a]:text-inherit";
 
 /**
  * The `##` sections content/es/quienes-somos.md holds, by heading id. A
