@@ -6,7 +6,7 @@ import { telHref, whatsappHref } from "@/lib/contact";
 import { cn } from "@/lib/utils";
 import { m } from "@/paraglide/messages.js";
 import { Container } from "./container";
-import { Logo } from "./logo";
+import { LogoCopy } from "./logo";
 import { NAV_LINKS } from "./nav-links";
 
 const LINK =
@@ -37,7 +37,7 @@ export function Footer({
             className="focus-visible:ring-ring flex min-h-11 self-start rounded-md focus-visible:ring-3 focus-visible:outline-hidden"
             to="/"
           >
-            <Logo className="h-auto w-40" />
+            <LogoCopy className="h-auto w-40" />
           </Link>
           <nav aria-label={m.footer_nav_label()}>
             <ul className="-mx-3 flex flex-wrap">

@@ -13,7 +13,7 @@ import type { HeroPhoto } from "@/lib/hero-photo";
 const HERO: HeroPhoto = { phone, wide };
 
 export const Route = createFileRoute("/entrenamiento/calendario")({
-  loader: () => loadPage("calendario"),
+  loader: () => loadPage("calendario", ["cohorts", "programs"]),
   head: ({ loaderData }) => pageHead(loaderData, { events: true, hero: HERO }),
   component: Calendario,
 });

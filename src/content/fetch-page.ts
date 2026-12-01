@@ -12,8 +12,18 @@ import { LocaleSchema, SlugSchema } from "./schema";
  */
 export const getPageData = createServerFn({ method: "GET" })
   // Inline, so the client build drops it with the rest of the validator.
-  .validator(z.object({ id: SlugSchema, locale: LocaleSchema }))
+  .validator(
+    z.object({
+      id: SlugSchema,
+      locale: LocaleSchema,
+      // Absent from a tab that loaded before routes named their lists: it
+      // gets every list, the shape its page code expects.
+      parts: z
+        .array(z.enum(["cohorts", "matrix", "programs", "testimonials"]))
+        .optional(),
+    })
+  )
   .handler(async ({ data }) => {
     const { pageData } = await import("./bundled");
-    return pageData(data.id, data.locale, new Date());
+    return pageData(data.id, data.locale, new Date(), data.parts);
   });

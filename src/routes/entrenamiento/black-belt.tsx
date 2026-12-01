@@ -10,7 +10,7 @@ import type { HeroPhoto } from "@/lib/hero-photo";
 const HERO: HeroPhoto = { phone, wide };
 
 export const Route = createFileRoute("/entrenamiento/black-belt")({
-  loader: () => loadPage("black-belt"),
+  loader: () => loadPage("black-belt", ["cohorts", "programs"]),
   head: ({ loaderData }) =>
     pageHead(loaderData, { course: "black-belt", hero: HERO }),
   component: BlackBelt,

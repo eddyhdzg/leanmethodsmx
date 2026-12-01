@@ -364,18 +364,20 @@ export function TrainingPage({
         <MoreSections
           sections={sections.filter((s) => !LAID_OUT.has(s.heading.id))}
         />
-        <div className="py-16 md:py-24">
-          <Container>
-            <LazyProgramMatrixBlock locale={locale} matrix={matrix}>
-              <a
-                className={TEXT_LINK}
-                href={localizeHref("/entrenamiento/que-programa-elegir")}
-              >
-                {m.training_choose_link()}
-              </a>
-            </LazyProgramMatrixBlock>
-          </Container>
-        </div>
+        {matrix ? (
+          <div className="py-16 md:py-24">
+            <Container>
+              <LazyProgramMatrixBlock locale={locale} matrix={matrix}>
+                <a
+                  className={TEXT_LINK}
+                  href={localizeHref("/entrenamiento/que-programa-elegir")}
+                >
+                  {m.training_choose_link()}
+                </a>
+              </LazyProgramMatrixBlock>
+            </Container>
+          </div>
+        ) : null}
       </BelowTheFold>
       <BelowTheFold height={2000}>
         <CertificationCards locale={locale} programs={programs} />

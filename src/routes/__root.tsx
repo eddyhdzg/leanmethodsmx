@@ -16,6 +16,7 @@ import { NotFound } from "@/components/not-found";
 import { RouteError } from "@/components/route-error";
 import { publicContact } from "@/content/contact";
 import { usePageviewBeacon } from "@/hooks/use-pageview-beacon";
+import { ACCENT_FONT_SCRIPT } from "@/lib/accent-font";
 import { HTML_LANG } from "@/lib/i18n";
 import { agentMeta } from "@/lib/seo/agent";
 import { documentTitle, siteHead } from "@/lib/seo/head";
@@ -102,8 +103,8 @@ function RootComponent() {
  * Every page, the 404 and the error page included, in the site's shell (skip
  * link, header, main closed by the navy call to action, footer); /admin
  * draws its own page (brief 05).
- * `suppressHydrationWarning` on <html>: THEME_SCRIPT may add `.dark` before
- * React hydrates.
+ * `suppressHydrationWarning` on <html>: THEME_SCRIPT may add `.dark`, and
+ * ACCENT_FONT_SCRIPT its pending class, before React hydrates.
  */
 function RootDocument({ children }: Readonly<{ children: ReactNode }>) {
   // /admin never loads the beacon: its pages are not traffic, and a magic
@@ -116,6 +117,7 @@ function RootDocument({ children }: Readonly<{ children: ReactNode }>) {
       <head>
         <HeadContent />
         <ScriptOnce>{THEME_SCRIPT}</ScriptOnce>
+        <ScriptOnce>{ACCENT_FONT_SCRIPT}</ScriptOnce>
         {BEACON && !admin ? (
           <script
             data-cf-beacon={BEACON}
