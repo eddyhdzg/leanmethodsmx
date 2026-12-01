@@ -14,8 +14,9 @@ const SIZES =
  * and a line or two (the MX home's three methods). The MX photos carry
  * their own frost, to 52.5% of their height: the panel covers it (53% at
  * least), so no second edge shows, and grows with its text; on dark it
- * turns to the card color. Its title is an h3, under the section's h2. `lang` names the text's
- * language when it is not the page's (the photo's `alt` is the page's).
+ * turns to the card color. Its title is an h2, under the page's h1: MX
+ * puts no heading over the three. `lang` names the text's language when
+ * it is not the page's (the photo's `alt` is the page's).
  * `eager` for tiles above the fold, which must not wait to lazy-load.
  */
 export function PhotoTile({
@@ -44,7 +45,7 @@ export function PhotoTile({
         className="bg-card/80 dark:bg-card/90 flex min-h-[53%] flex-col gap-2 rounded-b-md p-5 backdrop-blur-sm"
         lang={lang}
       >
-        <h3 className="font-ui text-ink text-lg font-semibold">{title}</h3>
+        <h2 className="font-ui text-ink text-lg font-semibold">{title}</h2>
         <p className="text-muted-foreground text-sm">{body}</p>
       </div>
     </article>

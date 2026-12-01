@@ -1,13 +1,11 @@
 ---
 title: Cada problema tiene una solución
 description: Consultoría y entrenamiento en Planeación Estratégica, Innovación y Diseño y Lean Six Sigma, con certificaciones Green Belt, Black Belt y Master Black Belt.
-updated: 2026-11-29
+updated: 2026-11-30
 ---
 ¿Listo para resolverlo con Lean Methods?
 
 Somos una firma con **presencia internacional** de solución de problemas.
-
-## Nuestras metodologías
 
 ### Planeación Estratégica
 
@@ -25,9 +23,9 @@ Modelo sistemático para la solución de retos (problemas y oportunidades) utili
 
 ### Entrenamiento
 
-Ofrecemos entrenamientos con asesoría de proyectos para personas que desean lograr sus certificaciones Green Belt, Black Belt y Master Black Belt, en nuestros programas abiertos al público.
+Ofrecemos entrenamientos con asesoría de proyectos para personas que desean lograr sus certificaciones GB, BB y MBB, en nuestros programas abiertos al público.
 
-[Consulte nuestros entrenamientos y certificaciones](/entrenamiento)
+[Más información](/entrenamiento)
 
 ## Solucionamos contigo
 
@@ -35,4 +33,4 @@ Ofrecemos entrenamientos con asesoría de proyectos para personas que desean log
 
 Brindamos consultoría a directivos para diseñar la estrategia de implementación de la iniciativa Lean Six Sigma y el entrenamiento y certificación de su personal in-company, para la solución de retos con retorno económico.
 
-[Conozca nuestras soluciones de consultoría para su empresa](/consultoria)
+[Más información](/consultoria)

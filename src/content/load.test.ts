@@ -115,7 +115,7 @@ describe("invalid content fails with the file and field", () => {
         .replace("(/consultoria)", "(https://example.com)");
     });
     expect(problems).toEqual([
-      'content/es/inicio.md: "## Nuestras metodologías" needs 3 ### methods, each with a paragraph: one per photo tile',
+      "content/es/inicio.md: write 3 ### methods before the first ##, each with a paragraph: one per photo tile",
       'content/es/inicio.md: "## Solucionamos contigo" needs a ### with a paragraph and a link to a page of this site (its card and button)',
     ]);
   });

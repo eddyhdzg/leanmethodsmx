@@ -16,16 +16,36 @@ const DESKTOP = { width: 1280, height: 800 };
 /** `--brand-navy` (#116498): a navy band on light. */
 const NAVY = "rgb(17, 100, 152)";
 // messages/es.json: the pre-footer, the clients and testimonials titles,
-// and the four method names under the consulting icons.
-const PRE_FOOTER = "¿Listo para resolverlo?";
+// and the five method names under the consulting icons, as MX writes them,
+// each linking to its section on Planeación estratégica.
+const PRE_FOOTER = "¿Listo para resolverlo con Lean Methods?";
 const CLIENTS = "Algunos de nuestros clientes";
 const TESTIMONIALS = "Casos de éxito";
 const METHODS = [
-  "Pensamiento estratégico",
-  "Construcción de estrategia",
-  "Implementación y transformación",
-  "Gestión diaria",
+  { name: "Pensamiento Estratégico", id: "pensamiento-estrategico" },
+  { name: "Construcción Estratégica", id: "construccion-de-estrategia" },
+  { name: "Planificación Estratégica", id: "planificacion-estrategica" },
+  {
+    name: "Implementación y Transformación",
+    id: "implementacion-y-transformacion",
+  },
+  { name: "Gestión Diaria", id: "gestion-diaria" },
 ];
+const PLANNING = "/consultoria/planeacion-estrategica";
+/** The planning page's three BMGI diagrams: their alt text, their section. */
+const DIAGRAMS = [
+  {
+    alt: "Matriz X de Planificación Hoshin (BMGI)",
+    section: "planificacion-estrategica",
+  },
+  {
+    alt: "Breakthrough Transformation de BMGI",
+    section: "implementacion-y-transformacion",
+  },
+  { alt: "Triángulo de Liderazgo de BMGI", section: "gestion-diaria" },
+];
+/** A lossless WebP: its first chunk, after RIFF....WEBP, is VP8L. */
+const LOSSLESS_WEBP = "VP8L";
 
 function blocksOf(id: string): Block[] {
   const page = content.pages.find((p) => p.id === id && p.locale === "es");
@@ -194,36 +214,37 @@ test("/quienes-somos stacks its step cards full width on a 390 px phone", async 
   expect(Math.min(...widths)).toBeGreaterThanOrEqual(PHONE.width - 32 - 1);
 });
 
-test("/consultoria runs the opening, the four method icons, then each service beside its photo, alternating", async ({
+test("/consultoria runs the opening, the five method icons, then each service beside its photo, alternating", async ({
   page,
 }) => {
   const titles = titlesOf("consultoria");
   await page.setViewportSize(DESKTOP);
   await page.goto("/consultoria");
   expect(await headings(page)).toEqual([...titles.all, PRE_FOOTER]);
-  // The four method names under their icons, which draw from the sprite
-  // once the row comes near; a <use> that found nothing (a sprite that
-  // fails to load or parse) has an empty box.
-  await page.getByText(METHODS[0] ?? "").scrollIntoViewIfNeeded();
-  const methods = page
-    .getByRole("listitem")
-    .filter({ has: page.locator("svg") });
+  // The five MX methods, each its icon over its name, a link to its
+  // section on Planeación estratégica. The icons are lazy images: each
+  // has loaded once the row is in view.
+  const main = page.getByRole("main");
   await Promise.all(
-    METHODS.map((name) =>
-      expect(methods.filter({ hasText: name })).toHaveCount(1)
+    METHODS.map(({ id, name }) =>
+      expect(main.getByRole("link", { name, exact: true })).toHaveAttribute(
+        "href",
+        `${PLANNING}#${id}`
+      )
     )
   );
+  const icons = main.locator(`a[href^="${PLANNING}#"] img`);
+  await expect(icons).toHaveCount(METHODS.length);
+  await icons.first().scrollIntoViewIfNeeded();
   await expect
     .poll(() =>
-      page
-        .locator("main li > svg > use")
-        .evaluateAll(
-          (uses) =>
-            uses.filter(
-              (use) =>
-                use instanceof SVGGraphicsElement && use.getBBox().width > 0
-            ).length
-        )
+      icons.evaluateAll(
+        (images) =>
+          images.filter(
+            (image) =>
+              image instanceof HTMLImageElement && image.naturalWidth > 0
+          ).length
+      )
     )
     .toBe(METHODS.length);
   // Photo left, then right, and so on: each band's photo against its h2.
@@ -236,4 +257,95 @@ test("/consultoria runs the opening, the four method icons, then each service be
     })
   );
   expect(sides).toEqual(["left", "right", "left"]);
+});
+
+test("/quienes-somos's hero links to its roots, as MX does, with no hash", async ({
+  page,
+}) => {
+  await page.setViewportSize(DESKTOP);
+  await page.goto("/quienes-somos");
+  // Hydrated: TanStack deletes its bootstrap global then.
+  await page.waitForFunction(() => !("$_TSR" in window));
+  const link = page
+    .locator("main article > section")
+    .first()
+    .getByRole("link", { name: "Conoce más sobre nosotros", exact: true });
+  await expect(link).toHaveAttribute("href", "#nuestras-raices");
+  await link.click();
+  await expect(page.locator("#nuestras-raices")).toBeFocused();
+  expect(new URL(page.url()).hash).toBe("");
+});
+
+test(`${PLANNING} shows each method's MX icon and the three BMGI diagrams, lossless, lazy and sized`, async ({
+  page,
+}) => {
+  await page.setViewportSize(PHONE);
+  await page.goto(PLANNING);
+  const main = page.getByRole("main");
+  // One hero, at high priority; every other image lazy, with its size.
+  await expect(main.locator('img[fetchpriority="high"]')).toHaveCount(1);
+  const images = await main.locator("img").evaluateAll((all) =>
+    all.map((image) => ({
+      sized: image.hasAttribute("width") && image.hasAttribute("height"),
+      lazy: image.getAttribute("loading") === "lazy",
+      hero: image.getAttribute("fetchpriority") === "high",
+    }))
+  );
+  expect(images.filter((image) => !image.sized)).toEqual([]);
+  expect(images.filter((image) => !(image.hero || image.lazy))).toEqual([]);
+  // An icon above each method's title, and the diagrams in their
+  // sections, named, each a button to the lightbox.
+  await Promise.all(
+    METHODS.map(({ id }) =>
+      expect(main.locator(`section#${id} img[alt=""]`)).toHaveCount(1)
+    )
+  );
+  const diagrams = DIAGRAMS.map(({ alt, section }) =>
+    main.locator(`section#${section}`).getByRole("img", { name: alt })
+  );
+  await Promise.all(diagrams.map((diagram) => expect(diagram).toHaveCount(1)));
+  await expect(
+    main.getByText("BMGI's X-Matrix", { exact: true })
+  ).toBeVisible();
+  // Loaded once asked for (lazy until then), the eight are lossless WebP:
+  // the diagrams' the same bytes the lightbox opens.
+  const art = [
+    ...METHODS.map(({ id }) => main.locator(`section#${id} img[alt=""]`)),
+    ...diagrams,
+  ];
+  await main.locator("img").evaluateAll((all) => {
+    for (const image of all) {
+      if (image instanceof HTMLImageElement) {
+        image.loading = "eager";
+      }
+    }
+  });
+  const sources = await Promise.all(
+    art.map(async (image) => {
+      await expect
+        .poll(() =>
+          image.evaluate(
+            (node) => node instanceof HTMLImageElement && node.naturalWidth > 0
+          )
+        )
+        .toBe(true);
+      return image.evaluate((node) =>
+        node instanceof HTMLImageElement ? node.currentSrc : ""
+      );
+    })
+  );
+  const chunks = await Promise.all(
+    sources.map(async (src) =>
+      (await (await page.request.get(src)).body())
+        .subarray(12, 16)
+        .toString("latin1")
+    )
+  );
+  expect(chunks).toEqual(art.map(() => LOSSLESS_WEBP));
+  // The X-Matrix opens in the lightbox, named by its alt text.
+  const [matrix] = DIAGRAMS;
+  await main
+    .getByRole("button", { name: `Ampliar imagen: ${matrix?.alt}` })
+    .click();
+  await expect(page.getByRole("dialog", { name: matrix?.alt })).toBeVisible();
 });

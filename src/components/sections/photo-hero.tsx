@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import type { Picture } from "vite-imagetools";
 import { Container } from "@/components/layout/container";
 import { ResponsiveImage } from "@/components/layout/responsive-image";
+import { buttonVariants } from "@/components/ui/button-variants";
 import { jumpWithoutHash } from "@/lib/jump";
 import { cn } from "@/lib/utils";
 import { m } from "@/paraglide/messages.js";
@@ -55,13 +56,15 @@ const TONES = {
 /**
  * A page's top: a full-bleed photo (its LCP image, loaded eagerly at high
  * priority), the page's h1 in centered light caps, a sans subtitle, the
- * italic tagline, and a chevron that scrolls to what comes next. On dark,
+ * italic tagline, and a chevron that scrolls to what comes next, or, with
+ * `next`, a pill naming where it goes (the MX page's own link). On dark,
  * the photo brightens a little and one scrim, darkest under the centered
  * text, keeps the now light text readable.
  */
 export function PhotoHero({
   className,
   image,
+  next,
   subtitle,
   tagline,
   title,
@@ -73,6 +76,12 @@ export function PhotoHero({
    * set for viewports under 768 px (src/lib/hero-photo.ts).
    */
   image: { alt: string; phone?: Picture; source: Picture };
+  /**
+   * A labelled link in place of the bare chevron: `href`, an anchor on the
+   * page (`#nuestras-raices`). A pill, so its text holds its contrast over
+   * any part of the photo.
+   */
+  next?: { href: string; label: string };
   subtitle?: ReactNode;
   tagline?: ReactNode;
   title: ReactNode;
@@ -122,18 +131,32 @@ export function PhotoHero({
                 {tagline}
               </p>
             ) : null}
-            <a
-              aria-label={m.hero_next()}
-              className={cn(
-                "focus-visible:ring-ring inline-flex size-11 items-center justify-center rounded-full focus-visible:ring-3 focus-visible:outline-hidden",
-                colors.subtitle
-              )}
-              href={`#${HERO_NEXT_ID}`}
-              // The router would refetch the page on a hash change.
-              onClick={jumpWithoutHash}
-            >
-              <ChevronDownIcon aria-hidden className="size-9" />
-            </a>
+            {next ? (
+              <a
+                className={buttonVariants({
+                  variant: "brand",
+                  className: "mt-4 h-auto min-h-12 py-2 whitespace-normal",
+                })}
+                href={next.href}
+                // The router would refetch the page on a hash change.
+                onClick={jumpWithoutHash}
+              >
+                {next.label}
+                <ChevronDownIcon aria-hidden />
+              </a>
+            ) : (
+              <a
+                aria-label={m.hero_next()}
+                className={cn(
+                  "focus-visible:ring-ring inline-flex size-11 items-center justify-center rounded-full focus-visible:ring-3 focus-visible:outline-hidden",
+                  colors.subtitle
+                )}
+                href={`#${HERO_NEXT_ID}`}
+                onClick={jumpWithoutHash}
+              >
+                <ChevronDownIcon aria-hidden className="size-9" />
+              </a>
+            )}
           </Container>
         </div>
       </section>

@@ -13,6 +13,11 @@ interface OverlapCard {
   cta: string;
   /** The italic line above the title ("Te enseñamos a solucionar"). */
   eyebrow: string;
+  /**
+   * The call to action's accessible name, its label first: "Más
+   * información" twice is no link text, so each names where it goes.
+   */
+  label: string;
   title: string;
   to: FileRouteTypes["to"];
 }
@@ -64,6 +69,7 @@ export function OverlapCards({
                 </h2>
                 <p className="text-muted-foreground mb-3">{card.body}</p>
                 <Link
+                  aria-label={card.label}
                   // A label from the page's text can be a whole sentence:
                   // it wraps inside the pill rather than overflow a phone.
                   className={buttonVariants({
@@ -74,9 +80,6 @@ export function OverlapCards({
                   to={card.to}
                 >
                   {card.cta}
-                  {/* "Más información" twice is no link text: the title
-                      makes each one say where it goes. */}
-                  <span className="sr-only"> {card.title}</span>
                   <ChevronRightIcon aria-hidden />
                 </Link>
               </article>

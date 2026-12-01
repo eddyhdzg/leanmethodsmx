@@ -271,6 +271,11 @@ export function QuienesSomosPage({
             phone: hero.phone,
             source: hero.wide,
           }}
+          // MX's hero link, to the section under it.
+          next={{
+            href: `#${ROOTS}`,
+            label: m.about_hero_link({}, { locale }),
+          }}
           subtitle={
             subtitle ? (
               // The climber stands right of center: two lines keep the

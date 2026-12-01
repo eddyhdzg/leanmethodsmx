@@ -7,7 +7,7 @@ Ninguna solución está fuera de su alcance, no importa su giro empresarial.
 
 ## Nuestras raíces
 
-Nuestro enfoque colaborativo para la resolución de problemas sirve como catalizador para la internalización de nuestras capacidades y logros obtenidos durante nuestra intervención, y replicando éxitos por sí solos.
+Nuestro enfoque colaborativo para la resolución de problemas sirve como catalizador para la internalización de nuestras capacidades y logros obtenidos durante nuestra intervención, y la replicación de éxitos por sí solos.
 
 Nos es muy grato presentarle este sitio que describe el Programa Lean Seis Sigma en asociación con Lean Methods Group.
 
@@ -46,7 +46,7 @@ Juntos solucionamos problemas y desarrollamos innovaciones que hagan crecer su e
 
 ## Nuestros principios básicos
 
-Le ayudamos a resolver sus problemas y aprovechar oportunidades a través del desarrollo de su gente en métodos y herramientas de Planeación Estratégica y Táctica, así como de Innovación & Diseño Lean Sigma 4.0, para mantener el éxito y sostenibilidad de su empresa en el futuro.
+Le ayudamos a resolver sus problemas y aprovechar oportunidades a través del desarrollo de su gente en métodos y herramientas de Planeación Estratégica y Táctica, así como de Innovación y Diseño Lean Six Sigma 4.0, para mantener el éxito y sostenibilidad de su empresa en el futuro.
 
 ### Colaboración
 
@@ -80,7 +80,7 @@ Ofrecemos no sólo brindar entrenamiento a su personal, sino todo un sistema int
 
 Director del Programa Six Sigma, BMGI-ITESM
 
-Profesor y Director Vinculación y Desarrollo
+Profesor y Director de Vinculación y Desarrollo
 
 Escuela de Ingeniería y Ciencias, VIPEC
 

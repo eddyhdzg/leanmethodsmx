@@ -1,6 +1,14 @@
 [
-  { "id": "A1 a la medida", "mx": "a-la-medida", "fixed": "a la medida" },
-  { "id": "A1 agendamiento", "mx": "agendamento", "fixed": "agendamiento" },
+  {
+    "id": "A1 a la medida",
+    "mx": "a-la-medida",
+    "fixed": "a la medida"
+  },
+  {
+    "id": "A1 agendamiento",
+    "mx": "agendamento",
+    "fixed": "agendamiento"
+  },
   {
     "id": "A2 #2",
     "mx": "y/o Abierto al Público (Open Enrollment)",
@@ -41,7 +49,11 @@
     "mx": "en forma simultanea",
     "fixed": "en forma simultánea"
   },
-  { "id": "A1 Módulo", "mx": "Modulo ", "fixed": "Módulo " },
+  {
+    "id": "A1 Módulo",
+    "mx": "Modulo ",
+    "fixed": "Módulo "
+  },
   {
     "id": "A1 5S",
     "mx": "Control visual-Las 5s",
@@ -57,7 +69,11 @@
     "mx": "consiste de 6 sesiones",
     "fixed": "consiste en 6 sesiones"
   },
-  { "id": "A1 VSM", "mx": "Definir VMS del", "fixed": "Definir VSM del" },
+  {
+    "id": "A1 VSM",
+    "mx": "Definir VMS del",
+    "fixed": "Definir VSM del"
+  },
   {
     "id": "A2 #6",
     "mx": "Introducción Control Estadístico Procesos (SPC)",
@@ -74,7 +90,11 @@
     "mx": "Certificación Internacional Black Belt por LMG",
     "fixed": "Certificación Internacional Master Black Belt por LMG"
   },
-  { "id": "A2 #9", "mx": " en base a ", "fixed": " con base en " },
+  {
+    "id": "A2 #9",
+    "mx": " en base a ",
+    "fixed": " con base en "
+  },
   {
     "id": "A1 cómo",
     "mx": "Dinámica sobre como",
@@ -100,5 +120,62 @@
     "mx": "muy pocos tienen",
     "fixed": "muy pocas tienen"
   },
-  { "id": "A1 ideas: nuevas", "mx": "ideas-nuevas", "fixed": "ideas: nuevas" }
+  {
+    "id": "A1 ideas: nuevas",
+    "mx": "ideas-nuevas",
+    "fixed": "ideas: nuevas"
+  },
+  {
+    "id": "A1 esté",
+    "mx": "que este lista para su ejecución",
+    "fixed": "que esté lista para su ejecución"
+  },
+  {
+    "id": "A1 sus",
+    "mx": "lograr su certificaciones",
+    "fixed": "lograr sus certificaciones"
+  },
+  {
+    "id": "A2 #10",
+    "mx": "Innovación & Diseño Lean Sigma 4.0",
+    "fixed": "Innovación y Diseño Lean Six Sigma 4.0"
+  },
+  {
+    "id": "A2 #11",
+    "mx": "Profesor y Director Vinculación y Desarrollo",
+    "fixed": "Profesor y Director de Vinculación y Desarrollo"
+  },
+  {
+    "id": "A2 #12",
+    "mx": "y replicando éxitos por sí solos",
+    "fixed": "y la replicación de éxitos por sí solos"
+  },
+  {
+    "id": "A1 abiertos (Quiénes somos)",
+    "page": "quienes-somos.md",
+    "mx": "certificación abierto al público",
+    "fixed": "certificación abiertos al público"
+  },
+  {
+    "id": "A1 más de 50 empresas",
+    "mx": "más de 50 de empresas",
+    "fixed": "más de 50 empresas"
+  },
+  {
+    "id": "A1 envíe",
+    "mx": "llene y envie la siguiente forma",
+    "fixed": "llene y envíe la siguiente forma"
+  },
+  {
+    "id": "Signature: de Ingeniería (since #8, not in list A)",
+    "page": "mensaje-del-director.md",
+    "mx": "Escuela Ingeniería y Ciencias-VIPEC",
+    "fixed": "Escuela de Ingeniería y Ciencias, VIPEC"
+  },
+  {
+    "id": "Signature: comma (since #8, not in list A)",
+    "page": "mensaje-del-director.md",
+    "mx": "Tecnológico de Monterrey-Campus Monterrey",
+    "fixed": "Tecnológico de Monterrey, Campus Monterrey"
+  }
 ]

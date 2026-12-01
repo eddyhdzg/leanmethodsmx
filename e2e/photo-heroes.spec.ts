@@ -11,9 +11,6 @@ const PAGES = ["/", "/contacto", "/quienes-somos", "/consultoria"];
 const PHONE = { width: 390, height: 844 };
 /** A hero's photo, either set, any width. */
 const HERO_FILE = /\/assets\/hero-[\w-]+\.(?:avif|webp)$/u;
-/** The method icons' sprite, and the name under its first icon. */
-const SPRITE_FILE = /\/assets\/method-icons-[\w-]+\.svg$/u;
-const FIRST_METHOD = "Pensamiento estratégico";
 
 /**
  * For each image preload, whether its srcset, sizes and priority match the
@@ -47,10 +44,12 @@ function preloadsMatchSources(page: Page) {
 }
 
 /** Each hero's widths, as literals: 390 and 768 px for a phone, then up
- * to the source's own for wider screens (src/routes/index.tsx, contacto.tsx). */
+ * to the source's own for wider screens (src/routes/index.tsx, contacto.tsx,
+ * consultoria/index.tsx: the MX kayak photo is 1024 px at most). */
 const HERO_WIDTHS: Record<string, { phone: string[]; wide: string[] }> = {
   "/": { phone: ["390w", "768w"], wide: ["1280w", "1600w"] },
   "/contacto": { phone: ["390w", "768w"], wide: ["1280w", "1920w"] },
+  "/consultoria": { phone: ["390w", "768w"], wide: ["1024w"] },
 };
 const WIDTH = /\s(?<width>\d+w)$/u;
 
@@ -104,31 +103,23 @@ for (const path of PAGES) {
       isMobile: true,
     });
     const phone = await context.newPage();
-    const sprite =
-      path === "/consultoria" ? phone.waitForResponse(SPRITE_FILE) : null;
     await phone.goto(path);
-    // Every photo, lazy ones included, and the icons' sprite, which loads
-    // as its row comes near: the most a visitor can download.
+    // Every photo and icon, lazy ones included: the most a visitor can
+    // download.
     await phone.evaluate(() => {
       for (const img of document.querySelectorAll("img")) {
         img.loading = "eager";
       }
     });
-    if (sprite) {
-      await phone.getByText(FIRST_METHOD).scrollIntoViewIfNeeded();
-      await (await sprite).finished();
-    }
     await phone.waitForLoadState("networkidle");
-    // The photos (<img> and <source> load as "img") and the icon sprite,
-    // which a <use> names with the symbol's #fragment.
+    // The images: <img> and <source> load as "img".
     const bytes = await phone.evaluate(() =>
       performance
         .getEntriesByType("resource")
         .filter(
           (entry) =>
             entry instanceof PerformanceResourceTiming &&
-            (entry.initiatorType === "img" ||
-              new URL(entry.name).pathname.endsWith(".svg"))
+            entry.initiatorType === "img"
         )
         .reduce(
           (sum, entry) =>
