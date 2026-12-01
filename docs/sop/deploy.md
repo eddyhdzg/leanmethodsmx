@@ -16,7 +16,7 @@ laptop runs a remote D1 command.
 Repository settings, Secrets and variables, Actions. Without the first two
 secrets, `pr-preview.yml` and `release.yml` end green with a notice and deploy
 nothing. All are set except `GOOGLE_SERVICE_ACCOUNT_JSON` (checked Nov 29
-2026; `FEATURE_EN` stays unset until M3). Production declares
+2026) and `FEATURE_EN` (checked Dec 1 2026: set it to `true`). Production declares
 `BETTER_AUTH_SECRET`, `ADMIN_EMAILS` and `CF_ANALYTICS_API_TOKEN`, so a
 release refuses to upload until all three are set. The content sync opens
 its pull requests with `GITHUB_TOKEN`, so it also needs Settings, Actions,
@@ -37,7 +37,7 @@ General, **Allow GitHub Actions to create and approve pull requests**
 | `LEAD_RECIPIENT`, `LEAD_BCC`  | variable | Production's lead inbox and its backup copy                          | production builds only |
 | `LEAD_TEST_RECIPIENT`         | variable | The only inbox a preview may mail. Unset: previews only log leads    | preview builds only |
 | `CF_WEB_ANALYTICS_TOKEN`      | variable | Web Analytics beacon token (brief 05), `d689373c557c4fa1958f3eaddde29620` | production builds only |
-| `FEATURE_EN`                  | variable | `true` once English ships (M3)                                       | builds |
+| `FEATURE_EN`                  | variable | `true`: English is live (M3). `ci.yml`, `pr-preview.yml` and `release.yml` also write `"true"` themselves, so a missing variable never ships the Spanish site alone | builds |
 | `PUBLIC_CONTACT`              | variable | The public contact block as JSON (`ContactSchema`: `email`, `telephone` as `+52-81-...`, `address` as a schema.org PostalAddress): the footer, `/contacto` and the Organization JSON-LD. Never in the repo; unset, they leave it out | builds, e2e |
 
 The D1 database id is pinned in `cloudflare.config.ts` and `release.yml`, not
@@ -226,7 +226,7 @@ stored or sent), a signed-out `/admin` redirects to `/admin/entrar` (so it is
 never a static file) and that page is `noindex`, on production a sign-in POST
 is not refused with `rate-limiter-unavailable` (production fails closed without
 `AUTH_RATE_LIMITER`, so that version must not take traffic), unknown paths are
-404, `/en` follows `FEATURE_EN`, an old WordPress URL and `/?sitemap.xml`
+404, `/en` answers 200 (`FEATURE_EN`), an old WordPress URL and `/?sitemap.xml`
 answer 301, the agent files answer (robots.txt names the absolute sitemap,
 llms.txt lists `/index.md`, the twin is Markdown, and only a preview says
 noindex), `/.well-known/search` answers Markdown (and a 400 without `q`) and
@@ -271,14 +271,18 @@ Optional features stay off until their flag is set at build time
 - **Email Sending**: `CF_SEND_EMAIL=1` adds the `EMAIL` binding, allowed to
   send only from `leads@eddyhdzg.com` and `noreply@eddyhdzg.com` (sending is
   enabled on `eddyhdzg.com`).
-- **English**: `FEATURE_EN=true` serves `/en` and every page under its
-  translated slug (`src/i18n/url-patterns.ts`); off, Paraglide compiles no
-  English URL, so every `/en` path, `/en/api` included, is the Spanish 404.
-  The header's language switch (between search and the theme, and in the
-  mobile menu) shows either way: off, a muted "EN" button named "English,
-  coming soon" that leads nowhere; on, the link to the page's English slug.
-  CI's `english` job builds with the flag on and runs
-  `e2e/language.spec.ts`, which production never sets.
+- **English** (on since M3): `FEATURE_EN=true` serves `/en` and every
+  page under its translated slug (`src/i18n/url-patterns.ts`), from
+  `content/en/`, with the hreflang alternates, the sitemap's English URLs,
+  `/search/en.json` and an OG card per English page. CI, every preview and
+  production build with it (the workflows write `"true"` themselves). The
+  language switch is a link to the same page in the other language, the
+  section's anchor kept: in the header between search and the theme, in
+  the mobile menu and in the footer. Off, Paraglide compiles no English
+  URL, so every `/en` path, `/en/api` included, is the Spanish 404, and the
+  switch is a muted "EN" button named "English, coming soon"; CI's
+  `spanish-only` job builds that and runs the specs that read the flag.
+  To take English down, set the three workflows' `FEATURE_EN` to `""`.
 - **At M4** (domain move): set `workersDev` and `previewUrls` to `false` and
   add the domain in `cloudflare.config.ts`; the next release applies them
   (step 6 above). Add the domain to `AUTH_ALLOWED_HOSTS`

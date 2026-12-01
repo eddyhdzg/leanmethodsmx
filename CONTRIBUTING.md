@@ -8,13 +8,15 @@ field (or its Doc and heading, or its Sheet tab and row).
 | File | Holds | Written by |
 | --- | --- | --- |
 | `content/es/<page>.md` | One page: front matter (`title`, `description`, `updated`), then Markdown | The page's Google Doc |
+| `content/en/<page>.md` | The same page in English, at its `/en` URL: the same blocks in the same order (headings, paragraphs, lists, links), each fixed section under its English heading | By hand, from the Spanish |
+| `content/en/programs.json` | Each program's English name, by slug (the Sheet's are Spanish) | By hand |
 | `content/programs.json` | Programs: hours, modalities, modules. A card's summary is the first sentence of the program's page: its first paragraph or bullet without a link | Sheet tab **Programas** |
 | `content/cohorts.json` | Class dates | Sheet tab **Fechas** |
 | `content/testimonials.json` | Approved testimonials (`permiso = sí` only) | Sheet tab **Testimonios** |
-| `content/stats.json` | A page's figures by page id: /entrenamiento's counters (10,521 Ejecutivos & Champions...), which the MX page heads with nothing | By hand |
-| `content/program-matrix.json` | The program table on /entrenamiento and ¿Qué programa elegir?: which phases of which level each program covers, its column labels as the MX table prints them. The pages' `.md` twins and llms-full.txt print it as a table | By hand |
-| `content/fixes/<name>.json` | A held correction to one page's MX text (`hours.json`: the Yellow and Green Belt hours and exams on ¿Qué programa elegir?): each `mx` text and its `fixed` text. Off (`"enabled": false`) the page shows the MX text; on, the fixed one. The build fails if an `mx` text is no longer on its page | By hand |
-| `content/sources.json` | The Sheet id (`sheetId`), each page's Doc id (`docs`), each page's path and fixed `##` sections (`pages`). /admin links to the Docs and the Sheet | By hand |
+| `content/stats.json` | A page's figures by page id: /entrenamiento's counters (10,521 Ejecutivos & Champions...), which the MX page heads with nothing. Each `label` as MX prints it and `en`, its English | By hand |
+| `content/program-matrix.json` | The program table on /entrenamiento and ¿Qué programa elegir?: which phases of which level each program covers, its column labels as the MX table prints them, and `en`: the levels' and phases' English names. The pages' `.md` twins and llms-full.txt print it as a table | By hand |
+| `content/fixes/<name>.json` | A held correction to one page's MX text (`hours.json`: the Yellow and Green Belt hours and exams on ¿Qué programa elegir?): each `mx` text and its `fixed` text. Off (`"enabled": false`) the page shows the MX text; on, the fixed one. The build fails if an `mx` text is no longer on its page. It corrects the Spanish page only: turning one on, make the same change in `content/en/<page>.md` | By hand |
+| `content/sources.json` | The Sheet id (`sheetId`), each page's Doc id (`docs`), each page's path and fixed `##` sections (`pages`): each section's heading in Spanish (`es`) and English (`en`), and `id`, its anchor in both languages (`/quienes-somos#nuestras-raices`, `/en/about#nuestras-raices`). /admin links to the Docs and the Sheet | By hand |
 
 Contact details (email, phone, WhatsApp, address) are never in `content/`:
 the repo is public. They come from the `PUBLIC_CONTACT` repository variable
@@ -42,6 +44,13 @@ an email address or phone number in any page or testimonial.
    otherwise the next sync reverts it.
 3. **A pull request by hand**, for anything structural (a new page, a new
    section): the files above plus the page's route. Update the Doc to match.
+
+The English pages (`content/en/`) have no Doc: the sync never touches them.
+When a Spanish page changes, its English twin changes in the same pull
+request, a sync's included. CI fails one whose English page lacks a Spanish
+section or link (`src/content/load.test.ts`), and the build fails a page
+with no English twin or a fixed section without its English heading
+(`content/sources.json` `en`).
 
 Class dates are listed through their last day in Monterrey and drop off at
 the next build after it. The calendar lists every upcoming date and

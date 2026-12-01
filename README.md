@@ -41,7 +41,7 @@ Node 24 or newer; pnpm comes from `packageManager`. Local dev uses a local D1, n
 - 📨 Previews never email the real lead inboxes: they mail `LEAD_TEST_RECIPIENT` or only log ([lead mail](docs/sop/deploy.md#lead-mail)).
 - 💻 No deploys and no remote D1 commands from a laptop.
 - 🌐 No DNS, MX or domain changes until M4. Hostinger keeps the domain and its mailboxes until then.
-- 🇺🇸 English is behind `FEATURE_EN` until M3: `/en` is a 404 without it.
+- 🇺🇸 English is live (M3): every page at its `/en` slug, built with `FEATURE_EN=true` in CI, previews and production. A build without the flag is the Spanish site alone, `/en` a 404. Every Spanish page has its English twin in `content/en/`, and the build fails without it.
 - 📇 Contact details never go in the repo: the `PUBLIC_CONTACT` variable carries them ([setup](docs/sop/deploy.md#one-time-setup)).
 - 📷 The US photos and method icons are Lean Methods Group's licensed stock: confirm Lean Methods México may reuse them before launch ([assets](docs/ASSETS.md#licenses-confirm-before-launch)).
 

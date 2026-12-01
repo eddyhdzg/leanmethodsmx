@@ -8,8 +8,8 @@ through `CLAUDE.md`.
 TanStack Start (React 19) on one Cloudflare Worker, `leanmethodsmx`,
 configured in [`cloudflare.config.ts`](cloudflare.config.ts) and deployed with
 the `cf` CLI. Pages are prerendered; the few server routes run in the Worker.
-D1 + Drizzle, Paraglide JS (Spanish at `/`, English at `/en` behind
-`FEATURE_EN`), Tailwind 4 + shadcn/ui on Base UI. What you may install, and
+D1 + Drizzle, Paraglide JS (Spanish at `/`, English at `/en`, built with
+`FEATURE_EN=true`), Tailwind 4 + shadcn/ui on Base UI. What you may install, and
 what is banned: [`docs/STACK.md`](docs/STACK.md).
 
 TanStack Start, Paraglide 3 and the `cf` CLI postdate most training data: read
@@ -22,7 +22,7 @@ their installed sources or docs before framework work, never guess an API.
 | `src/routes/`             | One thin file per route. `api/` holds server routes. `routeTree.gen.ts` is generated   |
 | `src/components/`         | React components; `ui/` is shadcn on Base UI (`components.json`), `layout/` the site shell (header, mobile menu, the navy pre-footer, footer, theme) and page blocks, `sections/` the US-site primitives pages compose (PhotoHero, Band, the cards, the method icons), `search/` the search palette |
 | `src/assets/`             | Client logos and page photos (`fotos/<page>/`), imported with `?picture` for `ResponsiveImage`; the five MX method icons (`icons/`). Sources and licenses: [`docs/ASSETS.md`](docs/ASSETS.md) |
-| `content/`                | Every page's text (`es/*.md`), programs, class dates, testimonials, Doc and Sheet ids. Synced from Google Docs and a Sheet: [`CONTRIBUTING.md`](CONTRIBUTING.md) |
+| `content/`                | Every page's text (`es/*.md`, and its English twin `en/*.md`), programs, class dates, testimonials, Doc and Sheet ids. The Spanish is synced from Google Docs and a Sheet; the English is kept by hand: [`CONTRIBUTING.md`](CONTRIBUTING.md) |
 | `src/content/`            | The content schemas, the loader that validates `content/` at build, the Markdown subset, the cohort date rules, the Docs and Sheet mapping |
 | `src/i18n/`               | English slugs per page, typed by the route tree, compiled into Paraglide's URL patterns |
 | `src/server/`             | Worker-only code: env, D1 + Drizzle, handlers. Tested inside workerd                    |
@@ -68,8 +68,12 @@ Code:
 - Every public route's head comes from `pageHead()` (`src/lib/seo/head.ts`):
   title, description, canonical, hreflang, OG and the `.md` twin. Heads run in
   the browser too, so pass them plain data, never the Zod content layer.
-- Spanish (es-MX) is the base locale. UI text lives in `messages/*.json`; no
-  English string on a Spanish page.
+- Spanish (es-MX) is the base locale. UI text lives in `messages/*.json`,
+  the same keys in both (`src/lib/messages.test.ts`); no English string on a
+  Spanish page, no Spanish string on an English one. Every page in
+  `content/es/` has its twin in `content/en/` with the same blocks, and a
+  fixed `##` section keeps its anchor (`content/sources.json` `id`) in both
+  languages: look sections up by that id, never by their words.
 - D1 bills rows scanned: every new query gets an index or a stated reason it
   needs none.
 - Dependencies stay on their latest release.
@@ -121,7 +125,8 @@ Git and PRs:
   account the ambient credential belongs to.
 - Optional features stay off until their flag is set: Turnstile
   (`VITE_TURNSTILE_SITE_KEY`), Email Sending (`CF_SEND_EMAIL=1`), English
-  (`FEATURE_EN=true`).
+  (`FEATURE_EN=true`, set in `ci.yml`, `pr-preview.yml` and `release.yml`:
+  English is on everywhere but a local build without it).
 - Node 24 or newer.
 
 ## Landmines
@@ -166,7 +171,10 @@ Git and PRs:
 - English URLs exist only when Paraglide is compiled with `FEATURE_EN`
   (`project.inlang/paraglide.config.ts`, read by `pnpm i18n` and the Vite
   plugin alike). Without it `/en/...` is an ordinary Spanish 404, on the
-  server and after hydration.
+  server and after hydration. The unit tests compile it off
+  (`vitest.config.ts`), so `pnpm test` runs with `FEATURE_EN` unset even in
+  CI, whose builds have it on; `src/i18n/url-patterns.test.ts` compiles the
+  English runtime on its own.
 - Old WordPress URLs 301 from the Worker (`src/lib/redirects.ts`), which
   sees them, and `/`, before the static files (`assets.runWorkerFirst` in
   cloudflare.config.ts). `/` runs the Worker only for the old
@@ -193,7 +201,8 @@ Git and PRs:
 - cmdk's own `Command.Dialog` throws: `vite.config.ts` aliases its Radix
   Dialog to `src/lib/radix-dialog-stub.ts`. Use `CommandDialog` from
   `src/components/ui/command.tsx` (Base UI).
-- Pages sit 4.2 to 7.9 KiB under `JS_GATE`, which stays at 150 KiB. Shell
+- Pages sit 3.9 to 7.6 KiB under `JS_GATE` with English on (its URL
+  patterns ride in Paraglide's runtime), which stays at 150 KiB. Shell
   and page code style links and native buttons with `buttonVariants` from
   `src/components/ui/button-variants.ts`; importing `button.tsx` puts Base
   UI's Button in every page's first chunk. Code a page needs only later is
