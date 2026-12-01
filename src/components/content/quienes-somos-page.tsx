@@ -49,8 +49,12 @@ const testimonialsBlock = createIsomorphicFn()
   );
 const Testimonials = testimonialsBlock();
 
-/** Links in the band's text color (`band-foreground`): white on light. */
-const ON_BAND = "[&_a]:text-band-foreground";
+/**
+ * Links in the band's own text color, in both themes: on dark that is
+ * #e6eef4 on a navy band (a card there) and white on the photo, where
+ * #e6eef4 would read about 4.3:1 at the lead's lightest spot.
+ */
+const ON_BAND = "[&_a]:text-inherit";
 
 /**
  * The `##` sections content/es/quienes-somos.md holds, by heading id. A
@@ -131,14 +135,7 @@ function Solution({ section }: Readonly<{ section?: Section }>) {
     >
       <ColumnMarkdown
         blocks={splitSections(section.blocks, 3).lead}
-        // On dark the band's text is white (`on-photo`), its links too:
-        // `band-foreground` there is #e6eef4, about 4.3:1 where the photo
-        // under the lead is lightest (AA asks 4.5:1).
-        className={cn(
-          "max-w-3xl text-xl text-balance",
-          ON_BAND,
-          "dark:[&_a]:text-on-photo"
-        )}
+        className={cn("max-w-3xl text-xl text-balance", ON_BAND)}
       />
     </Band>
   );
