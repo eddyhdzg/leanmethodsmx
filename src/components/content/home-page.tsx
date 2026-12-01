@@ -155,7 +155,9 @@ export function HomePage({
         image={metodologias}
         variant="photo"
       >
-        <h2 className="font-title-caps max-w-md self-start text-left text-balance">
+        {/* At the column's start edge: on dark its scrim stops short of
+            the photo's left side (`scrim-start`, app.css). */}
+        <h2 className="font-title-caps scrim-start max-w-md self-start text-left text-balance">
           {m.home_methods_title()}
         </h2>
       </Band>

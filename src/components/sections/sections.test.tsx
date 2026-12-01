@@ -127,6 +127,8 @@ describe("PhotoHero", () => {
       expect(out).toMatch(SCRIM_ON_TEXT_BOX);
       expect(classesOf(out, "div", "mx-auto")).not.toContain("dark:scrim-text");
       expect(classesOf(out, "section")).not.toContain("dark:scrim-text");
+      // The scrim measures the photo by the section's width (`100cqw`).
+      expect(classesOf(out, "section")).toContain("@container");
       // Nothing dark over the whole photo: a veil, if any, clears on dark.
       expect(
         classesOf(out, "div", veil).filter((name) => name.startsWith("dark:"))
@@ -211,10 +213,13 @@ describe("Band", () => {
     expect(column).toContain("[--scrim-block:-0.75rem]");
     expect(classesOf(photo, "img")).toContain("dark:brightness-[1.08]");
     expect(classesOf(photo, "section")).toContain("dark:text-shadow-lg");
+    // The scrim measures the photo by the section's width (`100cqw`).
+    expect(classesOf(photo, "section")).toContain("@container");
     expect(photo).not.toContain("scrim-center");
     const bare = html(<Band image={PHOTO} overlay={false} variant="photo" />);
     expect(classesOf(bare, "div", veil)).not.toContain("bg-overlay/60");
     expect(bare).not.toContain("scrim-text");
+    expect(classesOf(bare, "section")).not.toContain("@container");
   });
 });
 

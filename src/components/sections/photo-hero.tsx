@@ -84,9 +84,11 @@ export function PhotoHero({
   const colors = TONES[tone];
   return (
     <>
+      {/* A query container: the scrim measures the photo by its width
+          (`100cqw`, `scrim-text` in app.css). */}
       <section
         className={cn(
-          "relative isolate flex min-h-90 items-center overflow-hidden py-14 md:min-h-140",
+          "@container relative isolate flex min-h-90 items-center overflow-hidden py-14 md:min-h-140",
           className
         )}
       >

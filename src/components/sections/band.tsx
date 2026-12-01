@@ -36,9 +36,12 @@ type BandProps = Omit<ComponentProps<"section">, "title"> & {
          * The veil under the band's text: navy at 60%, which keeps even
          * small white text at 4.55:1 over pure white, just past AA. On
          * dark, no veil: each piece of text has the scrim behind it
-         * (`scrim-text`, app.css), reaching 0.75rem above and below so two
-         * pieces never shade their gap twice, and the photo stays clear
-         * around them. Off for a band with no text on it.
+         * (`scrim-text`, app.css), reaching 0.75rem above and below, half
+         * the gap between two pieces, so their boxes meet rather than
+         * stack. The photo's corners stay clear, and from 768 px each
+         * scrim's box stays 2rem or more inside the photo's sides; a piece
+         * set at the column's start edge takes `scrim-start`. Off for a
+         * band with no text on it.
          */
         overlay?: boolean;
       }
@@ -61,6 +64,8 @@ export function Band({
     <section
       className={cn(
         "relative isolate overflow-hidden py-24 md:py-32",
+        // The scrim measures the photo by its width (`100cqw`, app.css).
+        image && overlay && "@container",
         VARIANTS[variant],
         className
       )}
