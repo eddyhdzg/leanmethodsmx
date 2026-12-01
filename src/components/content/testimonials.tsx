@@ -27,12 +27,19 @@ function Avatar({ testimonial }: Readonly<{ testimonial: Testimonial }>) {
   );
 }
 
+/**
+ * A testimonial as the Sheet holds it, in Spanish on English pages too:
+ * marked `es-MX` (the Sheet has no English column).
+ */
 function Quote({ testimonial }: Readonly<{ testimonial: Testimonial }>) {
   const byline = [testimonial.role, testimonial.company]
     .filter(Boolean)
     .join(", ");
   return (
-    <figure className="bg-card text-card-foreground flex h-full flex-col gap-4 rounded-lg border p-6">
+    <figure
+      className="bg-card text-card-foreground flex h-full flex-col gap-4 rounded-lg border p-6"
+      lang="es-MX"
+    >
       <blockquote className="flex-1 text-lg">
         <p>{testimonial.text}</p>
       </blockquote>

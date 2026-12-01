@@ -27,6 +27,19 @@ const XHTML_LINK = /<xhtml:link\b[^>]*>/gu;
 const LINK_TAG = /<link\b[^>]*>/gu;
 const ATTR = /(?<name>[\w:-]+)="(?<value>[^"]*)"/gu;
 const MD_LINK = /\[[^\]]+\]\((?<url>[^\s)]+)\)/gu;
+const SITE_LINK = /\]\((?<href>\/[^\s)]*)\)/gu;
+
+/**
+ * An English page's Markdown as agents get it: its site links at their
+ * English URLs (src/lib/seo/content.ts), the anchors unchanged.
+ */
+function withEnglishLinks(body: string): string {
+  return body.replace(SITE_LINK, (_link, href: string) => {
+    const [path = "", hash] = href.split("#");
+    const english = englishPath(path) ?? path;
+    return `](${english}${hash === undefined ? "" : `#${hash}`})`;
+  });
+}
 
 // sitemapXml (src/lib/seo/agent-files.ts) lists a page in each enabled
 // locale it exists in, then x-default, the Spanish page.
@@ -250,9 +263,25 @@ test("llms-full.txt holds the page content", async ({ request }) => {
     (page) => page.locale === "es" || env.FEATURE_EN
   );
   for (const page of shown) {
-    expect(body, `${page.locale} ${page.id}`).toContain(page.body.trim());
+    const markdown = page.body.trim();
+    expect(body, `${page.locale} ${page.id}`).toContain(
+      page.locale === "en" ? withEnglishLinks(markdown) : markdown
+    );
   }
 });
+
+// The home's twin, with English on: its cards link the English pages.
+for (const path of env.FEATURE_EN ? ["/en.md"] : []) {
+  test(`${path} links the English pages, not the Spanish ones`, async ({
+    request,
+  }) => {
+    const { response, body } = await text(request, path);
+    expect(response.status()).toBe(200);
+    expect(body).toContain("](/en/training)");
+    expect(body).toContain("](/en/consulting)");
+    expect(body).not.toContain("](/entrenamiento)");
+  });
+}
 
 test("/index.md is markdown with agent front matter", async ({ request }) => {
   const { response, body } = await text(request, "/index.md");

@@ -69,12 +69,14 @@ jobs:
       - run: pnpm build
 
       # The public pages, one per content/sources.json entry, in Spanish and
-      # in English.
+      # in English (Spanish only without FEATURE_EN).
       - name: Prerendered pages
         run: |
           count=$(find .cloudflare/output/v1/workers/default/assets -name '*.html' | wc -l | tr -d ' ')
           echo "Prerendered: $count page(s)" >> "$GITHUB_STEP_SUMMARY"
-          test "$count" -ge 30
+          want=15
+          if [ "$FEATURE_EN" = "true" ] || [ "$FEATURE_EN" = "1" ]; then want=30; fi
+          test "$count" -ge "$want"
 
       # The built robots.txt, sitemap, llms.txt and page heads.
       - run: node scripts/check-seo.ts

@@ -158,12 +158,15 @@ test.describe("English on: the switch goes to the same page", () => {
     it(`${spanish} and ${english} link each other in the prerendered HTML`, async ({
       request,
     }) => {
-      // No JavaScript: the header's, the menu's and the footer's links are
-      // in the HTML the server sends.
+      // No JavaScript: the header's and the footer's links are in the HTML
+      // the server sends (the mobile menu loads on its first tap).
+      const footer = (html: string) => html.slice(html.indexOf("<footer"));
       const there = await (await request.get(spanish)).text();
-      expect(there).toContain(`href="${english}"`);
+      expect(there.split(`href="${english}"`).length).toBeGreaterThanOrEqual(3);
+      expect(footer(there)).toContain(`href="${english}"`);
       const back = await (await request.get(english)).text();
-      expect(back).toContain(`href="${spanish}"`);
+      expect(back.split(`href="${spanish}"`).length).toBeGreaterThanOrEqual(3);
+      expect(footer(back)).toContain(`href="${spanish}"`);
     });
 
     it(`${spanish} and ${english}: the footer's link switches both ways`, async ({

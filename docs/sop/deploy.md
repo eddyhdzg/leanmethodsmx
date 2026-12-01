@@ -16,7 +16,8 @@ laptop runs a remote D1 command.
 Repository settings, Secrets and variables, Actions. Without the first two
 secrets, `pr-preview.yml` and `release.yml` end green with a notice and deploy
 nothing. All are set except `GOOGLE_SERVICE_ACCOUNT_JSON` (checked Nov 29
-2026) and `FEATURE_EN` (checked Dec 1 2026: set it to `true`). Production declares
+2026) and `FEATURE_EN` (checked Dec 1 2026), which no workflow reads
+since M3 (below). Production declares
 `BETTER_AUTH_SECRET`, `ADMIN_EMAILS` and `CF_ANALYTICS_API_TOKEN`, so a
 release refuses to upload until all three are set. The content sync opens
 its pull requests with `GITHUB_TOKEN`, so it also needs Settings, Actions,
@@ -37,7 +38,7 @@ General, **Allow GitHub Actions to create and approve pull requests**
 | `LEAD_RECIPIENT`, `LEAD_BCC`  | variable | Production's lead inbox and its backup copy                          | production builds only |
 | `LEAD_TEST_RECIPIENT`         | variable | The only inbox a preview may mail. Unset: previews only log leads    | preview builds only |
 | `CF_WEB_ANALYTICS_TOKEN`      | variable | Web Analytics beacon token (brief 05), `d689373c557c4fa1958f3eaddde29620` | production builds only |
-| `FEATURE_EN`                  | variable | `true`: English is live (M3). `ci.yml`, `pr-preview.yml` and `release.yml` also write `"true"` themselves, so a missing variable never ships the Spanish site alone | builds |
+| `FEATURE_EN`                  | variable | `true` (English is live, M3). No workflow reads it: `ci.yml`, `pr-preview.yml` and `release.yml` write `"true"` themselves, so a missing or cleared variable never ships the Spanish site alone, and it cannot turn English off ([toggles](#toggles)). Set, it records what ships | none |
 | `PUBLIC_CONTACT`              | variable | The public contact block as JSON (`ContactSchema`: `email`, `telephone` as `+52-81-...`, `address` as a schema.org PostalAddress): the footer, `/contacto` and the Organization JSON-LD. Never in the repo; unset, they leave it out | builds, e2e |
 
 The D1 database id is pinned in `cloudflare.config.ts` and `release.yml`, not
@@ -282,7 +283,9 @@ Optional features stay off until their flag is set at build time
   URL, so every `/en` path, `/en/api` included, is the Spanish 404, and the
   switch is a muted "EN" button named "English, coming soon"; CI's
   `spanish-only` job builds that and runs the specs that read the flag.
-  To take English down, set the three workflows' `FEATURE_EN` to `""`.
+  To take English down, set the three workflows' `FEATURE_EN` to `""` (the
+  repository variable does nothing): CI's page count and Lighthouse's
+  templates follow the flag.
 - **At M4** (domain move): set `workersDev` and `previewUrls` to `false` and
   add the domain in `cloudflare.config.ts`; the next release applies them
   (step 6 above). Add the domain to `AUTH_ALLOWED_HOSTS`

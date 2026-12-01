@@ -46,11 +46,15 @@ export function UpcomingCohorts({
               {[
                 modalityText([cohort.modality]),
                 cohort.city,
-                cohort.format,
                 cohort.hours ? m.program_hours({ hours: cohort.hours }) : null,
               ]
                 .filter(Boolean)
                 .join(" · ")}
+              {/* The Sheet's own words ("Abierto al público"), in Spanish
+                  on English pages too: marked so. */}
+              {cohort.format ? (
+                <span lang="es-MX"> · {cohort.format}</span>
+              ) : null}
             </p>
           </li>
         );

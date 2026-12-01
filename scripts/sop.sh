@@ -9,7 +9,7 @@ set -uo pipefail
 cd "$(dirname "$0")/.."
 
 WANT_WORKER=164 # vitest project "worker": workerd + local D1
-WANT_UNIT=394   # vitest project "unit", in EACH of the three time zones
+WANT_UNIT=396   # vitest project "unit", in EACH of the three time zones
 WANT_PAGES=30   # the public pages (content/sources.json), Spanish and English
 
 # The build is production's: English on (FEATURE_EN), unless the caller sets
