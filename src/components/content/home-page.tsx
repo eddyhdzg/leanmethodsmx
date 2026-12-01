@@ -67,7 +67,7 @@ const belowTheFold = createIsomorphicFn()
   }));
 const { ClientLogoBand, Inlines, Testimonials } = belowTheFold();
 
-/** The methods' photos, in the order content/es/inicio.md lists them. */
+/** The methods' photos, in the order content/{es,en}/inicio.md list them. */
 const TILE_PHOTOS = [
   { source: planeacion, alt: m.home_tile_planning_alt },
   { source: innovacion, alt: m.home_tile_innovation_alt },
@@ -109,8 +109,8 @@ function serviceCard(section: OutlineSection, locale: Locale) {
  * Inicio, as leanmethods.com.mx lays it out with the US site's blocks: the
  * photo hero, the three methods as photo tiles, the statement, the training
  * and consulting cards over a photo band, a photo band and the clients.
- * The text is the page's Markdown (`lang` marks it, Spanish on an English
- * page until its translation exists): its two lines, the three `###`
+ * The text is the page's Markdown, in the page's language (`lang` marks
+ * it): its two lines, the three `###`
  * methods, then a `##` per card. The labels are messages.
  */
 export function HomePage({

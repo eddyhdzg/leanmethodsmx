@@ -58,8 +58,8 @@ function defaultHead(notFound: boolean | undefined) {
   ];
 }
 
-// `/en` and below are a Spanish 404 until English ships: without FEATURE_EN
-// Paraglide compiles no English URL (src/i18n/url-patterns.ts).
+// `/en` and below are a Spanish 404 in a build without English: without
+// FEATURE_EN Paraglide compiles no English URL (src/i18n/url-patterns.ts).
 export const Route = createRootRoute({
   head: ({ match }) => ({
     meta: [

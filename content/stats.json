@@ -1,8 +1,20 @@
 {
   "entrenamiento": [
-    { "value": "10,521", "label": "Ejecutivos & Champions" },
-    { "value": "1,813", "label": "Green Belts & Lean Leaders" },
-    { "value": "6,458", "label": "Black Belts" },
-    { "value": "353", "label": "Master Black Belts" }
+    {
+      "value": "10,521",
+      "label": "Ejecutivos & Champions",
+      "en": "Executives and Champions"
+    },
+    {
+      "value": "1,813",
+      "label": "Green Belts & Lean Leaders",
+      "en": "Green Belts and Lean Leaders"
+    },
+    { "value": "6,458", "label": "Black Belts", "en": "Black Belts" },
+    {
+      "value": "353",
+      "label": "Master Black Belts",
+      "en": "Master Black Belts"
+    }
   ]
 }

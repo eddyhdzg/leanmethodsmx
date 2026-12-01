@@ -21,7 +21,7 @@ function forAgents(page: Page): Page {
   }
   const locale = { locale: page.locale };
   const table = matrixMarkdown(
-    programMatrix(),
+    programMatrix(page.locale),
     m.matrix_caption({}, locale),
     {
       covered: m.matrix_included({}, locale),

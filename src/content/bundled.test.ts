@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { pageData, pickLists } from "./bundled";
 import { greenBeltNov2024 } from "./fixtures";
+import { localized } from "./load";
 import { readContent } from "./read-content";
 import type { Testimonial } from "./schema";
 
@@ -67,5 +68,26 @@ describe("pageData", () => {
     ]);
     expect(choose.matrix).toEqual(content.matrix);
     expect(choose.programs).toEqual(content.programs);
+  });
+
+  it("gives an English page its English text, figures, programs and table", () => {
+    const english = localized(content, "en");
+    const training = pageData("entrenamiento", "en", NOW, [
+      "matrix",
+      "programs",
+    ]);
+    expect(training.page.locale).toBe("en");
+    expect(training.page.title).toBe(
+      content.pages.find((p) => p.id === "entrenamiento" && p.locale === "en")
+        ?.title
+    );
+    expect(training.stats).toEqual(english.stats.entrenamiento);
+    expect(training.matrix).toEqual(english.matrix);
+    expect(training.programs).toEqual(english.programs);
+    // Its breadcrumbs name the English parent page.
+    const program = pageData("green-belt", "en", NOW, []);
+    expect(program.trail).toEqual([
+      { name: training.page.title, path: "/entrenamiento" },
+    ]);
   });
 });

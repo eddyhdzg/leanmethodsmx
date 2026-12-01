@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { localized } from "./load";
 import {
   coverage,
   coverageText,
@@ -9,7 +10,8 @@ import {
 import { readContent } from "./read-content";
 import { ProgramMatrixSchema } from "./schema";
 
-const { matrix, sources } = readContent();
+const content = readContent();
+const { matrix, sources } = content;
 
 const PHASES = [
   "Definición",
@@ -112,6 +114,33 @@ describe("content/program-matrix.json (the MX programas.jpg, 2025)", () => {
   });
 });
 
+describe("the table on English pages", () => {
+  const english = localized(content, "en").matrix;
+
+  it("names its levels and phases in English, and covers the same cells", () => {
+    expect(english.levels.map((level) => level.label)).toEqual([
+      "Basic",
+      "Advanced",
+    ]);
+    expect(english.phases).toEqual([
+      "Definition",
+      "Lean",
+      "Measure",
+      "Analyze",
+      "Improve",
+      "Control",
+    ]);
+    expect(coverage(english, "yellow-belt")).toEqual([
+      { level: "Basic", phases: ["Definition", "Lean"] },
+    ]);
+    expect(coverageText(english)).toContain(
+      "Black Belt: Basic: Definition, Lean, Measure, Analyze, Improve, Control. Advanced: Definition, Lean, Measure, Analyze, Improve, Control."
+    );
+    expect(english.labels).toEqual(matrix.labels);
+    expect("en" in english).toBe(false);
+  });
+});
+
 describe("ProgramMatrixSchema", () => {
   const valid = {
     programs: ["champion"],
@@ -119,6 +148,7 @@ describe("ProgramMatrixSchema", () => {
     levels: [{ id: "basico", label: "Básico" }],
     phases: ["Definición"],
     covers: { champion: { basico: ["Definición"] } },
+    en: { levels: { basico: "Basic" }, phases: ["Definition"] },
   };
 
   it("takes a valid matrix", () => {
@@ -139,6 +169,17 @@ describe("ProgramMatrixSchema", () => {
       'no column label for "champion"',
       'unknown level "avanzado", phase "Lean"',
       '"black-belt" is not in programs',
+    ]);
+  });
+
+  it("names a level or a phase with no English name", () => {
+    const result = ProgramMatrixSchema.safeParse({
+      ...valid,
+      en: { levels: { avanzado: "Advanced" }, phases: [] },
+    });
+    expect(result.error?.issues.map((issue) => issue.message)).toEqual([
+      "name each level once in English: basico",
+      "name the 1 phases in English, in their order",
     ]);
   });
 });

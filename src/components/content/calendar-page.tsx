@@ -14,7 +14,7 @@ import { ColumnMarkdown, ExtraLead } from "./page-sections";
  * The training calendar: the photo the MX dates page bannered (the contact
  * hero is its full size), every upcoming date from the Sheet (or "Próximas
  * fechas: contáctanos"), then the page's sections: the first beside its
- * title, the rest as muted bands. Every word of content/es/calendario.md
+ * title, the rest as muted bands. Every word of content/{es,en}/calendario.md
  * shows, in its order. Alt text follows the text's language.
  */
 export function CalendarPage({

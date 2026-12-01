@@ -51,7 +51,8 @@ const TEXT_LINK =
 const FORM_ID = "solicitud-de-informacion";
 
 /**
- * The `##` sections content/es/entrenamiento.md holds, by heading id. A
+ * The `##` sections content/{es,en}/entrenamiento.md hold, by their id in
+ * content/sources.json, the same in both languages. A
  * section this list misses still shows: as figures when it is a list of
  * them, else as a plain band.
  */
@@ -324,11 +325,11 @@ function UpcomingTrainings({
  * un profesionista de alto valor" on navy, the two modalities as photos,
  * the trained people's figures, the program table, a card per
  * certification ("Explora las certificaciones disponibles"), then
- * "Próximos entrenamientos". Every word of content/es/entrenamiento.md
+ * "Próximos entrenamientos". Every word of content/{es,en}/entrenamiento.md
  * shows, in its order; text the layout does not know shows plainly
  * (ExtraLead, MoreSections). The programs, cohorts, table and figures are
  * the Sheet's and content/'s. Alt text follows the text's language,
- * `page.locale`: Spanish while /en shows the Spanish page.
+ * `page.locale`.
  */
 export function TrainingPage({
   data,

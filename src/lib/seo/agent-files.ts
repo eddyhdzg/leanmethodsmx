@@ -65,8 +65,19 @@ function notFoundMarkdown(site: Site): string {
   ].join("\n");
 }
 
+/** The Spanish home's description: llms.txt speaks the base locale. */
 function homeSummary(pages: Page[]): string {
-  return pages.find((page) => page.path === "/")?.description ?? SITE_NAME;
+  const home = pages.find(
+    (page) => page.path === "/" && page.locale === baseLocale
+  );
+  return home?.description ?? SITE_NAME;
+}
+
+/** What llms.txt says the site is: Spanish, and English too when it is on. */
+function languages(pages: Page[]): string {
+  return pages.some((page) => page.locale !== baseLocale)
+    ? "Sitio en español de México (es-MX), con cada página también en inglés (en), bajo /en."
+    : "Sitio en español de México (es-MX).";
 }
 
 const mdLink = (page: Page, site: Site) =>
@@ -79,7 +90,7 @@ export function llmsTxt(pages: Page[], site: Site = SITE): string {
     "",
     `> ${homeSummary(pages)}`,
     "",
-    "Sitio en español de México (es-MX). Cada página tiene una versión en Markdown con front matter YAML: agrega .md a su ruta (/index.md para el inicio).",
+    `${languages(pages)} Cada página tiene una versión en Markdown con front matter YAML: agrega .md a su ruta (/index.md para el inicio).`,
     "",
     "## Búsqueda",
     "",

@@ -21,7 +21,8 @@ import { LazyProgramMatrixBlock } from "./lazy-program-matrix";
 import { ColumnMarkdown, ExtraLead } from "./page-sections";
 import { ZoomableImage } from "./zoomable-image";
 
-/** "Programas", the section that holds the jump row (content/es). */
+/** "Programas", the section that holds the jump row: its id in both
+ * languages (content/sources.json). */
 const PROGRAMS = "programas";
 
 type Link = Extract<Inline, { type: "link" }>;
@@ -169,7 +170,7 @@ function ProgramSection({
  * ¿Qué programa elegir?, in the MX page's words: the training photo, then
  * "Programas" (the jump row, the program table and the MX diagram), each
  * program's section with its MX link, and the certification cards. Every
- * word of content/es/que-programa-elegir.md shows, in its order. Alt text
+ * word of content/{es,en}/que-programa-elegir.md shows, in its order. Alt text
  * follows the text's language, `page.locale`.
  */
 export function ChooseProgramPage({

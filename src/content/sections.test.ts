@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, it as test } from "vitest";
 import type { Block } from "./markdown";
 import { parseMarkdown, plainText } from "./markdown";
 import { readContent } from "./read-content";
@@ -118,44 +118,49 @@ describe("listStats", () => {
   });
 });
 
-describe("the pages laid out by section (content/es)", () => {
-  const content = readContent();
-  const ids = (id: string) =>
-    splitSections(
-      content.pages.find((p) => p.id === id && p.locale === "es")?.blocks ?? []
-    ).sections.map((s) => s.heading.id);
+describe.each(["es", "en"])(
+  "the pages laid out by section (content/%s)",
+  (locale) => {
+    const content = readContent();
+    const ids = (id: string) =>
+      splitSections(
+        content.pages.find((p) => p.id === id && p.locale === locale)?.blocks ??
+          []
+      ).sections.map((s) => s.heading.id);
 
-  // The ids each layout looks up (quienes-somos-page.tsx,
-  // consultoria-page.tsx). A renamed heading would leave its styled block
-  // and fall to the plain bands at the end; an added one just lands there.
-  it("keep the headings their layouts place", () => {
-    expect(ids("quienes-somos")).toEqual(
-      expect.arrayContaining([
-        "nuestras-raices",
-        "nuestra-trayectoria",
-        "la-solucion-esta-dentro-de-su-empresa",
-        "nuestros-principios-basicos",
-        "presencia-global-con-un-impacto-local",
-        "mensaje-del-director",
-      ])
-    );
-    expect(ids("consultoria")).toEqual(
-      expect.arrayContaining([
-        "cada-problema-requiere-una-solucion-a-la-medida",
-        "planeacion-estrategica",
-        "innovacion-y-diseno",
-        "todo-es-posible",
-      ])
-    );
-    // Brief 09 C3: the home's Lean Six Sigma block is not on the MX page.
-    expect(ids("consultoria")).not.toContain("lean-six-sigma");
-    // training-page.tsx and choose-program-page.tsx.
-    expect(ids("entrenamiento")).toEqual(
-      expect.arrayContaining([
-        "conviertete-en-un-profesionista-de-alto-valor",
-        "modalidades",
-      ])
-    );
-    expect(ids("que-programa-elegir")[0]).toBe("programas");
-  });
-});
+    // The ids each layout looks up (quienes-somos-page.tsx,
+    // consultoria-page.tsx), the same in both languages (content/sources.json).
+    // A renamed heading would leave its styled block and fall to the plain
+    // bands at the end; an added one just lands there.
+    test("keep the headings their layouts place", () => {
+      expect(ids("quienes-somos")).toEqual(
+        expect.arrayContaining([
+          "nuestras-raices",
+          "nuestra-trayectoria",
+          "la-solucion-esta-dentro-de-su-empresa",
+          "nuestros-principios-basicos",
+          "presencia-global-con-un-impacto-local",
+          "mensaje-del-director",
+        ])
+      );
+      expect(ids("consultoria")).toEqual(
+        expect.arrayContaining([
+          "cada-problema-requiere-una-solucion-a-la-medida",
+          "planeacion-estrategica",
+          "innovacion-y-diseno",
+          "todo-es-posible",
+        ])
+      );
+      // Brief 09 C3: the home's Lean Six Sigma block is not on the MX page.
+      expect(ids("consultoria")).not.toContain("lean-six-sigma");
+      // training-page.tsx and choose-program-page.tsx.
+      expect(ids("entrenamiento")).toEqual(
+        expect.arrayContaining([
+          "conviertete-en-un-profesionista-de-alto-valor",
+          "modalidades",
+        ])
+      );
+      expect(ids("que-programa-elegir")[0]).toBe("programas");
+    });
+  }
+);

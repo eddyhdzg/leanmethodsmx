@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Plugin } from "vite";
 import { z } from "zod";
+import { localized } from "../src/content/load.ts";
 import { readContent } from "../src/content/read-content.ts";
 import type { Locale } from "../src/content/schema.ts";
 import type { IndexLabels } from "../src/lib/search/build-index.ts";
@@ -97,7 +98,13 @@ export function searchIndex({ english }: { english: boolean }): Plugin {
     return Object.fromEntries(
       locales.map((locale) => [
         locale,
-        buildSearchIndex(content, locale, indexLabels(root, locale), now),
+        buildSearchIndex(
+          // The programs' names and summaries, and the table, in `locale`.
+          { ...content, ...localized(content, locale) },
+          locale,
+          indexLabels(root, locale),
+          now
+        ),
       ])
     );
   };
