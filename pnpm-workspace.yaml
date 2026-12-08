@@ -18,8 +18,8 @@ overrides:
   # libvips copies in one process can crash it (macOS warns on every build).
   sharp: 0.35.6
 
-# @cloudflare/vite-plugin stays on 2.0.0-rc.5 (rc.6 exists): cf 1.0.0-rc.6,
-# the newest cf, pins the same miniflare 5.20261123.1-beta, @cloudflare/config
-# and build-output-utils 1.0.0-rc.4, and rc.6 moves all three, which would
-# install a second copy of each. Move the plugin with the cf release that
-# matches it.
+# cf and @cloudflare/vite-plugin are pinned exactly, and
+# @cloudflare/vitest-plugin moves with them: all three pin one miniflare
+# (5.20261207.0 for cf 1.0.0, the plugin 2.0.0 and the vitest plugin 1.11.0).
+# cf and the plugin also share @cloudflare/config, build-output-utils and
+# runtime-types. One moved alone can install a second copy of each.
