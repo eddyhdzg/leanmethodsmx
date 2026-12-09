@@ -123,6 +123,15 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
 
+      # A fresh runner's first Lighthouse run is cold: it takes 18 to 19 s,
+      # the rest 11, and its main thread runs slow. LHCI measures `/` first,
+      # so its first run scored 0.73 to 0.77 while every run of every other
+      # page scored 0.96 or more, and its median rested on two runs. This
+      # run takes the cold start unmeasured: the autorun below deletes its
+      # report (collect is not --additive).
+      - name: Warm up Lighthouse (not measured)
+        run: pnpm exec lhci collect --url=http://localhost:4173/ --numberOfRuns=1
+
       # lighthouserc.mjs lists the templates (the sitemap must hold each one)
       # and starts the server.
       - name: Lighthouse (mobile, local build)

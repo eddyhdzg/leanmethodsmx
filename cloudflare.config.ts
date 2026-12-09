@@ -102,11 +102,13 @@ export default defineConfig((ctx) => {
     accountId: ACCOUNT_ID,
     worker: {
       name: pr ? `leanmethodsmx-pr-${pr}` : "leanmethodsmx",
-      // The newest date the bundled workerd supports.
+      // A date the bundled workerd supports. A newer one changes runtime
+      // behavior, so it moves in a change of its own.
       compatibilityDate: "2026-11-23",
       compatibilityFlags: ["nodejs_compat"],
-      // Declare no `exports.default` here: @cloudflare/vite-plugin 2.0.0-rc.5
-      // then breaks `pnpm dev` (eddyhdzg carries a patch for it).
+      // Declare no `exports.default` here: @cloudflare/vite-plugin, 2.0.0
+      // included, then writes `export const default` into its dev entry and
+      // workerd will not start (eddyhdzg carries a patch for it).
       entrypoint,
       // Both on until the domain moves (M4): production lives at
       // leanmethodsmx.eddyhdzg.workers.dev, previews at
