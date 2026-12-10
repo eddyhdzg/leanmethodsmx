@@ -56,7 +56,7 @@ Verified against `eddyhdzg/leanmethodsmx@dd8f890` (10 Dec 2026). Solid nodes and
 </picture>
 
 ```mermaid
-%% Lean Methods México — verified against eddyhdzg/leanmethodsmx@dd8f890 (10 Dec 2026)
+%% Lean Methods México: verified against eddyhdzg/leanmethodsmx@dd8f890 (10 Dec 2026)
 %% Solid = confirmed in code. Dashed only: Search for Agents after the M4
 %% domain move, and the planned Hostinger → Cloudflare DNS move (mail kept).
 %% Astro, Vercel, wrangler, and Cloudflare Access are not in this stack.
