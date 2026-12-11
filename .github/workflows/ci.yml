@@ -31,7 +31,7 @@ env:
 
 jobs:
   verify:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 25
     env:
       # English is on in production and every preview (M3): CI builds and
@@ -156,7 +156,7 @@ jobs:
   # alone, `/en` a Spanish 404 and the language switch muted (brief 08).
   # This job builds that and runs the specs that read the flag.
   spanish-only:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

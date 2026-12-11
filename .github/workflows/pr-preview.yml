@@ -214,7 +214,7 @@ jobs:
   quality:
     needs: preview
     if: needs.preview.outputs.url != ''
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     # Lighthouse audits twenty templates: each Spanish one and its English twin.
     timeout-minutes: 40
     env:
