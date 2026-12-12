@@ -19,7 +19,7 @@ cp .env.example .env.local
 pnpm dev
 ```
 
-Node 24 or newer; pnpm comes from `packageManager` (`pnpm@12.23.0`). Local dev uses a local D1, never production’s.
+Node 24 or newer; pnpm comes from `packageManager` (`pnpm@12.29.0`). Local dev uses a local D1, never production’s.
 
 | Command | Does |
 | --- | --- |
@@ -145,8 +145,5 @@ The site uses self-hosted Montserrat (labels and UI), Nunito Sans (body), and Ne
 
 | | | |
 |---|---|---|
-| Facts | [facts.md](facts.md) | each fact with its source and the SHA it was checked against |
-| Verify | [VERIFY.md](VERIFY.md) | verification log and lint |
-| Diagram source | [src.html](src.html), [stack.mmd](stack.mmd), [build/gen.py](build/gen.py) | generator and Mermaid |
 | Exports | [docs/](docs/) | light/dark PNG and SVG, plus the logos |
 | Repo | [`AGENTS.md`](https://github.com/eddyhdzg/leanmethodsmx/blob/main/AGENTS.md), [`docs/STACK.md`](https://github.com/eddyhdzg/leanmethodsmx/blob/main/docs/STACK.md), [`docs/sop/deploy.md`](https://github.com/eddyhdzg/leanmethodsmx/blob/main/docs/sop/deploy.md), [`docs/search.md`](https://github.com/eddyhdzg/leanmethodsmx/blob/main/docs/search.md), [`CONTRIBUTING.md`](https://github.com/eddyhdzg/leanmethodsmx/blob/main/CONTRIBUTING.md) | rules, approved packages, deploy runbook, search, content sync |
