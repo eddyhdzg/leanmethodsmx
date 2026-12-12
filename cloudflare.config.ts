@@ -106,7 +106,7 @@ export default defineConfig((ctx) => {
       // behavior, so it moves in a change of its own.
       compatibilityDate: "2026-11-23",
       compatibilityFlags: ["nodejs_compat"],
-      // Declare no `exports.default` here: @cloudflare/vite-plugin, 2.0.0
+      // Declare no `exports.default` here: @cloudflare/vite-plugin, 2.0.3
       // included, then writes `export const default` into its dev entry and
       // workerd will not start (eddyhdzg carries a patch for it).
       entrypoint,

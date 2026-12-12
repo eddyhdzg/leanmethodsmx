@@ -19,7 +19,7 @@ cp .env.example .env.local
 pnpm dev
 ```
 
-Node 24 or newer; pnpm comes from `packageManager` (`pnpm@12.23.0`). Local dev uses a local D1, never production’s.
+Node 24 or newer; pnpm comes from `packageManager` (`pnpm@12.29.0`). Local dev uses a local D1, never production’s.
 
 | Command | Does |
 | --- | --- |
