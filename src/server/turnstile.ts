@@ -40,8 +40,7 @@ export interface TurnstileCheck {
 }
 
 export type TurnstileResult =
-  | { success: true }
-  | { success: false; reason: string };
+  { success: true } | { success: false; reason: string };
 
 function fail(reason: string): TurnstileResult {
   return { success: false, reason };

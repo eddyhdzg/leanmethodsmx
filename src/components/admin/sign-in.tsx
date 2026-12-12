@@ -8,12 +8,7 @@ import { Turnstile } from "./turnstile";
 const SITE_KEY = import.meta.env.VITE_TURNSTILE_SITE_KEY || null;
 
 type Status =
-  | "idle"
-  | "sending"
-  | "sent"
-  | "rate-limited"
-  | "turnstile"
-  | "failed";
+  "idle" | "sending" | "sent" | "rate-limited" | "turnstile" | "failed";
 
 // The answer for every address is the same 200, allowlisted or not.
 const STATUS_BY_CODE: Record<number, Status> = {
