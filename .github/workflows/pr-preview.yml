@@ -343,7 +343,7 @@ jobs:
       # The changed files, and the sticky comment through the REST
       # issue-comment endpoints.
       issues: write
-      pull-requests: read
+      pull-requests: write
     env:
       BASE_URL: ${{ needs.preview.outputs.url }}
       FEATURE_EN: "true"
