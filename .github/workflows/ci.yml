@@ -5,6 +5,13 @@ name: CI
 # a pull request GITHUB_TOKEN opens until a maintainer approves them). No
 # Cloudflare credentials: the build, the tests and the e2e run entirely on
 # the runner (local workerd, local D1).
+#
+# The gates run as parallel jobs: lint, unit tests, the build, the e2e in
+# four shards and Lighthouse in five passes. `verify` and `lighthouse`, the
+# two jobs they used to be, wait for them and keep those check names. A pull
+# request that changes only documentation skips the build, e2e and
+# Lighthouse steps inside each job (.github/actions/changes), never with
+# `paths` filters, so every check still reports.
 
 on:
   pull_request:
@@ -28,49 +35,65 @@ env:
   # A made-up contact block, so the build and the e2e exercise it. Previews
   # and production get the real one from the PUBLIC_CONTACT variable.
   PUBLIC_CONTACT: '{"email":"contacto@example.com","telephone":"+52-81-0000-0000","address":{"streetAddress":"Calle Ejemplo 100","addressLocality":"Monterrey","addressRegion":"Nuevo León","postalCode":"64000","addressCountry":"MX"}}'
+  # English is on in production and every preview (M3): CI builds and tests
+  # the bilingual site. The unit tests and spanish-only turn it off.
+  FEATURE_EN: "true"
 
 jobs:
-  verify:
+  # Types, Biome, oxlint, knip and react-doctor (no network, fails on
+  # warnings). Seconds each, so they run on docs-only changes too.
+  lint:
+    name: lint and types
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
-    env:
-      # English is on in production and every preview (M3): CI builds and
-      # tests the bilingual site.
-      FEATURE_EN: "true"
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-
-      # Reads the pnpm version from package.json `packageManager`.
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: 24
-          cache: pnpm
-
-      - run: pnpm install --frozen-lockfile
-
+      - uses: ./.github/actions/setup
       - run: pnpm typecheck
       - run: pnpm lint
       # oxlint correctness, the complexity cap and @shadcn/lint.
       - run: pnpm lint:ox
-      # Dead code and unused dependencies, then react-doctor (no network,
-      # fails on warnings).
       - run: pnpm knip
       - run: pnpm react-doctor
-      # Worker tests inside workerd, then the unit tests under three zones.
-      # They compile Paraglide with English off, as vitest.config.ts defines
-      # it; url-patterns.test.ts compiles the English runtime on its own.
+
+  # Worker tests inside workerd, then the unit tests under three zones. They
+  # compile Paraglide with English off, as vitest.config.ts defines it;
+  # url-patterns.test.ts compiles the English runtime on its own. Docs-only
+  # changes run them too: src/lib/prose.test.ts reads the docs.
+  unit:
+    name: unit tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      FEATURE_EN: ""
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
       - run: pnpm test
-        env:
-          FEATURE_EN: ""
-      - run: pnpm build
+
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - id: changes
+        uses: ./.github/actions/changes
+      - if: steps.changes.outputs.code == 'true'
+        uses: ./.github/actions/setup
+      - if: steps.changes.outputs.code == 'true'
+        run: pnpm build
 
       # The public pages, one per content/sources.json entry, in Spanish and
       # in English (Spanish only without FEATURE_EN).
       - name: Prerendered pages
+        if: steps.changes.outputs.code == 'true'
         run: |
           count=$(find .cloudflare/output/v1/workers/default/assets -name '*.html' | wc -l | tr -d ' ')
           echo "Prerendered: $count page(s)" >> "$GITHUB_STEP_SUMMARY"
@@ -79,74 +102,92 @@ jobs:
           test "$count" -ge "$want"
 
       # The built robots.txt, sitemap, llms.txt and page heads.
-      - run: node scripts/check-seo.ts
+      - if: steps.changes.outputs.code == 'true'
+        run: node scripts/check-seo.ts
 
-      - name: Cache Playwright browsers
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
-
-      - run: pnpm exec playwright install --with-deps chromium
-
-      # Playwright + axe against `vite preview` (the built Worker in workerd).
-      - run: pnpm e2e
-
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always()
-        with:
-          name: ci-reports
-          path: playwright-report
-          if-no-files-found: ignore
-
-  # Mobile Lighthouse on the built Worker, so every PR has scores even
-  # before previews deploy; pr-preview.yml runs it again on the preview.
-  # Its own job, beside verify: twenty templates (each Spanish page and its
-  # English twin) take as long as the rest of CI.
-  lighthouse:
-    runs-on: ubuntu-latest
-    timeout-minutes: 25
-    env:
-      FEATURE_EN: "true"
+  # Playwright + axe against `vite preview` (the built Worker in workerd),
+  # a quarter of the tests per shard. Each shard builds for itself: the
+  # build takes under a minute, less than waiting for one to download.
+  e2e:
+    name: e2e ${{ matrix.shard }}/4
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 2
+      - id: changes
+        uses: ./.github/actions/changes
+      - if: steps.changes.outputs.code == 'true'
+        uses: ./.github/actions/setup
+      - if: steps.changes.outputs.code == 'true'
+        run: pnpm build
+      - if: steps.changes.outputs.code == 'true'
+        uses: ./.github/actions/playwright
+      - if: steps.changes.outputs.code == 'true'
+        run: pnpm e2e --shard=${{ matrix.shard }}/4
 
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
         with:
-          node-version: 24
-          cache: pnpm
+          name: ci-reports-${{ matrix.shard }}
+          path: playwright-report
+          if-no-files-found: ignore
 
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm build
+  # Mobile Lighthouse on the built Worker, so every PR has scores even before
+  # its preview deploys; pr-preview.yml runs it again on the preview. Four
+  # passes split the twenty templates (each Spanish page and its English
+  # twin, lighthouserc.mjs LHCI_SHARD); the fifth audits the 404 and
+  # /admin/entrar, which no sitemap lists: the same assertions, minus the
+  # two SEO audits that ask for an indexable 200 (LHCI_NOINDEX).
+  lhci:
+    name: lighthouse ${{ matrix.pass }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        pass: ["1/4", "2/4", "3/4", "4/4", noindex]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - id: changes
+        uses: ./.github/actions/changes
+      - if: steps.changes.outputs.code == 'true'
+        uses: ./.github/actions/setup
+      - if: steps.changes.outputs.code == 'true'
+        run: pnpm build
 
       # A fresh runner's first Lighthouse run is cold: it takes 18 to 19 s,
-      # the rest 11, and its main thread runs slow. LHCI measures `/` first,
+      # the rest 11, and its main thread runs slow. LHCI measured `/` first,
       # so its first run scored 0.73 to 0.77 while every run of every other
       # page scored 0.96 or more, and its median rested on two runs. This
       # run takes the cold start unmeasured: the autorun below deletes its
       # report (collect is not --additive).
       - name: Warm up Lighthouse (not measured)
+        if: steps.changes.outputs.code == 'true'
         run: pnpm exec lhci collect --url=http://localhost:4173/ --numberOfRuns=1
 
       # lighthouserc.mjs lists the templates (the sitemap must hold each one)
       # and starts the server.
-      - name: Lighthouse (mobile, local build)
+      - name: Lighthouse (mobile, local build, ${{ matrix.pass }})
+        if: steps.changes.outputs.code == 'true'
+        env:
+          LHCI_SHARD: ${{ matrix.pass != 'noindex' && matrix.pass || '' }}
+          LHCI_NOINDEX: ${{ matrix.pass == 'noindex' && '1' || '' }}
         run: pnpm exec lhci autorun
-
-      # The 404 and /admin/entrar, which no sitemap lists: the same
-      # assertions, minus the two SEO audits that ask for an indexable 200
-      # (lighthouserc.mjs, LHCI_NOINDEX).
-      - name: Lighthouse (mobile, local build, 404 and sign-in)
-        run: LHCI_NOINDEX=1 pnpm exec lhci autorun
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: lighthouse-reports
+          name: lighthouse-reports-${{ strategy.job-index }}
           path: .lighthouseci
           # .lighthouseci starts with a dot: skipped unless this is set.
           include-hidden-files: true
@@ -158,30 +199,23 @@ jobs:
   spanish-only:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    env:
+      FEATURE_EN: ""
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: 24
-          cache: pnpm
-
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm build
-
-      - name: Cache Playwright browsers
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
-
-      - run: pnpm exec playwright install --with-deps chromium
-
-      - run: pnpm e2e e2e/language.spec.ts e2e/layout.spec.ts e2e/seo.spec.ts e2e/content.spec.ts e2e/home.spec.ts
+          fetch-depth: 2
+      - id: changes
+        uses: ./.github/actions/changes
+      - if: steps.changes.outputs.code == 'true'
+        uses: ./.github/actions/setup
+      - if: steps.changes.outputs.code == 'true'
+        run: pnpm build
+      - if: steps.changes.outputs.code == 'true'
+        uses: ./.github/actions/playwright
+      - if: steps.changes.outputs.code == 'true'
+        run: pnpm e2e e2e/language.spec.ts e2e/layout.spec.ts e2e/seo.spec.ts e2e/content.spec.ts e2e/home.spec.ts
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
@@ -189,6 +223,36 @@ jobs:
           name: spanish-only-reports
           path: playwright-report
           if-no-files-found: ignore
+
+  # `verify` and `lighthouse` were one job each before the split. These two
+  # keep their check names: each passes only when every job it waits for
+  # passed. A failed or cancelled job fails them; only a cancelled run
+  # skips them.
+  verify:
+    needs: [lint, unit, build, e2e]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Every lint, test, build and e2e job passed
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<<"$NEEDS"
+          jq -e 'all(.[]; .result == "success")' <<<"$NEEDS" > /dev/null
+
+  lighthouse:
+    needs: [lhci]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Every Lighthouse pass passed
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<<"$NEEDS"
+          jq -e 'all(.[]; .result == "success")' <<<"$NEEDS" > /dev/null
 
   # A pull request leaves a workflow_dispatch run's checks out of its checks
   # section, so the content sync's dispatched run reports here: a commit

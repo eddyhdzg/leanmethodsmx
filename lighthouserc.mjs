@@ -61,7 +61,34 @@ function publicTemplates() {
   return TEMPLATES;
 }
 
-const paths = noindex ? NOINDEX_TEMPLATES : publicTemplates();
+const SHARD = /^(?<index>[1-9]\d*)\/(?<count>[1-9]\d*)$/u;
+
+/**
+ * LHCI_SHARD=i/n audits every n-th of `templates` from the i-th, so n jobs
+ * side by side audit each once (ci.yml and pr-preview.yml run four).
+ * Unset, all of them. A value that is not i/n, or a pass left with nothing
+ * to audit, fails the run.
+ */
+function shard(templates) {
+  const value = process.env.LHCI_SHARD ?? "";
+  if (value === "") {
+    return templates;
+  }
+  const groups = SHARD.exec(value)?.groups;
+  const index = Number(groups?.index);
+  const count = Number(groups?.count);
+  const picked = templates.filter(
+    (_, position) => position % count === index - 1
+  );
+  if (!groups || index > count || picked.length === 0) {
+    throw new Error(
+      `lighthouserc: LHCI_SHARD "${value}" is not i/n with a template to audit`
+    );
+  }
+  return picked;
+}
+
+const paths = shard(noindex ? NOINDEX_TEMPLATES : publicTemplates());
 const urls = paths.map((path) => `${base}${path}`);
 
 /** Previews send noindex on purpose, so crawlability always fails there. */

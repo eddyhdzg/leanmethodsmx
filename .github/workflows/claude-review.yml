@@ -1,0 +1,45 @@
+name: Claude review
+
+# Claude reads the pull request's diff against AGENTS.md and ends in PASS or
+# FAIL (scripts/claude-review.sh): the verdict is the check's status, and
+# the findings are in its summary and on their lines. It needs the
+# ANTHROPIC_API_KEY repository secret. Until that is set, and on forks,
+# which get no secrets, the job logs that it skipped and passes.
+on:
+  pull_request:
+
+concurrency:
+  group: claude-review-${{ github.event.number }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  review:
+    name: Claude review
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check the API key
+        id: key
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          if [ -n "$ANTHROPIC_API_KEY" ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice title=Claude review skipped::The ANTHROPIC_API_KEY repository secret is not set (or this pull request comes from a fork, which gets no secrets). Nothing was reviewed."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.key.outputs.ready == 'true'
+        with:
+          # The merge commit and its base: the review reads HEAD^1..HEAD.
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Review the diff
+        if: steps.key.outputs.ready == 'true'
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: bash scripts/claude-review.sh

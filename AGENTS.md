@@ -31,9 +31,9 @@ their installed sources or docs before framework work, never guess an API.
 | `src/styles/app.css`      | Tailwind 4 theme: the brand and shadcn tokens, light first                              |
 | `messages/`, `project.inlang/` | Paraglide catalog, one JSON per locale. `src/paraglide/` is generated, not committed |
 | `migrations/`             | D1 migrations from `pnpm db:generate`. The release applies them                         |
-| `e2e/`                    | Playwright + axe                                                                        |
+| `e2e/`                    | Playwright + axe, and the PR preview screenshots (`screenshots.spec.ts`)                |
 | `test/`                   | Vitest's workerd setup: the stub Worker and the migration runner. Also the old WordPress URLs, written out by hand, that the unit test and the e2e both walk |
-| `scripts/`                | Smoke, secrets, observability, preview cleanup, the TZ matrix, the content sync, the search index build, the photo import, `sop.sh` (Node, CI) |
+| `scripts/`                | Smoke, secrets, observability, preview cleanup, the TZ matrix, the content sync, the search index build, the photo import, the changed pages a PR screenshots, the Claude review, `sop.sh` (Node, CI) |
 | `docs/`                   | `STACK.md`, `ASSETS.md`, runbooks in `sop/`, the architecture drawing                  |
 
 ## Rules
@@ -109,6 +109,20 @@ Git and PRs:
   (Playwright + axe) and Lighthouse (mobile, 95 or more) on the built Worker,
   gzipped as Cloudflare serves it (`scripts/preview-compressed.ts`): every
   public template, then the 404 and `/admin/entrar` (`LHCI_NOINDEX=1`).
+  They run as parallel jobs: types and lint in one, the tests, the build
+  with check-seo, the e2e in four shards (`--shard=i/4`), and Lighthouse in
+  four template shards (`LHCI_SHARD=i/4`) plus the noindex pass. `verify`
+  and `lighthouse` (`ci.yml`) and `quality` (`pr-preview.yml`) wait for
+  them and keep the old check names. A pull request that changes only
+  Markdown docs skips the build, e2e and Lighthouse steps inside those jobs
+  (`.github/actions/changes`); types, lint and the unit tests still run,
+  since `prose.test.ts` reads the docs, and the PR preview still deploys.
+- Every PR preview also gets 1280 and 390 px screenshots of the pages the PR
+  changes (`scripts/changed-pages.ts` names them, none for docs;
+  `e2e/screenshots.spec.ts` takes them), linked in a sticky comment, and
+  every PR a "Claude review" check that ends PASS or FAIL
+  (`claude-review.yml`, `scripts/claude-review.sh`). The review skips until
+  the `ANTHROPIC_API_KEY` repository secret exists.
 - `pnpm sop` runs the gates with asserted test counts and the prerendered page
   count. Run it before saying anything is done.
 - `pnpm check` reports lint and format problems; `pnpm fix` applies the safe
@@ -192,6 +206,10 @@ Git and PRs:
 - `src/paraglide/` and `.cloudflare/` are generated (`pnpm i18n`,
   `cf workers types`) and gitignored; `src/routeTree.gen.ts` is generated and
   committed.
+- `ubuntu-latest` is 26.04, where `playwright install --with-deps` fails on
+  its fonts: every job that installs Playwright runs on `ubuntu-24.04`
+  (`.github/actions/playwright`). Skip work inside a job, never with a
+  workflow `paths` filter: a workflow that never starts reports no check.
 - workers.dev and preview URLs stay on until the domain moves (M4). Turn both
   off in `cloudflare.config.ts` then.
 - `cn()` reads any `text-<name>` it does not know as a color, and any

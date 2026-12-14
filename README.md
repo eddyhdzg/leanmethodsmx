@@ -32,7 +32,8 @@ Node 24 or newer; pnpm comes from `packageManager` (`pnpm@12.29.0`). Local dev u
 
 ## Deploy
 
-- Every PR gets its own Worker, `leanmethodsmx-pr-<n>`, at `https://leanmethodsmx-pr-<n>.eddyhdzg.workers.dev`, smoked, checked with Lighthouse and axe, and linked in a sticky comment. It is deleted when the PR closes.
+- Every PR gets its own Worker, `leanmethodsmx-pr-<n>`, at `https://leanmethodsmx-pr-<n>.eddyhdzg.workers.dev`, smoked, checked with Lighthouse and axe (a PR that changes only Markdown docs skips both), linked in a sticky comment, and deleted when the PR closes. A second comment links 1280 and 390 px screenshots of the pages the PR changes.
+- Every PR gets a "Claude review" check that ends PASS or FAIL, once the `ANTHROPIC_API_KEY` secret is set.
 - Every push to `main` releases a canary through the `cf` CLI: CI gate, D1 bookmark and migrations, 10%, smoke, 100%, rollback on failure.
 - Nothing deploys until the repository secrets exist: see the repo’s [`docs/sop/deploy.md`](https://github.com/eddyhdzg/leanmethodsmx/blob/main/docs/sop/deploy.md#one-time-setup).
 
