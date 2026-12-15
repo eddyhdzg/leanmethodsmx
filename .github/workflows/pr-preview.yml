@@ -209,14 +209,20 @@ jobs:
               -F body=@preview-comment.md --jq .html_url
           fi
 
-  # Lighthouse (mobile, at least 95 in every category) and Playwright + axe,
-  # against the deployed preview.
-  quality:
+  # Playwright + axe against the deployed preview, a quarter of the tests
+  # per shard. A pull request that changes only documentation skips the
+  # steps inside the job (.github/actions/changes), so the check still
+  # reports.
+  e2e:
+    name: e2e ${{ matrix.shard }}/4
     needs: preview
     if: needs.preview.outputs.url != ''
     runs-on: ubuntu-24.04
-    # Lighthouse audits twenty templates: each Spanish one and its English twin.
-    timeout-minutes: 40
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
     env:
       BASE_URL: ${{ needs.preview.outputs.url }}
       FEATURE_EN: "true"
@@ -227,51 +233,235 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: 24
-          cache: pnpm
-
-      - run: pnpm install --frozen-lockfile
-
-      - name: Cache Playwright browsers
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
-
-      - run: pnpm exec playwright install --with-deps chromium
-
+          fetch-depth: 2
+      - id: changes
+        uses: ./.github/actions/changes
+      - if: steps.changes.outputs.code == 'true'
+        uses: ./.github/actions/setup
+      - if: steps.changes.outputs.code == 'true'
+        uses: ./.github/actions/playwright
       - name: Playwright + axe
-        run: pnpm e2e
-
-      # Every public template, each of which the preview's sitemap must list.
-      # LHCI_PREVIEW skips the crawlability audit (previews are noindex). The
-      # JS budget is gated on the build instead (scripts/check-seo.ts).
-      - name: Lighthouse (mobile)
-        run: |
-          curl -fsS "$BASE_URL/sitemap.xml" -o "$RUNNER_TEMP/sitemap.xml"
-          LHCI_BASE_URL="$BASE_URL" LHCI_SITEMAP="$RUNNER_TEMP/sitemap.xml" LHCI_PREVIEW=1 \
-            pnpm exec lhci autorun
-
-      # The 404 and /admin/entrar, which no sitemap lists (lighthouserc.mjs,
-      # LHCI_NOINDEX).
-      - name: Lighthouse (mobile, 404 and sign-in)
-        run: LHCI_BASE_URL="$BASE_URL" LHCI_PREVIEW=1 LHCI_NOINDEX=1 pnpm exec lhci autorun
+        if: steps.changes.outputs.code == 'true'
+        run: pnpm e2e --shard=${{ matrix.shard }}/4
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: preview-reports
-          path: |
-            playwright-report
-            .lighthouseci
+          name: preview-reports-e2e-${{ matrix.shard }}
+          path: playwright-report
+          if-no-files-found: ignore
+
+  # Lighthouse (mobile, at least 95 in every category) on the preview: four
+  # passes split every public template, each of which the preview's sitemap
+  # must list (lighthouserc.mjs LHCI_SHARD); the fifth audits the 404 and
+  # /admin/entrar, which no sitemap lists (LHCI_NOINDEX). LHCI_PREVIEW skips
+  # the crawlability audit (previews are noindex). The JS budget is gated on
+  # the build instead (scripts/check-seo.ts).
+  lhci:
+    name: lighthouse ${{ matrix.pass }}
+    needs: preview
+    if: needs.preview.outputs.url != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        pass: ["1/4", "2/4", "3/4", "4/4", noindex]
+    env:
+      BASE_URL: ${{ needs.preview.outputs.url }}
+      FEATURE_EN: "true"
+      LHCI_BASE_URL: ${{ needs.preview.outputs.url }}
+      LHCI_PREVIEW: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - id: changes
+        uses: ./.github/actions/changes
+      - if: steps.changes.outputs.code == 'true'
+        uses: ./.github/actions/setup
+
+      - name: Fetch the preview's sitemap
+        if: steps.changes.outputs.code == 'true'
+        run: |
+          curl -fsS "$BASE_URL/sitemap.xml" -o "$RUNNER_TEMP/sitemap.xml"
+          echo "LHCI_SITEMAP=$RUNNER_TEMP/sitemap.xml" >> "$GITHUB_ENV"
+
+      # Each pass starts on a fresh runner, whose first Lighthouse run is
+      # cold (ci.yml): this one is not measured, and the autorun below
+      # deletes its report.
+      - name: Warm up Lighthouse (not measured)
+        if: steps.changes.outputs.code == 'true'
+        run: pnpm exec lhci collect --url="$BASE_URL/" --numberOfRuns=1
+
+      - name: Lighthouse (mobile, ${{ matrix.pass }})
+        if: steps.changes.outputs.code == 'true'
+        env:
+          LHCI_SHARD: ${{ matrix.pass != 'noindex' && matrix.pass || '' }}
+          LHCI_NOINDEX: ${{ matrix.pass == 'noindex' && '1' || '' }}
+        run: pnpm exec lhci autorun
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: preview-reports-lighthouse-${{ strategy.job-index }}
+          path: .lighthouseci
           # .lighthouseci starts with a dot: skipped unless this is set.
           include-hidden-files: true
           if-no-files-found: ignore
+
+  # The check the e2e and Lighthouse shards replaced, kept by name: it
+  # passes only when the preview and every shard passed. Skipped, as
+  # before, when no preview deployed.
+  quality:
+    needs: [preview, e2e, lhci]
+    if: ${{ !cancelled() && needs.preview.outputs.url != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: The preview and every e2e and Lighthouse shard passed
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<<"$NEEDS"
+          jq -e 'all(.[]; .result == "success")' <<<"$NEEDS" > /dev/null
+
+  # 1280 and 390 px wide, full-page screenshots of the pages this pull
+  # request changes (scripts/changed-pages.ts), taken on its own preview and
+  # never on production: uploaded as an artifact and linked in one sticky
+  # comment (`<!-- pr-screenshots -->`). It runs even when the preview job
+  # failed, so a run without a preview URL ends green with a notice saying
+  # why. Informational: `quality` does not wait for it.
+  screenshots:
+    needs: preview
+    if: ${{ !cancelled() && github.event.action != 'closed' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      # The changed files, and the sticky comment through the REST
+      # issue-comment endpoints.
+      issues: write
+      pull-requests: write
+    env:
+      BASE_URL: ${{ needs.preview.outputs.url }}
+      FEATURE_EN: "true"
+      PR_NUMBER: ${{ github.event.number || inputs.pr }}
+    steps:
+      - name: Check the preview URL
+        id: target
+        run: |
+          if [ -z "$BASE_URL" ]; then
+            echo "::notice title=Screenshots skipped::This run has no preview URL (no Cloudflare credentials, a fork, or a preview job that failed before its deploy). Nothing was screenshotted, and production never stands in for a preview."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          # Only this pull request's own preview Worker.
+          if [ "$BASE_URL" != "$PREVIEW_URL" ]; then
+            echo "::error::${BASE_URL} is not this pull request's preview (${PREVIEW_URL})"
+            exit 1
+          fi
+          echo "ready=true" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.target.outputs.ready == 'true'
+        with:
+          persist-credentials: false
+      - if: steps.target.outputs.ready == 'true'
+        uses: ./.github/actions/setup
+
+      # The token stays in this step, which runs only gh: the next one runs
+      # the pull request's own code and its dependencies.
+      - name: Changed files
+        if: steps.target.outputs.ready == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          gh api "repos/${REPO}/pulls/${PR_NUMBER}/files" --paginate \
+            --jq '.[] | .filename, (.previous_filename // empty)' > "$RUNNER_TEMP/changed-files.txt"
+
+      - name: Changed pages
+        id: pages
+        if: steps.target.outputs.ready == 'true'
+        run: |
+          pages=$(node scripts/changed-pages.ts < "$RUNNER_TEMP/changed-files.txt")
+          if [ -z "$pages" ]; then
+            echo "::notice title=No screenshots::This pull request changes no page, so nothing was screenshotted."
+          else
+            echo "Pages: ${pages}"
+          fi
+          echo "pages=${pages}" >> "$GITHUB_OUTPUT"
+
+      - if: steps.pages.outputs.pages != ''
+        uses: ./.github/actions/playwright
+
+      # e2e/screenshots.spec.ts, in the shot-1280 and shot-390 projects that
+      # playwright.config.ts adds only when SCREENSHOT_PATHS is set.
+      - name: Screenshot the changed pages
+        id: shoot
+        if: steps.pages.outputs.pages != ''
+        env:
+          SCREENSHOT_PATHS: ${{ steps.pages.outputs.pages }}
+        run: pnpm e2e --project=shot-1280 --project=shot-390
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        id: upload
+        if: steps.shoot.outcome == 'success'
+        with:
+          name: screenshots
+          path: test-results/screenshots
+          retention-days: 30
+          if-no-files-found: error
+
+      # One comment per PR, found by its marker and edited in place, as the
+      # preview's. A pull request that changes no page gets none, but an
+      # earlier one is brought up to date.
+      - name: Comment the screenshots
+        if: ${{ !cancelled() && steps.pages.outcome == 'success' && (github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository) }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PAGES: ${{ steps.pages.outputs.pages }}
+          UPLOADED: ${{ steps.upload.outcome }}
+          ARTIFACT_URL: ${{ steps.upload.outputs.artifact-url }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          MARKER: "<!-- pr-screenshots -->"
+        run: |
+          ids=$(gh api "repos/${REPO}/issues/${PR_NUMBER}/comments" --paginate \
+            --jq '.[] | select(.user.login == "github-actions[bot]")
+              | select(.body | startswith(env.MARKER)) | .id')
+          comment_id=${ids%%$'\n'*}
+          if [ -z "$PAGES" ] && [ -z "$comment_id" ]; then
+            echo "No page changed and no earlier comment: nothing to post."
+            exit 0
+          fi
+          {
+            echo "$MARKER"
+            if [ -z "$PAGES" ]; then
+              echo "Screenshots: this pull request changes no page now."
+            elif [ "$UPLOADED" = "success" ]; then
+              echo "Screenshots of the changed pages on the preview, 1280 and 390 px wide, full page: [download](${ARTIFACT_URL}) (zip, kept 30 days)."
+              echo
+              read -ra paths <<<"$PAGES"
+              for path in "${paths[@]}"; do
+                echo "- [\`${path}\`](${PREVIEW_URL}${path})"
+              done
+            else
+              echo "Screenshots failed: ${RUN_URL}"
+            fi
+            echo
+            echo "Built from \`${HEAD_SHA}\`."
+          } > screenshots-comment.md
+          if [ -n "$comment_id" ]; then
+            gh api -X PATCH "repos/${REPO}/issues/comments/${comment_id}" \
+              -F body=@screenshots-comment.md --jq .html_url
+          else
+            gh api -X POST "repos/${REPO}/issues/${PR_NUMBER}/comments" \
+              -F body=@screenshots-comment.md --jq .html_url
+          fi
 
   # A pull request leaves a workflow_dispatch run's checks out of its checks
   # section, so the content sync's dispatched run reports here: a commit

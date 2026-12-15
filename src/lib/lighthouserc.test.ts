@@ -101,6 +101,23 @@ describe("lighthouserc.mjs", () => {
     ).toContain("the sitemap lists no /en, /en/consulting");
   });
 
+  it("splits the templates across LHCI_SHARD passes, each audited once", () => {
+    const both = sitemap("shards.xml", [...PAGES, ...ENGLISH_PAGES]);
+    const passes = ["1/4", "2/4", "3/4", "4/4"].map(
+      (shard) =>
+        load({ FEATURE_EN: "true", LHCI_SITEMAP: both, LHCI_SHARD: shard }).urls
+    );
+    const all = load({ FEATURE_EN: "true", LHCI_SITEMAP: both }).urls;
+    expect(passes.map((urls) => urls.length)).toEqual([5, 5, 5, 5]);
+    expect(new Set(passes.flat())).toEqual(new Set(all));
+    // Not i/n, or a pass with nothing left to audit: the run fails.
+    for (const shard of ["0/4", "5/4", "1/0", "half", "21/30"]) {
+      expect(
+        loadError({ FEATURE_EN: "true", LHCI_SITEMAP: both, LHCI_SHARD: shard })
+      ).toContain(`LHCI_SHARD "${shard}"`);
+    }
+  });
+
   it("fails the run when the sitemap lacks a template, or cannot be read", () => {
     const short = sitemap(
       "short.xml",

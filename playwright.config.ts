@@ -9,6 +9,32 @@ const ci = Boolean(process.env.CI);
 const LIGHTBOX = /lightbox\.spec\.ts$/u;
 /** Sets its own viewports: the phone project would only repeat it. */
 const OWN_VIEWPORTS = /photo-scrim\.spec\.ts$/u;
+/** The pull request screenshots, run only by their own projects. */
+const SCREENSHOTS = /screenshots\.spec\.ts$/u;
+// pr-preview.yml's screenshots job sets SCREENSHOT_PATHS; without it the
+// two projects do not exist, so `pnpm e2e` never takes screenshots.
+const screenshotProjects = process.env.SCREENSHOT_PATHS
+  ? [
+      {
+        name: "shot-1280",
+        use: {
+          ...devices["Desktop Chrome"],
+          viewport: { width: 1280, height: 800 },
+        },
+        testMatch: SCREENSHOTS,
+      },
+      {
+        name: "shot-390",
+        use: {
+          ...devices["Desktop Chrome"],
+          viewport: { width: 390, height: 844 },
+          isMobile: true,
+          hasTouch: true,
+        },
+        testMatch: SCREENSHOTS,
+      },
+    ]
+  : [];
 
 export default defineConfig({
   testDir: "e2e",
@@ -24,12 +50,12 @@ export default defineConfig({
     {
       name: "desktop",
       use: { ...devices["Desktop Chrome"] },
-      testIgnore: LIGHTBOX,
+      testIgnore: [LIGHTBOX, SCREENSHOTS],
     },
     {
       name: "mobile",
       use: { ...devices["Pixel 7"] },
-      testIgnore: [LIGHTBOX, OWN_VIEWPORTS],
+      testIgnore: [LIGHTBOX, OWN_VIEWPORTS, SCREENSHOTS],
     },
     // The lightbox at the widths brief 09 names, a touch phone among them.
     {
@@ -51,6 +77,7 @@ export default defineConfig({
       },
       testMatch: LIGHTBOX,
     },
+    ...screenshotProjects,
   ],
   webServer: external
     ? undefined

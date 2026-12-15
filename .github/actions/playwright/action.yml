@@ -1,0 +1,21 @@
+name: Playwright
+description: >-
+  Playwright's Chromium, cached per Playwright version, and the system
+  packages it needs. Only on ubuntu-24.04: on ubuntu-26.04 (ubuntu-latest)
+  apt finds none of its fonts. Run it after the setup action.
+runs:
+  using: composite
+  steps:
+    - id: version
+      shell: bash
+      run: echo "version=$(node -p 'require("@playwright/test/package.json").version')" >> "$GITHUB_OUTPUT"
+
+    # Keyed by the Playwright version, not the lockfile: any other
+    # dependency bump keeps the browsers.
+    - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/.cache/ms-playwright
+        key: playwright-${{ runner.os }}-${{ steps.version.outputs.version }}
+
+    - shell: bash
+      run: pnpm exec playwright install --with-deps chromium

@@ -62,11 +62,12 @@ form's own code loads the same way (`src/components/lazy-lead-form.tsx`).
 | **react-doctor**                  | React diagnostics, a CI gate that fails on warnings; no score upload, no supply-chain lookup     | [docs](https://www.npmjs.com/package/react-doctor) |
 | **TypeScript, Node**              | Types; scripts run on Node 24 directly (`.ts` through Node's type stripping), no runner package  | [docs](https://www.typescriptlang.org)            |
 | **vitest + @cloudflare/vitest-plugin** | Worker code runs its tests inside workerd against a local D1; pure code runs in Node under three time zones | [docs](https://developers.cloudflare.com/workers/testing/vitest-integration/) |
-| **@playwright/test + @axe-core/playwright** | End-to-end and accessibility checks. **Approved by Eddy on 2026-11-28 for e2e and axe only, never scraping** | [docs](https://playwright.dev) |
+| **@playwright/test + @axe-core/playwright** | End-to-end and accessibility checks. **Approved by Eddy on 2026-11-28 for e2e and axe only, never scraping**. Also the PR preview screenshots of this site's own changed pages (`e2e/screenshots.spec.ts`), asked for in the CI speedup brief (Dec 14 2026) | [docs](https://playwright.dev) |
 | **fontkit, sharp**                | Build-time OG cards (`scripts/og-images.ts`): fontkit turns the self-hosted Newsreader and Montserrat into glyph paths, sharp rasterizes the SVG to PNG. sharp also runs the one-off photo import (`scripts/shrink-photos.ts`, [`ASSETS.md`](ASSETS.md)). Approved by Engineer, Nov 29 2026 (dev-only, build-time OG generation); `scripts/check-seo.ts` fails the build if either reaches the Worker or a client bundle | [docs](https://github.com/foliojs/fontkit) |
 | **Lighthouse CI**                 | Mobile scores, at least 95 in every category, on each PR preview. Approved by Eddy on 2026-11-28 | [docs](https://github.com/GoogleChrome/lighthouse-ci) |
-| **GitHub Actions**                | CI, one preview Worker per PR, the production canary on every push to `main`, the nightly content sync | [docs](https://docs.github.com/actions)           |
+| **GitHub Actions**                | CI, one preview Worker per PR, the production canary on every push to `main`, the nightly content sync, the Claude review | [docs](https://docs.github.com/actions)           |
 | **Google Docs and Sheets APIs**   | The content sync (`scripts/sync-content.ts`): native `fetch` and a service account, no SDK       | [docs](https://developers.google.com/workspace)   |
+| **Anthropic Messages API**        | The "Claude review" check (`scripts/claude-review.sh`): `curl` and `jq` on the runner, no SDK, skipped until the `ANTHROPIC_API_KEY` secret exists. Asked for in the CI speedup brief (Dec 14 2026) | [docs](https://platform.claude.com/docs/en/api/messages) |
 
 ## Not used
 
@@ -75,7 +76,7 @@ form's own code loads the same way (`src/components/lazy-lead-form.tsx`).
 | `wrangler`                                             | `cf`                                             |
 | Turborepo, workspaces                                  | one flat app until a second package exists       |
 | ESLint, Prettier                                       | Biome, Ultracite, oxlint                         |
-| `playwright` (full package), `puppeteer`, `jsdom`, `cheerio` | `@playwright/test` for e2e and axe only    |
+| `playwright` (full package), `puppeteer`, `jsdom`, `cheerio` | `@playwright/test` for e2e, axe and the PR preview screenshots of this site's own pages only |
 | Radix as the shadcn primitive                          | Base UI                                          |
 | `axios`, `got`, `node-fetch`                           | native `fetch`                                   |
 | `ts-node`, `tsx`, `bun`                                | `node` (type stripping)                          |

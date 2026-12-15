@@ -16,8 +16,8 @@ laptop runs a remote D1 command.
 Repository settings, Secrets and variables, Actions. Without the first two
 secrets, `pr-preview.yml` and `release.yml` end green with a notice and deploy
 nothing. All are set except `GOOGLE_SERVICE_ACCOUNT_JSON` (checked Nov 29
-2026) and `FEATURE_EN` (checked Dec 1 2026), which no workflow reads
-since M3 (below). Production declares
+2026), `FEATURE_EN` (checked Dec 1 2026), which no workflow reads
+since M3 (below), and `ANTHROPIC_API_KEY` (new on Dec 14 2026). Production declares
 `BETTER_AUTH_SECRET`, `ADMIN_EMAILS` and `CF_ANALYTICS_API_TOKEN`, so a
 release refuses to upload until all three are set. The content sync opens
 its pull requests with `GITHUB_TOKEN`, so it also needs Settings, Actions,
@@ -33,6 +33,7 @@ General, **Allow GitHub Actions to create and approve pull requests**
 | `CF_ANALYTICS_API_TOKEN`      | secret   | RUM numbers on /admin (brief 05)                                     | Worker secret |
 | `ADMIN_EMAILS`                | secret   | Comma-separated addresses that may open /admin (brief 05). A secret, so no address is in the repo or a build log | Worker secret |
 | `GOOGLE_SERVICE_ACCOUNT_JSON` | secret   | Docs and Sheet sync ([`CONTRIBUTING.md`](../../CONTRIBUTING.md#setup)). Unset, the sync logs `skipped: no GOOGLE_SERVICE_ACCOUNT_JSON` and ends green | `sync-content.yml` |
+| `ANTHROPIC_API_KEY`           | secret   | Anthropic API key for the "Claude review" check (`scripts/claude-review.sh`). Unset, the review logs that it skipped and ends green | `claude-review.yml` |
 | `TURNSTILE_SITE_KEY`          | variable | `0x4AAAAAAGX6EDQCuHjMIuyA`, becomes `VITE_TURNSTILE_SITE_KEY`        | production builds (previews ship the test key) |
 | `CF_SEND_EMAIL`               | variable | `1` adds the `EMAIL` binding                                         | builds |
 | `LEAD_RECIPIENT`, `LEAD_BCC`  | variable | Production's lead inbox and its backup copy                          | production builds only |
@@ -83,11 +84,23 @@ starts no `pull_request` run without an approval):
    two SEO audits asking for an indexable 200 (`is-crawlable`,
    `http-status-code`). CI runs both passes on the local build too. The JS
    budget is gated on the build instead: `scripts/check-seo.ts` fails any page
-   over `JS_GATE` of gzipped JS and logs the 120 KiB target.
+   over `JS_GATE` of gzipped JS and logs the 120 KiB target. These run in
+   parallel once the preview is up: the e2e in four shards, Lighthouse in
+   four template shards (`LHCI_SHARD`) and the noindex pass. The `quality`
+   check passes when all of them do. A pull request that changes only
+   Markdown docs still deploys its preview but skips them inside each job,
+   so the check still reports.
 4. Writes the URL into one sticky PR comment (`<!-- pr-preview -->`). A
    dispatched run also reports a "PR preview" commit status on the branch's
    head: a pull request leaves a dispatched run's checks out of its checks
    section (CI reports a "CI" status the same way).
+5. Takes 1280 and 390 px full-page screenshots of the pages the pull request
+   changes (`scripts/changed-pages.ts` maps its files to pages), on this
+   preview only, and links the `screenshots` artifact in a second sticky
+   comment (`<!-- pr-screenshots -->`). With no preview URL (no
+   credentials, a fork, or a preview job that failed before its deploy) it
+   ends green with a notice and never falls back to production. `quality`
+   does not wait for it.
 
 A preview never gets indexed: its build (`PR_NUMBER` set) points every
 canonical, OG card, sitemap and llms.txt link at its own host, ships a
