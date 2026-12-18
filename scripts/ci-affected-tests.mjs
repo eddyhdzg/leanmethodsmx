@@ -152,6 +152,144 @@ for (const tj of tracked.filter((f) => TSCONFIG.test(f))) {
 }
 aliases.push(["@/", "src/"]);
 
+// Workspace packages: "@scope/pkg" and "@scope/pkg/sub" resolve through the target package's
+// package.json (exports map, then main/module, then src/index or index), so a change in one
+// package reaches the tests of another package that import it.
+const PACKAGE_JSON = /(?:^|\/)package\.json$/u;
+const packages = new Map();
+for (const pj of tracked.filter((f) => PACKAGE_JSON.test(f))) {
+  try {
+    const pkg = JSON.parse(readFileSync(path.join(root, pj), "utf8"));
+    const dir = path.posix.dirname(pj);
+    if (pkg.name) {
+      packages.set(pkg.name, { dir: dir === "." ? "" : dir, pkg });
+    }
+  } catch {
+    // A package.json that does not parse adds no package.
+  }
+}
+const isRecord = (v) => Boolean(v) && typeof v === "object";
+
+const firstTarget = (values) => {
+  for (const x of values) {
+    const t = exportTarget(x);
+    if (t) {
+      return t;
+    }
+  }
+  return null;
+};
+
+const conditionTarget = (v) => {
+  const keys = [
+    "source",
+    "import",
+    "default",
+    "require",
+    "node",
+    "browser",
+    "types",
+  ];
+  const known = keys.filter((k) => k in v).map((k) => v[k]);
+  return firstTarget([...known, ...Object.values(v)]);
+};
+
+const exportTarget = (v) => {
+  if (typeof v === "string") {
+    return v;
+  }
+  if (Array.isArray(v)) {
+    return firstTarget(v);
+  }
+  return isRecord(v) ? conditionTarget(v) : null;
+};
+
+const findPackage = (spec) => {
+  let hit = null;
+  for (const name of packages.keys()) {
+    const matches = spec === name || spec.startsWith(`${name}/`);
+    if (matches && (!hit || name.length > hit.length)) {
+      hit = name;
+    }
+  }
+  return hit;
+};
+
+const wildcardTarget = (key, value, sub) => {
+  const star = key.indexOf("*");
+  if (star < 0) {
+    return null;
+  }
+  const pre = key.slice(0, star);
+  const post = key.slice(star + 1);
+  const fits =
+    sub.startsWith(pre) &&
+    sub.endsWith(post) &&
+    sub.length >= pre.length + post.length;
+  if (!fits) {
+    return null;
+  }
+  const t = exportTarget(value);
+  return t
+    ? t.replace("*", sub.slice(pre.length, sub.length - post.length))
+    : null;
+};
+
+const wildcardTargets = (ex, sub) => {
+  const out = [];
+  for (const [k, v] of Object.entries(ex)) {
+    const t = wildcardTarget(k, v, sub);
+    if (t) {
+      out.push(t);
+    }
+  }
+  return out;
+};
+
+const exportsTargets = (ex, sub) => {
+  const isObject = isRecord(ex) && !Array.isArray(ex);
+  const subpathKeys =
+    isObject && Object.keys(ex).some((k) => k.startsWith("."));
+  if (subpathKeys && sub in ex) {
+    const t = exportTarget(ex[sub]);
+    return t ? [t] : [];
+  }
+  if (subpathKeys) {
+    return wildcardTargets(ex, sub);
+  }
+  const t = sub === "." && ex ? exportTarget(ex) : null;
+  return t ? [t] : [];
+};
+
+const fallbackTargets = (pkg, sub) => {
+  if (sub !== ".") {
+    return [sub, `src/${sub.slice(2)}`];
+  }
+  const fallbacks = [
+    pkg.module,
+    pkg.main,
+    "src/index.ts",
+    "index.ts",
+    "src/index.js",
+    "index.js",
+  ];
+  return fallbacks.filter((t) => typeof t === "string");
+};
+
+const workspaceTargets = (spec) => {
+  const hit = findPackage(spec);
+  if (!hit) {
+    return [];
+  }
+  const { dir, pkg } = packages.get(hit);
+  const sub = spec === hit ? "." : `./${spec.slice(hit.length + 1)}`;
+  const targets = [
+    ...exportsTargets(pkg.exports, sub),
+    ...fallbackTargets(pkg, sub),
+  ];
+  return targets.map((t) => path.posix.normalize(path.posix.join(dir, t)));
+};
+
 const isFile = (p) =>
   files.has(p) && !statSync(path.join(root, p)).isDirectory();
 
@@ -161,7 +299,7 @@ const candidatesFor = (fromFile, spec) => {
       path.posix.normalize(path.posix.join(path.posix.dirname(fromFile), spec)),
     ];
   }
-  const cands = [];
+  const cands = spec.startsWith("#") ? [] : workspaceTargets(spec);
   for (const [k, t] of aliases) {
     if (k.endsWith("/*") && spec.startsWith(k.slice(0, -1))) {
       cands.push(
