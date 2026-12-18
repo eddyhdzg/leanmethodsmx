@@ -72,8 +72,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 2 # a PR's merge commit and its base, which the affected-test selection compares
       - uses: ./.github/actions/setup
-      - run: pnpm test
+      # Pull requests run only the unit test files the change can affect (scripts/ci-affected.sh); main runs them all.
+      - run: bash scripts/ci-affected.sh
 
   build:
     runs-on: ubuntu-24.04
