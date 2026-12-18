@@ -1,122 +1,277 @@
 #!/usr/bin/env node
 // Affected-only tests for pull requests. Prints the test files a change since <base> can affect, one per line,
 // or the single word ALL when the whole suite must run (no usable base, or a change to something every test
-// depends on: dependencies, runner/build config, CI scripts and workflows, migrations, setup files).
+// depends on: dependencies, runner/build config, migrations, setup files).
 //
 //   node scripts/ci-affected-tests.mjs <base> [--root <dir>] [--exclude <regex>]
 //
 // A test is affected when it reaches a changed file through imports (static, dynamic, require, re-exports,
-// vi.mock/jest.mock paths), or when it or a module it imports names the changed file: its path, its path
-// without extension, or its file name (tests that read sources, docs, fixtures or config from disk).
+// vi.mock/jest.mock paths), or when it or a module it imports names the changed file: its path or its file
+// name (tests that read sources, docs, fixtures or config from disk).
 // Changed files that nothing reaches and nothing names (images, new untested modules) select nothing.
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 
-const args = process.argv.slice(2);
-const opt = (name) => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : undefined; };
-const base = args.find((a, i) => !a.startsWith("--") && args[i - 1] !== "--root" && args[i - 1] !== "--exclude");
-const root = path.resolve(opt("--root") ?? ".");
-const exclude = opt("--exclude") ? new RegExp(opt("--exclude")) : null;
-const all = (why) => { console.log("ALL"); console.error("affected: running every test: " + why); process.exit(0); };
-
-if (!base) all("no base given");
-const git = (...a) => execFileSync("git", a, { cwd: root, encoding: "utf8", maxBuffer: 64 << 20 });
-try { git("cat-file", "-e", base + "^{commit}"); } catch { all("base " + base + " is not available"); }
-
-// On a pull request, HEAD is the merge commit and its first parent is the base branch tip.
-let from = base;
-try { if (git("rev-parse", "HEAD^1").trim() === git("rev-parse", base).trim()) from = "HEAD^1"; } catch {}
-const changed = git("diff", "--name-only", "--no-renames", "-z", from, "HEAD").split("\0").filter(Boolean);
-if (!changed.length) all("no changed files found against " + base);
+const QUERY_OR_HASH = /[?#].*$/u;
+const LINE_COMMENT = /\/\/.*$/gmu;
+const BLOCK_COMMENT = /\/\*[\s\S]*?\*\//gu;
+const JS_EXTENSION = /\.[cm]?js$/u;
+const TRAILING_STAR = /\*$/u;
+const CODE = /\.(?:[cm]?[jt]sx?)$/u;
+const TEST = /\.(?:test|spec)\.[cm]?[jt]sx?$/u;
+const TSCONFIG = /(?:^|\/)tsconfig[^/]*\.json$/u;
+const REGEX_SPECIAL = /[.*+?^${}()|[\]\\]/gu;
+const MAX_BUFFER = 64 * 1024 * 1024;
 
 const GLOBAL = [
-  /(^|\/)package\.json$/, /(^|\/)(pnpm-lock\.yaml|package-lock\.json|yarn\.lock|bun\.lockb?)$/, /(^|\/)pnpm-workspace\.yaml$/,
-  /(^|\/)(tsconfig[^/]*\.json|turbo\.jsonc?)$/, /(^|\/)(?:vitest|vite|playwright|next|drizzle|wrangler|cloudflare|open-next|paraglide)\.(?:config\.)?(ts|mts|js|mjs|cjs|json|jsonc)$/,
-  /^scripts\/ci-affected-tests\.mjs$/, /(^|\/)migrations\//, /(^|\/)(setup|test-setup|apply-migrations|global-setup)[\w.-]*\.[cm]?[jt]s$/,
-  /(^|\/)\.env/, /(^|\/)project\.inlang\//,
+  /(?:^|\/)package\.json$/u,
+  /(?:^|\/)(?:pnpm-lock\.yaml|package-lock\.json|yarn\.lock|bun\.lockb?)$/u,
+  /(?:^|\/)pnpm-workspace\.yaml$/u,
+  /(?:^|\/)(?:tsconfig[^/]*\.json|turbo\.jsonc?)$/u,
+  /(?:^|\/)(?:vitest|vite|playwright|next|drizzle|wrangler|cloudflare|open-next|paraglide)\.(?:config\.)?(?:ts|mts|js|mjs|cjs|json|jsonc)$/u,
+  /^scripts\/ci-affected-tests\.mjs$/u,
+  /(?:^|\/)migrations\//u,
+  /(?:^|\/)(?:setup|test-setup|apply-migrations|global-setup)[\w.-]*\.[cm]?[jt]s$/u,
+  /(?:^|\/)\.env/u,
+  /(?:^|\/)project\.inlang\//u,
 ];
-const g = changed.find((f) => GLOBAL.some((re) => re.test(f)));
-if (g) all(g + " changed");
+const GENERIC = new Set([
+  "README.md",
+  "index.md",
+  "index.html",
+  "LICENSE",
+  "CHANGELOG.md",
+]);
+const EXTS = [
+  "",
+  ".ts",
+  ".tsx",
+  ".mts",
+  ".cts",
+  ".js",
+  ".mjs",
+  ".cjs",
+  ".jsx",
+  "/index.ts",
+  "/index.tsx",
+  "/index.js",
+  "/index.mts",
+];
 
-const CODE = /\.(?:[cm]?[jt]sx?)$/;
-const TEST = /\.(?:test|spec)\.[cm]?[jt]sx?$/;
+const args = process.argv.slice(2);
+const option = (name) => {
+  const i = args.indexOf(name);
+  return i >= 0 ? args[i + 1] : undefined;
+};
+const base = args.find(
+  (a, i) =>
+    !a.startsWith("--") &&
+    args[i - 1] !== "--root" &&
+    args[i - 1] !== "--exclude"
+);
+const root = path.resolve(option("--root") ?? ".");
+const excludeOption = option("--exclude");
+const exclude = excludeOption ? new RegExp(excludeOption, "u") : null;
+
+const all = (why) => {
+  console.log("ALL");
+  console.error(`affected: running every test: ${why}`);
+  process.exit(0);
+};
+
+if (!base) {
+  all("no base given");
+}
+const git = (...a) =>
+  execFileSync("git", a, {
+    cwd: root,
+    encoding: "utf8",
+    maxBuffer: MAX_BUFFER,
+  });
+const revParse = (ref) => {
+  try {
+    return git("rev-parse", ref).trim();
+  } catch {
+    return null;
+  }
+};
+try {
+  git("cat-file", "-e", `${base}^{commit}`);
+} catch {
+  all(`base ${base} is not available`);
+}
+
+// On a pull request, HEAD is the merge commit and its first parent is the base branch tip.
+const from = revParse("HEAD^1") === revParse(base) ? "HEAD^1" : base;
+const changed = git("diff", "--name-only", "--no-renames", "-z", from, "HEAD")
+  .split("\0")
+  .filter(Boolean);
+if (changed.length === 0) {
+  all(`no changed files found against ${base}`);
+}
+const globalChange = changed.find((f) => GLOBAL.some((re) => re.test(f)));
+if (globalChange) {
+  all(`${globalChange} changed`);
+}
+
 const tracked = git("ls-files", "-z").split("\0").filter(Boolean);
 const files = new Set(tracked.filter((f) => existsSync(path.join(root, f))));
 const codeFiles = [...files].filter((f) => CODE.test(f));
 
-const BT = String.fromCharCode(96);
-const Q = "[\"'" + BT + "]";
-const SPEC = new RegExp("(?:\\bfrom\\s*|\\bimport\\s*\\(\\s*|\\brequire\\s*\\(\\s*|\\bimport\\s+|^\\s*\\/\\/\\/\\s*<reference\\s+path\\s*=\\s*|\\b(?:vi|jest)\\.(?:mock|doMock|importActual|importMock)\\s*\\(\\s*)" + Q + "([^\"'" + BT + "\\n]+)" + Q, "gm");
-const EXTS = ["", ".ts", ".tsx", ".mts", ".cts", ".js", ".mjs", ".cjs", ".jsx", "/index.ts", "/index.tsx", "/index.js", "/index.mts"];
+const BTICK = String.fromCharCode(96);
+const QUOTE = `["'${BTICK}]`;
+const SPEC = new RegExp(
+  `(?:\\bfrom\\s*|\\bimport\\s*\\(\\s*|\\brequire\\s*\\(\\s*|\\bimport\\s+|^\\s*\\/\\/\\/\\s*<reference\\s+path\\s*=\\s*|\\b(?:vi|jest)\\.(?:mock|doMock|importActual|importMock)\\s*\\(\\s*)${QUOTE}(?<spec>[^"'${BTICK}\\n]+)${QUOTE}`,
+  "gmu"
+);
+
 const aliases = [];
-for (const tj of tracked.filter((f) => /(^|\/)tsconfig[^/]*\.json$/.test(f))) {
+const readAliases = (tj) => {
   try {
-    const txt = readFileSync(path.join(root, tj), "utf8").replace(/\/\/.*$/gm, "").replace(/\/\*[\s\S]*?\*\//g, "");
+    const txt = readFileSync(path.join(root, tj), "utf8")
+      .replace(LINE_COMMENT, "")
+      .replace(BLOCK_COMMENT, "");
     const paths = JSON.parse(txt)?.compilerOptions?.paths ?? {};
     const dir = path.dirname(tj);
-    for (const [k, v] of Object.entries(paths)) for (const t of v) aliases.push([k, path.posix.normalize(path.posix.join(dir === "." ? "" : dir, t))]);
-  } catch {}
+    for (const [k, targets] of Object.entries(paths)) {
+      for (const t of targets) {
+        aliases.push([
+          k,
+          path.posix.normalize(path.posix.join(dir === "." ? "" : dir, t)),
+        ]);
+      }
+    }
+  } catch {
+    // A tsconfig that does not parse as JSON adds no aliases.
+  }
+};
+for (const tj of tracked.filter((f) => TSCONFIG.test(f))) {
+  readAliases(tj);
 }
 aliases.push(["@/", "src/"]);
-function resolve(fromFile, spec) {
-  spec = spec.replace(/[?#].*$/, "");
-  const cands = [];
-  if (spec.startsWith(".")) cands.push(path.posix.normalize(path.posix.join(path.posix.dirname(fromFile), spec)));
-  else for (const [k, t] of aliases) {
-    if (k.endsWith("/*") && spec.startsWith(k.slice(0, -1))) cands.push(path.posix.join(t.replace(/\*$/, ""), spec.slice(k.length - 1)));
-    else if (k === spec) cands.push(t.replace(/\*$/, ""));
+
+const isFile = (p) =>
+  files.has(p) && !statSync(path.join(root, p)).isDirectory();
+
+const candidatesFor = (fromFile, spec) => {
+  if (spec.startsWith(".")) {
+    return [
+      path.posix.normalize(path.posix.join(path.posix.dirname(fromFile), spec)),
+    ];
   }
-  for (const c of cands) {
-    for (const e of EXTS) if (files.has(c + e) && !statSync(path.join(root, c + e)).isDirectory()) return c + e;
-    const sw = c.replace(/\.[cm]?js$/, "");
-    if (sw !== c) for (const e of [".ts", ".tsx", ".mts"]) if (files.has(sw + e)) return sw + e;
+  const cands = [];
+  for (const [k, t] of aliases) {
+    if (k.endsWith("/*") && spec.startsWith(k.slice(0, -1))) {
+      cands.push(
+        path.posix.join(t.replace(TRAILING_STAR, ""), spec.slice(k.length - 1))
+      );
+    } else if (k === spec) {
+      cands.push(t.replace(TRAILING_STAR, ""));
+    }
+  }
+  return cands;
+};
+
+const resolve = (fromFile, rawSpec) => {
+  const spec = rawSpec.replace(QUERY_OR_HASH, "");
+  for (const c of candidatesFor(fromFile, spec)) {
+    for (const e of EXTS) {
+      if (isFile(c + e)) {
+        return c + e;
+      }
+    }
+    const sw = c.replace(JS_EXTENSION, "");
+    if (sw !== c) {
+      for (const e of [".ts", ".tsx", ".mts"]) {
+        if (files.has(sw + e)) {
+          return sw + e;
+        }
+      }
+    }
   }
   return null;
-}
+};
 
 // reverse imports: module -> files that import it
 const importers = new Map();
+const importsOf = new Map();
 const text = new Map();
+const link = (map, key, value) => {
+  if (!map.has(key)) {
+    map.set(key, new Set());
+  }
+  map.get(key).add(value);
+};
 for (const f of codeFiles) {
   const src = readFileSync(path.join(root, f), "utf8");
   text.set(f, src);
   for (const m of src.matchAll(SPEC)) {
-    const dep = resolve(f, m[1]);
-    if (!dep || dep === f) continue;
-    if (!importers.has(dep)) importers.set(dep, new Set());
-    importers.get(dep).add(f);
+    const dep = resolve(f, m.groups.spec);
+    if (dep && dep !== f) {
+      link(importers, dep, f);
+      link(importsOf, f, dep);
+    }
   }
 }
 
-const tests = codeFiles.filter((f) => TEST.test(f) && !(exclude && exclude.test(f)));
-const importsOf = new Map();
-for (const [dep, set] of importers) for (const f of set) { if (!importsOf.has(f)) importsOf.set(f, new Set()); importsOf.get(f).add(dep); }
-const reaches = new Map();
-for (const t of tests) {
-  const seen = new Set([t]); const stack = [t];
-  while (stack.length) { const x = stack.pop(); for (const d of importsOf.get(x) ?? []) if (!seen.has(d)) { seen.add(d); stack.push(d); } }
-  reaches.set(t, seen);
-}
+// Everything reachable from start by following edges.
+const closure = (start, edges) => {
+  const seen = new Set([start]);
+  const stack = [start];
+  while (stack.length > 0) {
+    const x = stack.pop();
+    for (const next of edges.get(x) ?? []) {
+      if (!seen.has(next)) {
+        seen.add(next);
+        stack.push(next);
+      }
+    }
+  }
+  return seen;
+};
 
-const GENERIC = new Set(["README.md", "index.md", "index.html", "LICENSE", "CHANGELOG.md"]);
+const tests = codeFiles.filter((f) => TEST.test(f) && !exclude?.test(f));
+const reaches = new Map(tests.map((t) => [t, closure(t, importsOf)]));
+
+const escapeRegex = (s) => s.replace(REGEX_SPECIAL, "\\$&");
+const BOUNDARY_BEFORE = `[\\s"'${BTICK}/(=,]`;
+const BOUNDARY_AFTER = `[\\s"'${BTICK})?#:]`;
+const named = (name) =>
+  new RegExp(
+    `(?:^|${BOUNDARY_BEFORE})(?:[\\w.@-]+/)*${escapeRegex(name)}(?:$|${BOUNDARY_AFTER})`,
+    "mu"
+  );
+
 const selected = new Set();
-const escape = (s) => s.replace(/[.*+?^\${}()|[\]\\]/g, "\\$&");
-const B = "[\\s\"'" + BT + "/(=,]";
-const E = "[\\s\"'" + BT + ")?#:]";
 for (const c of changed) {
-  const stack = [c]; const dep = new Set([c]);
-  while (stack.length) { const x = stack.pop(); for (const i of importers.get(x) ?? []) if (!dep.has(i)) { dep.add(i); stack.push(i); } }
-  for (const t of tests) if (dep.has(t)) selected.add(t);
-  const bn = path.posix.basename(c);
-  const noext = c.replace(/\.[^./]+$/, "");
-  const res = [new RegExp("(^|" + B + ")" + escape(c) + "($|" + E + ")", "m")];
-  if (CODE.test(c)) res.push(new RegExp("(^|" + B + ")(?:[\\w.@-]+/)*" + escape(bn) + "($|" + E + ")", "m"));
-  else if (bn.length >= 4 && !GENERIC.has(bn)) res.push(new RegExp("(^|" + B + ")(?:[\\w.@-]+/)*" + escape(bn) + "($|" + E + ")", "m"));
+  const dependents = closure(c, importers);
   for (const t of tests) {
-    if (selected.has(t)) continue;
-    for (const m of reaches.get(t)) { const s = text.get(m) ?? ""; if (res.some((re) => re.test(s))) { selected.add(t); break; } }
+    if (dependents.has(t)) {
+      selected.add(t);
+    }
+  }
+  const bn = path.posix.basename(c);
+  const patterns = [named(c)];
+  if (CODE.test(c) || (bn.length >= 4 && !GENERIC.has(bn))) {
+    patterns.push(named(bn));
+  }
+  for (const t of tests) {
+    if (selected.has(t)) {
+      continue;
+    }
+    for (const m of reaches.get(t)) {
+      const s = text.get(m) ?? "";
+      if (patterns.some((re) => re.test(s))) {
+        selected.add(t);
+        break;
+      }
+    }
   }
 }
-console.error("affected: " + changed.length + " changed file(s), " + selected.size + " of " + tests.length + " test file(s)");
-for (const t of [...selected].sort()) console.log(t);
+console.error(
+  `affected: ${changed.length} changed file(s), ${selected.size} of ${tests.length} test file(s)`
+);
+for (const t of [...selected].sort((a, b) => a.localeCompare(b))) {
+  console.log(t);
+}
