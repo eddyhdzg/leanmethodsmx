@@ -31,6 +31,7 @@ const GLOBAL = [
   /(?:^|\/)(?:tsconfig[^/]*\.json|turbo\.jsonc?)$/u,
   /(?:^|\/)(?:vitest|vite|playwright|next|drizzle|wrangler|cloudflare|open-next|paraglide)\.(?:config\.)?(?:ts|mts|js|mjs|cjs|json|jsonc)$/u,
   /^scripts\/ci-affected-tests\.mjs$/u,
+  /^scripts\/(?:ci-affected|ci-test|tz-test)\.sh$/u,
   /(?:^|\/)migrations\//u,
   /(?:^|\/)(?:setup|test-setup|apply-migrations|global-setup)[\w.-]*\.[cm]?[jt]s$/u,
   /(?:^|\/)\.env/u,

@@ -11,7 +11,13 @@ pnpm i18n
 
 full() { pnpm exec vitest run --project worker && bash scripts/tz-test.sh; }
 if [ "${GITHUB_EVENT_NAME:-}" != pull_request ]; then full; exit; fi
-mapfile -t picked < <(node scripts/ci-affected-tests.mjs "${AFFECTED_BASE:-HEAD^1}" --exclude '^e2e/')
+# Fail closed: if the selector fails or prints nothing, run every unit test.
+if ! out=$(node scripts/ci-affected-tests.mjs "${AFFECTED_BASE:-HEAD^1}" --exclude '^e2e/') || [ -z "${out//[[:space:]]/}" ]; then
+  echo "The affected-test selector failed or printed nothing, so every unit test runs."
+  full
+  exit
+fi
+mapfile -t picked <<< "$out"
 if [ "${picked[0]:-}" = ALL ]; then full; exit; fi
 files=()
 for f in "${picked[@]}"; do [ -n "$f" ] && files+=("$f"); done
