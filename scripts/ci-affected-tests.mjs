@@ -30,6 +30,8 @@ const GLOBAL = [
   /(?:^|\/)pnpm-workspace\.yaml$/u,
   /(?:^|\/)(?:tsconfig[^/]*\.json|turbo\.jsonc?)$/u,
   /(?:^|\/)(?:vitest|vite|playwright|next|drizzle|wrangler|cloudflare|open-next|paraglide)\.(?:config\.)?(?:ts|mts|js|mjs|cjs|json|jsonc)$/u,
+  /^\.github\//u,
+  /^scripts\//u,
   /^scripts\/ci-affected-tests\.mjs$/u,
   /^scripts\/(?:ci-affected|ci-test|tz-test)\.sh$/u,
   /(?:^|\/)migrations\//u,
@@ -406,6 +408,18 @@ for (const c of changed) {
         break;
       }
     }
+  }
+}
+// Tests that find their inputs by scanning directories (readdir, glob, a walk) never name the
+// files they check, so a changed or new file there would not select them. Always run them on
+// pull requests, including tests that reach a scanner through an imported helper.
+const SCAN =
+  /\b(?:readdirSync|readdir|opendirSync|opendir|globSync)\s*\(|\bimport\.meta\.glob\b|\bglob(?:Sync)?\s*\(\s*["'`]|from\s*["'](?:fast-glob|glob|tinyglobby|globby)["']|\bfs\.promises\.readdir\s*\(/u;
+const scans = (t) =>
+  [...reaches.get(t)].some((m) => SCAN.test(text.get(m) ?? ""));
+for (const t of tests) {
+  if (scans(t)) {
+    selected.add(t);
   }
 }
 console.error(
