@@ -20,7 +20,7 @@ overrides:
 
 # cf and @cloudflare/vite-plugin are pinned exactly, and
 # @cloudflare/vitest-plugin moves with them: all three use one miniflare
-# (5.20261208.1 for cf 1.1.0, the plugin 2.0.3 and the vitest plugin 1.11.3).
+# (5.20261216.0 for cf 1.2.0, the plugin 2.2.0 and the vitest plugin 1.13.0).
 # cf and the plugin also share @cloudflare/config, build-output-utils and
 # runtime-types. One moved alone can install a second copy of each, and so
 # can cf's caret ranges: after moving them, run `pnpm dedupe` until
