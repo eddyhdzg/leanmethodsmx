@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { englishPath } from "./src/i18n/url-patterns.ts";
 
-// LHCI 0.17 loads this file with require(), so it stays synchronous.
+// LHCI 0.18 loads this file with require(), so it stays synchronous.
 
 // One page per template: home, the consulting hub and its subpage, the
 // training hub, a program, the calendar, the program guide, about, contact,
