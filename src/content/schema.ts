@@ -29,12 +29,12 @@ export const SlugSchema = z
   );
 
 /** A real calendar day, `YYYY-MM-DD` (rejects 2024-02-30). */
-export const CalendarDateSchema = z.iso.date();
+const CalendarDateSchema = z.iso.date();
 
-export const ModalitySchema = z.enum(["online", "in-person", "hybrid"]);
+const ModalitySchema = z.enum(["online", "in-person", "hybrid"]);
 
 /** Site path without the locale prefix: `/`, `/entrenamiento/green-belt`. */
-export const PathSchema = z
+const PathSchema = z
   .string()
   .regex(/^\/(?:[a-z0-9-]+(?:\/[a-z0-9-]+)*)?$/u)
   .refine((path) => !LOCALE_PREFIX.test(path), "drop the locale prefix");
@@ -73,7 +73,7 @@ export const ProgramFileSchema = z.strictObject({
 export const ProgramSchema = ProgramFileSchema.extend({ summary: Text });
 
 /** A figure and its label, as a StatRow shows them: `10,521` Black Belts. */
-export const StatSchema = z.strictObject({ value: Text, label: Text });
+const StatSchema = z.strictObject({ value: Text, label: Text });
 
 /**
  * content/stats.json: a page's figures by page id, edited by hand. Each
@@ -289,7 +289,6 @@ export type Stat = z.infer<typeof StatSchema>;
 export type ProgramMatrixFile = z.infer<typeof ProgramMatrixSchema>;
 /** The table as a page draws it: its levels and phases in one language. */
 export type ProgramMatrix = Omit<ProgramMatrixFile, "en">;
-export type FixSet = z.infer<typeof FixSetSchema>;
 export type Cohort = z.infer<typeof CohortSchema>;
 export type Testimonial = z.infer<typeof TestimonialSchema>;
 export type Contact = z.infer<typeof ContactSchema>;
