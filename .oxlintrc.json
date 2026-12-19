@@ -45,6 +45,17 @@
     // Semantic tokens only (AGENTS.md): no raw palette colors in classes.
     "shadcn/no-raw-colors": "error",
     // Every function at cyclomatic complexity 15 or lower.
-    "complexity": ["error", { "max": 15 }]
+    "complexity": ["error", { "max": 15 }],
+    // AGENTS.md's type rules that Biome leaves open (it already refuses
+    // `any`, `!` and @ts-ignore): no type assertion but `as const`, and no
+    // @ts-expect-error or @ts-nocheck. Narrow with Zod or a type guard.
+    "typescript/consistent-type-assertions": [
+      "error",
+      { "assertionStyle": "never" }
+    ],
+    "typescript/ban-ts-comment": [
+      "error",
+      { "ts-expect-error": true, "ts-ignore": true, "ts-nocheck": true }
+    ]
   }
 }

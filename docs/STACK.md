@@ -57,7 +57,7 @@ form's own code loads the same way (`src/components/lazy-lead-form.tsx`).
 | --------------------------------- | ------------------------------------------------------------------------------------------------- | ------------------------------------------------- |
 | **pnpm 12**                       | Package manager, pinned by `packageManager`. One app, no Turborepo                               | [docs](https://pnpm.io)                           |
 | **Biome, Ultracite**              | Lint and format (`biome.jsonc`). `pnpm lint`, `pnpm check`, `pnpm fix`                            | [docs](https://www.ultracite.ai)                  |
-| **oxlint, @shadcn/lint**          | `pnpm lint:ox`: correctness rules, complexity cap 15, Tailwind class checks (`.oxlintrc.json`)    | [docs](https://oxc.rs)                            |
+| **oxlint, @shadcn/lint**          | `pnpm lint:ox`: correctness rules, complexity cap 15, no `as` or @ts- comments, Tailwind class checks (`.oxlintrc.json`) | [docs](https://oxc.rs)                            |
 | **knip**                          | Dead code and unused dependencies (`pnpm knip`)                                                   | [docs](https://knip.dev)                          |
 | **react-doctor**                  | React diagnostics, a CI gate that fails on warnings; no score upload, no supply-chain lookup     | [docs](https://www.npmjs.com/package/react-doctor) |
 | **TypeScript, Node**              | Types; scripts run on Node 24 directly (`.ts` through Node's type stripping), no runner package  | [docs](https://www.typescriptlang.org)            |
