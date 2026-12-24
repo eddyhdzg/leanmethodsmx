@@ -5,7 +5,8 @@ import {
   useQuery,
 } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { lazy, Suspense, useState } from "react";
+import type { ReactNode } from "react";
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { countryLabel, deviceLabel } from "@/lib/admin-format";
 import type { Range } from "@/lib/admin-range";
@@ -19,11 +20,7 @@ import {
   getAdminTraffic,
 } from "@/server/admin/functions";
 import { ContentCard, Kpi, LeadsCard, TopTable } from "./cards";
-
-// The chart is the heaviest piece and the least urgent: its own chunk.
-const VisitsChart = lazy(() =>
-  import("./visits-chart").then((module) => ({ default: module.VisitsChart }))
-);
+import { VisitsChart, VisitsChartLoading } from "./visits-chart";
 
 const RANGE_LABEL: Record<Range, () => string> = {
   "24h": m.admin_range_24h,
@@ -126,6 +123,40 @@ const Notice = ({ text }: Readonly<{ text: string }>) => (
   </p>
 );
 
+/**
+ * The cards one query fills. Until its first answer they draw themselves with
+ * bars for the data (cards.tsx), and a screen reader hears "Cargando…"; while
+ * the last range's numbers stand in for the next one's, they dim.
+ */
+function QueryBlock({
+  children,
+  className,
+  loading,
+  stale = false,
+}: Readonly<{
+  children: ReactNode;
+  className: string;
+  loading: boolean;
+  stale?: boolean;
+}>) {
+  return (
+    <>
+      {/* Beside the busy block, not in it: a busy one may go unread. */}
+      {loading ? (
+        <p className="sr-only" role="status">
+          {m.admin_loading()}
+        </p>
+      ) : null}
+      <div
+        aria-busy={loading || stale}
+        className={cn(className, stale && "opacity-60")}
+      >
+        {children}
+      </div>
+    </>
+  );
+}
+
 /** The cards: one source (this site's D1) and one window, so visitors never
  * outnumber page views. Never waits for Cloudflare. */
 function Counts({ range }: Readonly<{ range: Range }>) {
@@ -134,40 +165,34 @@ function Counts({ range }: Readonly<{ range: Range }>) {
     queryFn: () => getAdminCounts({ data: { range } }),
     placeholderData: keepPreviousData,
   });
-  if (counts.isPending) {
-    return <Notice text={m.admin_loading()} />;
-  }
   if (counts.isError) {
     return <Notice text={m.admin_error()} />;
   }
-  const { views, visitors, leads } = counts.data;
   return (
-    <div
-      aria-busy={counts.isPlaceholderData}
-      className={cn(
-        "grid grid-cols-1 gap-3 sm:grid-cols-3",
-        counts.isPlaceholderData && "opacity-60"
-      )}
+    <QueryBlock
+      className="grid grid-cols-1 gap-3 sm:grid-cols-3"
+      loading={counts.isPending}
+      stale={counts.isPlaceholderData}
     >
       <Kpi
         label={m.admin_kpi_visitors()}
         missing={m.admin_unavailable()}
         source={m.admin_source_first_party()}
-        value={visitors}
+        value={counts.data?.visitors}
       />
       <Kpi
         label={m.admin_kpi_pageviews()}
         missing={m.admin_unavailable()}
         source={m.admin_source_first_party()}
-        value={views}
+        value={counts.data?.views}
       />
       <Kpi
         label={m.admin_kpi_leads()}
         missing={m.admin_unavailable()}
         source={m.admin_source_leads()}
-        value={leads}
+        value={counts.data?.leads}
       />
-    </div>
+    </QueryBlock>
   );
 }
 
@@ -192,8 +217,9 @@ function Traffic({ range }: Readonly<{ range: Range }>) {
         </p>
       </div>
       <TrafficBody
-        analytics={traffic.data ?? null}
+        analytics={traffic.data}
         failed={traffic.isError}
+        range={range}
         stale={traffic.isPlaceholderData}
       />
     </section>
@@ -203,60 +229,64 @@ function Traffic({ range }: Readonly<{ range: Range }>) {
 function TrafficBody({
   analytics,
   failed,
+  range,
   stale,
 }: Readonly<{
-  analytics: CloudflareAnalytics | null;
+  analytics: CloudflareAnalytics | undefined;
   failed: boolean;
+  range: Range;
   stale: boolean;
 }>) {
   if (failed || analytics?.status === "error") {
     return <Notice text={m.admin_error()} />;
   }
-  if (!analytics) {
-    return <Notice text={m.admin_loading()} />;
-  }
-  if (analytics.status === "not-configured") {
+  if (analytics?.status === "not-configured") {
     return <Notice text={m.admin_not_configured_note()} />;
   }
   return (
-    <div
-      aria-busy={stale}
-      className={cn("flex flex-col gap-3", stale && "opacity-60")}
+    <QueryBlock
+      className="flex flex-col gap-3"
+      loading={!analytics}
+      stale={stale}
     >
-      <Suspense
-        fallback={<div className="border-border h-56 rounded-lg border" />}
-      >
+      {analytics ? (
         <VisitsChart series={analytics.series} unit={analytics.unit} />
-      </Suspense>
+      ) : (
+        <VisitsChartLoading range={range} />
+      )}
+      {/* The site has more pages than a table lists, and a device is a
+          desktop, a phone or a tablet: `expected` is what will come. */}
       <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
         <TopTable
           column={m.admin_col_page()}
+          expected={10}
           metric={m.admin_col_views()}
-          rows={analytics.pages}
+          rows={analytics?.pages}
           title={m.admin_top_pages()}
         />
         <TopTable
           column={m.admin_col_site()}
           metric={m.admin_col_visits()}
-          rows={analytics.referrers}
+          rows={analytics?.referrers}
           title={m.admin_top_referrers()}
         />
         <TopTable
           column={m.admin_col_country()}
           label={countryLabel}
           metric={m.admin_col_views()}
-          rows={analytics.countries}
+          rows={analytics?.countries}
           title={m.admin_top_countries()}
         />
         <TopTable
           column={m.admin_col_device()}
+          expected={3}
           label={deviceLabel}
           metric={m.admin_col_views()}
-          rows={analytics.devices}
+          rows={analytics?.devices}
           title={m.admin_top_devices()}
         />
       </div>
-    </div>
+    </QueryBlock>
   );
 }
 
@@ -265,17 +295,14 @@ function Overview() {
     queryKey: ["admin", "overview"],
     queryFn: () => getAdminOverview(),
   });
-  if (overview.isPending) {
-    return <Notice text={m.admin_loading()} />;
-  }
   if (overview.isError) {
     return <Notice text={m.admin_error()} />;
   }
-  const { leads, content } = overview.data;
+  const { data } = overview;
   return (
-    <>
-      <LeadsCard leads={leads} />
-      {content ? <ContentCard content={content} /> : null}
-    </>
+    <QueryBlock className="flex flex-col gap-6" loading={overview.isPending}>
+      <LeadsCard leads={data?.leads} />
+      {data?.content === null ? null : <ContentCard content={data?.content} />}
+    </QueryBlock>
   );
 }

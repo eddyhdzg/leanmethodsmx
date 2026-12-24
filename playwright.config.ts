@@ -7,8 +7,8 @@ const external = process.env.BASE_URL;
 const PORT = 4173;
 const ci = Boolean(process.env.CI);
 const LIGHTBOX = /lightbox\.spec\.ts$/u;
-/** Sets its own viewports: the phone project would only repeat it. */
-const OWN_VIEWPORTS = /photo-scrim\.spec\.ts$/u;
+/** Set their own viewports: the phone project would only repeat them. */
+const OWN_VIEWPORTS = /(?:photo-scrim|skeletons)\.spec\.ts$/u;
 /** The pull request screenshots, run only by their own projects. */
 const SCREENSHOTS = /screenshots\.spec\.ts$/u;
 // pr-preview.yml's screenshots job sets SCREENSHOT_PATHS; without it the

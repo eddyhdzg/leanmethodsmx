@@ -124,7 +124,9 @@ function RequestForm({ failed }: Readonly<{ failed: boolean }>) {
           ? m.admin_signin_sending()
           : m.admin_signin_submit()}
       </Button>
-      <p aria-live="polite" className="min-h-6 text-sm" role="status">
+      {/* Two lines, as the usual answer takes: the form is centered on the
+          screen, so a taller answer would move all of it. */}
+      <p aria-live="polite" className="min-h-10 text-sm" role="status">
         {notice ? MESSAGE[notice]() : null}
       </p>
     </form>

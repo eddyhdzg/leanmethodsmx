@@ -451,7 +451,9 @@ export function LeadForm({ program }: LeadFormProps) {
         </label>
       </div>
       {SITE_KEY ? (
-        <div className="min-h-[65px]" data-turnstile ref={container} />
+        // The widget's own height. Not a minimum: the line its frame sits on
+        // is 7 px taller, and the button would drop by that once it loads.
+        <div className="h-[65px]" data-turnstile ref={container} />
       ) : null}
       {status.state === "failed" ? (
         <div

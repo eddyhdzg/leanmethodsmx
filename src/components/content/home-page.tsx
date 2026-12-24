@@ -22,16 +22,16 @@ import type { HeroPhoto } from "@/lib/hero-photo";
 import { HTML_LANG } from "@/lib/i18n";
 import { m } from "@/paraglide/messages.js";
 import { ClientLogoBand as ClientLogoBandNow } from "./client-logos";
-import { Inlines as InlinesNow } from "./markdown";
+import { Inlines } from "./markdown";
 import { Testimonials as TestimonialsNow } from "./testimonials";
 
 /**
  * The blocks below the fold. In the browser the client logos' and the
  * testimonials' code loads after the page's own, never on the hero's
  * critical path; the testimonials' only when the Sheet has approved rows:
- * none yet. Markdown's `Inlines` and the date formatting ride in the shared
- * `page` chunk that the hero's first load needs anyway (vite.config.ts), so
- * the lazy import of ./markdown fetches only a facade that points there. The
+ * none yet. The statement's `Inlines` and the date formatting ride in the
+ * shared `page` chunk that the hero's first load needs anyway
+ * (vite.config.ts), so the statement is not one of these blocks. The
  * server renders them at once: a `lazy` block suspends during the prerender,
  * and the HTML then carries it after the footer, hidden until an inline
  * script moves it (e2e/page-layouts.spec.ts fails on that). Start's compiler
@@ -42,19 +42,12 @@ import { Testimonials as TestimonialsNow } from "./testimonials";
 const belowTheFold = createIsomorphicFn()
   .server(() => ({
     ClientLogoBand: ClientLogoBandNow,
-    Inlines: InlinesNow,
     Testimonials: TestimonialsNow,
   }))
   .client(() => ({
     ClientLogoBand: lazy(() =>
       import("./client-logos").then(
         (module) => ({ default: module.ClientLogoBand }),
-        keepPrerendered
-      )
-    ),
-    Inlines: lazy(() =>
-      import("./markdown").then(
-        (module) => ({ default: module.Inlines }),
         keepPrerendered
       )
     ),
@@ -65,7 +58,7 @@ const belowTheFold = createIsomorphicFn()
       )
     ),
   }));
-const { ClientLogoBand, Inlines, Testimonials } = belowTheFold();
+const { ClientLogoBand, Testimonials } = belowTheFold();
 
 /** The methods' photos, in the order content/{es,en}/inicio.md list them. */
 const TILE_PHOTOS = [
@@ -146,9 +139,7 @@ export function HomePage({
             className="font-statement text-statement max-w-4xl text-balance"
             lang={lang}
           >
-            <Suspense fallback={null}>
-              <Inlines nodes={statement} />
-            </Suspense>
+            <Inlines nodes={statement} />
           </p>
         </Band>
       ) : null}

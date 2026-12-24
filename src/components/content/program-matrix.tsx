@@ -51,9 +51,10 @@ const UPRIGHT_ON_PHONE =
  * (upright headers below 640 px) and never scrolls.
  */
 function ProgramMatrixTable({
+  caption,
   className,
   matrix,
-}: Readonly<{ className?: string; matrix: ProgramMatrix }>) {
+}: Readonly<{ caption: string; className?: string; matrix: ProgramMatrix }>) {
   return (
     <table
       className={cn(
@@ -62,7 +63,7 @@ function ProgramMatrixTable({
       )}
     >
       <caption className="text-primary pb-4 text-base font-semibold text-balance">
-        {m.matrix_caption()}
+        {caption}
       </caption>
       <colgroup>
         <col className="w-8" />
@@ -133,9 +134,12 @@ function ProgramMatrixTable({
 }
 
 export type ProgramMatrixBlockProps = Readonly<{
+  caption: string;
   children?: ReactNode;
   locale: Locale;
   matrix: ProgramMatrix;
+  /** The words of the button that opens the original drawing. */
+  original: string;
 }>;
 
 /**
@@ -144,19 +148,25 @@ export type ProgramMatrixBlockProps = Readonly<{
  * it. The drawing's alt text reads the table out, in the text's language.
  */
 export function ProgramMatrixBlock({
+  caption,
   children,
   locale,
   matrix,
+  original,
 }: ProgramMatrixBlockProps) {
   return (
     <div className="flex flex-col items-center gap-8">
-      <ProgramMatrixTable className="max-w-3xl" matrix={matrix} />
+      <ProgramMatrixTable
+        caption={caption}
+        className="max-w-3xl"
+        matrix={matrix}
+      />
       <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-3">
         <ViewImageButton
           alt={m.training_programs_alt({}, { locale })}
           full={programas}
         >
-          {m.matrix_original()}
+          {original}
         </ViewImageButton>
         {children}
       </div>

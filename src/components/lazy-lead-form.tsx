@@ -1,6 +1,7 @@
 import { createIsomorphicFn } from "@tanstack/react-start";
 import type { ComponentType } from "react";
 import { lazy, Suspense, useCallback } from "react";
+import { Skeleton, SkeletonRows, SkeletonText } from "@/components/ui/skeleton";
 import { reloadForStaleChunk } from "@/lib/chunk-reload";
 import { m } from "@/paraglide/messages.js";
 import type { LeadFormProps } from "./lead-form";
@@ -63,6 +64,56 @@ const leadForm = createIsomorphicFn()
   );
 const LeadForm = leadForm();
 
+/** A field's label and its control, a pill unless told otherwise. */
+function FieldSkeleton({
+  control = "h-11 rounded-full",
+}: Readonly<{ control?: string }>) {
+  return (
+    <div className="grid gap-1.5">
+      <div className="text-sm">
+        <SkeletonText className="w-36" />
+      </div>
+      <Skeleton className={control} />
+    </div>
+  );
+}
+
+/**
+ * The form's own boxes (lead-form.tsx) while its code loads, so what follows
+ * it stays put. Only a visit from another page of the site sees it: on a full
+ * load the prerendered form is already there.
+ */
+function LeadFormSkeleton() {
+  return (
+    <div aria-hidden="true" className="grid gap-5">
+      <div className="grid gap-5 sm:grid-cols-2">
+        <SkeletonRows count={6}>
+          <FieldSkeleton />
+        </SkeletonRows>
+      </div>
+      <FieldSkeleton />
+      <FieldSkeleton control="h-34.5 rounded-2xl" />
+      <div className="flex items-start gap-3 text-sm leading-6">
+        <Skeleton className="mt-0.5 size-6 shrink-0" />
+        <div>
+          {/* The consent's own words, unseen: they wrap as the form's do. */}
+          <Skeleton className="inline">
+            <span className="invisible">
+              {m.lead_consent_before()}
+              {m.lead_consent_link()}
+              {m.lead_consent_after()}
+            </span>
+          </Skeleton>
+        </div>
+      </div>
+      {import.meta.env.VITE_TURNSTILE_SITE_KEY?.trim() ? (
+        <Skeleton className="h-[65px]" />
+      ) : null}
+      <Skeleton className="h-12 rounded-full" />
+    </div>
+  );
+}
+
 /**
  * The lead form (brief 04), on the program pages and /contacto, loaded a
  * screen before it scrolls into view. Tab and a link to the form scroll it
@@ -94,7 +145,7 @@ export function LazyLeadForm(props: LeadFormProps) {
 
   return (
     <div ref={watch}>
-      <Suspense fallback={null}>
+      <Suspense fallback={<LeadFormSkeleton />}>
         <LeadForm {...props} />
       </Suspense>
     </div>

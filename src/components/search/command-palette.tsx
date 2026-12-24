@@ -28,6 +28,7 @@ import {
   CommandItem,
   CommandList,
 } from "@/components/ui/command";
+import { Skeleton, SkeletonRows, SkeletonText } from "@/components/ui/skeleton";
 import { normalize, queryTerms } from "@/lib/search/normalize";
 import type { SearchIndex, SearchKind } from "@/lib/search/score";
 import { isSearchIndex, liveDocs, search } from "@/lib/search/score";
@@ -175,6 +176,32 @@ function NoResults() {
   return <CommandEmpty>{m.search_empty()}</CommandEmpty>;
 }
 
+/** The first screen of results while the index loads: a group's heading and
+ * more rows than fit, cut where the list is (CommandList's max-h-72), so the
+ * palette opens at the size it keeps. */
+function ResultsSkeleton() {
+  return (
+    <div aria-hidden="true" className="max-h-72 overflow-hidden p-1">
+      <div className="px-2 py-1.5 text-xs">
+        <SkeletonText className="w-8" />
+      </div>
+      <SkeletonRows count={6}>
+        <div className="flex items-center gap-2 px-2 py-1.5">
+          <Skeleton className="size-4" />
+          <div className="grow">
+            <div className="text-sm">
+              <SkeletonText className="w-36" />
+            </div>
+            <div className="text-xs">
+              <SkeletonText className="w-full" />
+            </div>
+          </div>
+        </div>
+      </SkeletonRows>
+    </div>
+  );
+}
+
 function lightOnServer() {
   return false;
 }
@@ -307,12 +334,12 @@ export function CommandPalette({
             aria-controls always names it. */}
         <Suspense
           fallback={
-            <div
-              aria-live="polite"
-              className="text-muted-foreground py-6 text-center text-sm"
-            >
-              {m.search_loading()}
-            </div>
+            <>
+              <p aria-live="polite" className="sr-only">
+                {m.search_loading()}
+              </p>
+              <ResultsSkeleton />
+            </>
           }
         >
           <NoResults key={attempt} />

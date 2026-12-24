@@ -212,6 +212,30 @@ test("a tap on the image shows it at its natural size, and another fits it again
   await expect(toggle).toHaveAttribute("aria-pressed", "false");
 });
 
+test("the image takes its place before its full-size file comes", async ({
+  page,
+}) => {
+  const trigger = await openPage(page);
+  let release: () => void = () => undefined;
+  const held = new Promise<void>((resolve) => {
+    release = () => resolve();
+  });
+  await page.route("**/*.webp", async (route) => {
+    await held;
+    await route.continue();
+  });
+  await trigger.click();
+  const image = dialog(page).getByRole("img", { name: DIAGRAM });
+  // An image with no size yet counts as hidden.
+  await expect(image).toBeVisible({ timeout: FIRST_OPEN_MS });
+  await expect(image).toHaveJSProperty("complete", false);
+  const place = await image.boundingBox();
+
+  release();
+  await expect(image).toHaveJSProperty("complete", true);
+  expect(await image.boundingBox()).toEqual(place);
+});
+
 test("Ver imagen original opens the program table's MX drawing", async ({
   page,
 }) => {
