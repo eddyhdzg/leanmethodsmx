@@ -406,11 +406,16 @@ test.describe("the search palette", () => {
     await expect(palette(page).getByText(LOADING)).toBeVisible();
     await expect(options).toHaveCount(0);
     await expect(palette(page).getByText(NO_RESULTS)).toHaveCount(0);
+    const height = await palette(page).evaluate((node) => node.clientHeight);
 
     release();
     await expect(options.first()).toBeVisible();
     await expect(palette(page).getByText(LOADING)).toHaveCount(0);
     expect(fetches).toBe(2);
+    // The results took the skeleton's place: the palette never grew.
+    expect(await palette(page).evaluate((node) => node.clientHeight)).toBe(
+      height
+    );
   });
 
   it("loads its code and the index on the first open, not with the page", async ({

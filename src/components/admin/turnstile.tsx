@@ -87,5 +87,6 @@ export function Turnstile({
     };
   }, [siteKey]);
 
-  return <div className="min-h-16" ref={container} />;
+  // The widget's own height, so the button below it never moves.
+  return <div className="h-[65px]" ref={container} />;
 }

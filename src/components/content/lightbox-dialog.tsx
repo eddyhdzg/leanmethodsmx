@@ -72,12 +72,16 @@ export function LightboxDialog({
           >
             <img
               alt={alt}
-              className={cn(
-                "block h-auto max-h-[calc(100dvh-2rem)] w-auto max-w-[calc(100vw-2rem)]",
-                actualSize && "max-h-none max-w-none"
-              )}
+              className="block h-auto max-w-none"
               height={image.height}
               src={image.src}
+              // Fitted from the size the build knows, so the image has its
+              // place before its file comes; `w-auto` would wait for it.
+              style={{
+                width: actualSize
+                  ? image.width
+                  : `min(${image.width}px, 100vw - 2rem, (100dvh - 2rem) * ${image.width / image.height})`,
+              }}
               width={image.width}
             />
           </button>

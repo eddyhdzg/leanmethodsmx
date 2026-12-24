@@ -51,8 +51,8 @@ const OUT_OF_ORDER = /<!--\$[?!]-->|\$R[CX]\(/u;
 /** The scripts a page's HTML loads at once: modulepreloads and scripts. */
 const FIRST_LOAD_JS =
   /<(?:link[^>]*\srel="modulepreload"[^>]*\shref|script[^>]*\ssrc)="(?<src>\/assets\/[^"]+\.js)"/gu;
-/** A class only the program table's code carries (its upright headers). */
-const TABLE_ONLY = "vertical-rl";
+/** A class only the program table's code carries (its levels' labels). */
+const TABLE_ONLY = "text-orientation:upright";
 const WIDTH = /\s(?<width>\d+w)$/u;
 
 /** Every hero's phone set: 390 and 768 px. */
