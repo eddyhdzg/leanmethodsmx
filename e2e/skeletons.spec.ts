@@ -80,3 +80,18 @@ for (const { block, chunk, link, loaded } of BLOCKS) {
     });
   }
 }
+
+// They come at any time, so one that holds no room moves the table above.
+test("/entrenamiento: every photo holds its room before its file comes", async ({
+  page,
+}) => {
+  // Never answered.
+  await page.route("**/assets/*.{avif,webp}", () => undefined);
+  await page.goto("/entrenamiento", { waitUntil: "domcontentloaded" });
+  const photos = page.getByRole("main").locator("picture > img");
+  await expect(photos).not.toHaveCount(0);
+  const flat = await photos.evaluateAll((all) =>
+    all.flatMap((img) => (img.clientHeight > 0 ? [] : [img.outerHTML]))
+  );
+  expect(flat).toEqual([]);
+});

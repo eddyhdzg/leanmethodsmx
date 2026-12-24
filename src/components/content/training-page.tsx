@@ -119,12 +119,14 @@ function Modes({
           />
         ) : null}
         {list?.type === "list" ? (
-          // Two across even on a phone: the online photo is 350 px wide.
+          // Two across even on a phone: the online photo is 350 px wide. No
+          // `items-center` in the cards: it fits a photo to its own width,
+          // which is 0 until its file comes, so it would hold no room.
           <ul className="grid w-full max-w-xl grid-cols-2 gap-4 sm:gap-6">
             {list.items.map((item, index) => {
               const photo = MODE_PHOTOS[index];
               return (
-                <li className="flex flex-col items-center gap-3" key={item.key}>
+                <li className="flex flex-col gap-3" key={item.key}>
                   {photo ? (
                     <ResponsiveImage
                       alt={photo.alt({}, { locale })}
