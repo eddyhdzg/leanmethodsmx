@@ -32,7 +32,7 @@ their installed sources or docs before framework work, never guess an API.
 | `messages/`, `project.inlang/` | Paraglide catalog, one JSON per locale. `src/paraglide/` is generated, not committed |
 | `migrations/`             | D1 migrations from `pnpm db:generate`. The release applies them                         |
 | `e2e/`                    | Playwright + axe, and the PR preview screenshots (`screenshots.spec.ts`)                |
-| `test/`                   | Vitest's workerd setup: the stub Worker and the migration runner. Also the old WordPress URLs, written out by hand, that the unit test and the e2e both walk |
+| `test/`                   | Vitest's workerd setup: the stub Worker and the migration runner. Also the stand-in page component tests draw on with React's client (`stub-page.ts`), and the old WordPress URLs, written out by hand, that the unit test and the e2e both walk |
 | `scripts/`                | Smoke, secrets, observability, preview cleanup, the TZ matrix, the content sync, the search index build, the photo import, the changed pages a PR screenshots, the Claude review, `sop.sh` (Node, CI) |
 | `docs/`                   | `STACK.md`, `ASSETS.md`, runbooks in `sop/`, the architecture drawing                  |
 
