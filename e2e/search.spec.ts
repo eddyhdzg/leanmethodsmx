@@ -13,6 +13,7 @@ const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 const PHONE = { width: 360, height: 740 };
 const DESKTOP = { width: 1280, height: 800 };
 const PALETTE = "Buscar en el sitio";
+const ENGLISH_PALETTE = "Search the site";
 const PALETTE_CHUNK = /\/assets\/command-palette-[\w-]+\.js$/u;
 const INDEX_FILE = /\/search\/es\.json$/u;
 const CONTACTO = /\/contacto$/u;
@@ -38,6 +39,8 @@ const NO_RESULTS = "No encontramos resultados.";
 const CYCLE_MS = 20_000;
 /** The email PUBLIC_CONTACT gave this build (CI's is made up), or null. */
 const PUBLIC_EMAIL = parseBuildEnv(process.env).PUBLIC_CONTACT?.email ?? null;
+/** The English home, on a build that has it (FEATURE_EN). */
+const ENGLISH_HOMES = parseBuildEnv(process.env).FEATURE_EN ? ["/en"] : [];
 
 const Index = z.object({
   locale: z.literal("es"),
@@ -302,6 +305,57 @@ test.describe("the search palette", () => {
       await expect(palette(page)).toBeHidden();
     });
   });
+
+  it("says when nothing matches, and stops once something does", async ({
+    page,
+  }) => {
+    await page.setViewportSize(DESKTOP);
+    await page.goto("/");
+    await openWithKeys(page, "Control+k");
+    const input = page.getByRole("combobox");
+    const options = palette(page).getByRole("option");
+    await expect(options.first()).toBeVisible({ timeout: FIRST_OPEN_MS });
+    await expect(palette(page).getByText(NO_RESULTS)).toHaveCount(0);
+
+    await input.fill("zzzz");
+    await expect(palette(page).getByText(NO_RESULTS)).toBeVisible();
+    await expect(options).toHaveCount(0);
+
+    await input.fill("green");
+    await expect(options.first()).toBeVisible();
+    await expect(palette(page).getByText(NO_RESULTS)).toHaveCount(0);
+  });
+
+  for (const home of ENGLISH_HOMES) {
+    it(`${home}: searches in English, and Enter opens the English page`, async ({
+      page,
+    }) => {
+      await page.setViewportSize(DESKTOP);
+      await page.goto(home);
+      await page.keyboard.press("Control+k");
+      const dialog = page.getByRole("dialog", { name: ENGLISH_PALETTE });
+      await expect(dialog).toBeVisible({ timeout: FIRST_OPEN_MS });
+      const input = page.getByRole("combobox");
+
+      await input.fill("green");
+      await expect(
+        dialog
+          .getByRole("group", { name: "Programs" })
+          .getByRole("option", { name: GREEN_BELT_PROGRAM })
+      ).toBeVisible();
+
+      await input.fill("zzzz");
+      await expect(dialog.getByText("No results found.")).toBeVisible();
+
+      await input.fill("strategic planning");
+      const first = dialog.getByRole("option").first();
+      await expect(first).toContainText("Strategic planning");
+      await expect(first).toHaveAttribute("aria-selected", "true");
+      await page.keyboard.press("Enter");
+      await expect(page).toHaveURL("/en/consulting/strategic-planning");
+      await expect(dialog).toBeHidden();
+    });
+  }
 
   it("is keyboard operable: arrows move, Enter goes, focus comes back", async ({
     page,
