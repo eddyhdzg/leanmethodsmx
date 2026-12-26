@@ -5,6 +5,7 @@ import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Locale } from "@/paraglide/runtime.js";
 import { overwriteGetLocale } from "@/paraglide/runtime.js";
+import { stubPage } from "../../../test/stub-page";
 import { LightboxDialog } from "./lightbox-dialog";
 import { ViewImageButton, ZoomableImage } from "./zoomable-image";
 
@@ -56,65 +57,6 @@ vi.mock("@base-ui/react/dialog", () => ({
   },
 }));
 
-/** An element or a run of text: what React writes, and what a test reads. */
-class StubNode extends EventTarget {
-  readonly #attributes = new Map<string, string>();
-  readonly childNodes: StubNode[] = [];
-  readonly nodeName: string;
-  readonly nodeType = 1;
-  readonly ownerDocument = document;
-  parentElement: StubNode | null = null;
-  readonly style = {};
-  readonly tagName: string;
-  #text = "";
-
-  constructor(name = "div") {
-    super();
-    this.nodeName = name;
-    this.tagName = name;
-  }
-
-  get textContent(): string {
-    return (
-      this.#text + this.childNodes.map((node) => node.textContent).join("")
-    );
-  }
-
-  set textContent(text: string) {
-    this.#text = text;
-  }
-
-  appendChild(node: StubNode) {
-    this.childNodes.push(node);
-    node.parentElement = this;
-  }
-
-  removeChild(node: StubNode) {
-    this.childNodes.splice(this.childNodes.indexOf(node), 1);
-  }
-
-  getAttribute(name: string): string | null {
-    return this.#attributes.get(name) ?? null;
-  }
-
-  /** React hands over `aria-pressed={false}` as it is: the DOM writes "false". */
-  setAttribute(name: string, value: unknown) {
-    this.#attributes.set(name, String(value));
-  }
-
-  /** By tag name only. */
-  querySelectorAll(name: string): StubNode[] {
-    return this.childNodes.flatMap((node) => [
-      ...(node.nodeName === name ? [node] : []),
-      ...node.querySelectorAll(name),
-    ]);
-  }
-
-  querySelector(name: string): StubNode | null {
-    return this.querySelectorAll(name)[0] ?? null;
-  }
-}
-
 const ALT = "Niveles de certificación: Yellow, Green y Black Belt";
 const FULL = { height: 720, src: "/assets/diagrama-960.webp", width: 960 };
 const PICTURE = {
@@ -138,20 +80,7 @@ let page: HTMLDivElement;
 let root: Root;
 
 beforeEach(() => {
-  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
-  vi.stubGlobal("window", globalThis);
-  vi.stubGlobal(
-    "document",
-    Object.assign(new EventTarget(), {
-      createElement: (name: string) => new StubNode(name),
-      createElementNS: (_: string, name: string) => new StubNode(name),
-      createTextNode: (textContent: string) =>
-        Object.assign(new StubNode("#text"), { textContent }),
-    })
-  );
-  vi.stubGlobal("HTMLDivElement", StubNode);
-  vi.stubGlobal("HTMLIFrameElement", vi.fn());
-  page = new HTMLDivElement();
+  page = stubPage();
   root = createRoot(page);
 });
 
