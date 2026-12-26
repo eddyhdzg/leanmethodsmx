@@ -2,6 +2,7 @@ import type { ErrorComponentProps } from "@tanstack/react-router";
 import { useEffect } from "react";
 import { reloadForStaleChunk } from "@/lib/chunk-reload";
 import { m } from "@/paraglide/messages.js";
+import { localizeHref } from "@/paraglide/runtime.js";
 
 /**
  * A route that throws renders this instead of TanStack's English fallback,
@@ -23,7 +24,10 @@ export function RouteError({ error }: ErrorComponentProps) {
         {m.error_title()}
       </h1>
       <p className="text-muted-foreground text-lg">{m.error_body()}</p>
-      <a className="font-ui text-primary underline underline-offset-4" href="/">
+      <a
+        className="font-ui text-primary underline underline-offset-4"
+        href={localizeHref("/")}
+      >
         {m.error_home()}
       </a>
     </div>
