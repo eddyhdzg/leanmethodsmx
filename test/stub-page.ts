@@ -77,6 +77,18 @@ class StubNode extends EventTarget {
   }
 }
 
+/** <html>, down to what `src/lib/theme.ts` asks of it: its classes. */
+function stubDocumentElement() {
+  const classes = new Set<string>();
+  return {
+    classList: {
+      contains: (name: string) => classes.has(name),
+      toggle: (name: string, on: boolean) =>
+        on ? classes.add(name) : classes.delete(name),
+    },
+  };
+}
+
 /** An empty page. The test undoes it with `vi.unstubAllGlobals()`. */
 export function stubPage(): HTMLDivElement {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
@@ -89,6 +101,7 @@ export function stubPage(): HTMLDivElement {
       createElementNS: (_: string, name: string) => new StubNode(name),
       createTextNode: (textContent: string) =>
         Object.assign(new StubNode("#text"), { textContent }),
+      documentElement: stubDocumentElement(),
     })
   );
   vi.stubGlobal("HTMLDivElement", StubNode);
