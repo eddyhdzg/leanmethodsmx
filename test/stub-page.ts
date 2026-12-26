@@ -22,6 +22,8 @@ compiled.splice(0, compiled.length, ...urlPatterns(true));
 class StubNode extends EventTarget {
   readonly #attributes = new Map<string, string>();
   readonly childNodes: StubNode[] = [];
+  /** No focus moves here: a test asks which node was told to take it. */
+  readonly focus = vi.fn();
   readonly nodeName: string;
   readonly nodeType = 1;
   readonly ownerDocument = document;
@@ -75,6 +77,13 @@ class StubNode extends EventTarget {
   querySelector(name: string): StubNode | null {
     return this.querySelectorAll(name)[0] ?? null;
   }
+
+  /** By tag name only. */
+  closest(name: string): StubNode | null {
+    return this.nodeName === name
+      ? this
+      : (this.parentElement?.closest(name) ?? null);
+  }
 }
 
 /** <html>, down to what `src/lib/theme.ts` asks of it: its classes. */
@@ -104,6 +113,7 @@ export function stubPage(): HTMLDivElement {
       documentElement: stubDocumentElement(),
     })
   );
+  vi.stubGlobal("Element", StubNode);
   vi.stubGlobal("HTMLDivElement", StubNode);
   vi.stubGlobal("HTMLIFrameElement", vi.fn());
   return new HTMLDivElement();
