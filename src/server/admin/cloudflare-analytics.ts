@@ -246,7 +246,10 @@ export async function cloudflareAnalytics(
     return value;
   }
   if (cached) {
-    console.warn(`admin analytics: API failed, serving ${cached.fetchedAt}`);
+    console.warn(
+      `admin analytics: serving ${cached.fetchedAt}, the API failed`,
+      value
+    );
     return cached;
   }
   return value;
