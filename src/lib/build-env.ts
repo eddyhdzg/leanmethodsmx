@@ -61,6 +61,10 @@ const BuildEnvSchema = z.object({
   CF_WEB_ANALYTICS_TOKEN: optional(
     z.string().regex(/^[0-9a-f]{32}$/u, "CF_WEB_ANALYTICS_TOKEN is 32 hex")
   ),
+  /** KV namespace id behind /admin's Cloudflare numbers. Unset, no cache. */
+  ADMIN_CACHE_KV_ID: optional(
+    z.string().regex(/^[0-9a-f]{32}$/u, "ADMIN_CACHE_KV_ID is 32 hex")
+  ),
 });
 
 export type BuildEnv = z.infer<typeof BuildEnvSchema>;

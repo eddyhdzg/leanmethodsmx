@@ -101,6 +101,8 @@ jobs:
       PUBLIC_CONTACT: ${{ vars.PUBLIC_CONTACT }}
       # The Web Analytics beacon, production pages only (webAnalyticsToken).
       CF_WEB_ANALYTICS_TOKEN: ${{ vars.CF_WEB_ANALYTICS_TOKEN }}
+      # The KV namespace that caches /admin's Cloudflare numbers.
+      ADMIN_CACHE_KV_ID: ${{ vars.ADMIN_CACHE_KV_ID }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

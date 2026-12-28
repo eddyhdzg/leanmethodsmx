@@ -138,8 +138,8 @@ Git and PRs:
   The account id is pinned there: without it the CLI deploys to whatever
   account the ambient credential belongs to.
 - Optional features stay off until their flag is set: Turnstile
-  (`VITE_TURNSTILE_SITE_KEY`), Email Sending (`CF_SEND_EMAIL=1`), English
-  (`FEATURE_EN=true`, set in `ci.yml`, `pr-preview.yml` and `release.yml`:
+  (`VITE_TURNSTILE_SITE_KEY`), Email Sending (`CF_SEND_EMAIL=1`), the /admin
+  KV cache (`ADMIN_CACHE_KV_ID`), English (`FEATURE_EN=true`, set in `ci.yml`, `pr-preview.yml` and `release.yml`:
   English is on everywhere but a local build without it).
 - Node 24 or newer.
 

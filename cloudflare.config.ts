@@ -65,6 +65,15 @@ const EMAIL = flags.CF_SEND_EMAIL
   : NONE;
 
 /**
+ * /admin's Cloudflare Analytics cache (src/server/admin/
+ * cloudflare-analytics.ts). The binding exists only when ADMIN_CACHE_KV_ID
+ * names a namespace, so no deploy ever auto-provisions one.
+ */
+const ADMIN_CACHE = flags.ADMIN_CACHE_KV_ID
+  ? { ADMIN_CACHE: bindings.kv({ id: flags.ADMIN_CACHE_KV_ID }) }
+  : NONE;
+
+/**
  * /api/lead's first gate (src/server/rate-limit.ts). A namespace id is unique
  * across the ACCOUNT, not the Worker, so these are picked to collide with
  * nothing: 74012 here, 74011 for auth, 5002 for pageviews (eddyhdzg holds 1
@@ -153,8 +162,11 @@ export default defineConfig((ctx) => {
         // A preview never gets the real lead inboxes, only
         // LEAD_TEST_RECIPIENT (leadMailVars in src/lib/build-env.ts).
         ...leadInboxes(preview),
-        // Secrets are production only (see above).
-        ...(preview ? NONE : { ...TURNSTILE, ...ADMIN_SECRETS }),
+        // Secrets are production only (see above). So is the KV cache: a
+        // preview must not write what production's /admin reads.
+        ...(preview
+          ? NONE
+          : { ...TURNSTILE, ...ADMIN_SECRETS, ...ADMIN_CACHE }),
       },
     },
   };

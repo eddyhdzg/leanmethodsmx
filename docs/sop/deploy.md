@@ -39,6 +39,7 @@ General, **Allow GitHub Actions to create and approve pull requests**
 | `LEAD_RECIPIENT`, `LEAD_BCC`  | variable | Production's lead inbox and its backup copy                          | production builds only |
 | `LEAD_TEST_RECIPIENT`         | variable | The only inbox a preview may mail. Unset: previews only log leads    | preview builds only |
 | `CF_WEB_ANALYTICS_TOKEN`      | variable | Web Analytics beacon token (brief 05), `d689373c557c4fa1958f3eaddde29620` | production builds only |
+| `ADMIN_CACHE_KV_ID`           | variable | Id of the KV namespace that caches /admin's Cloudflare numbers ([toggles](#toggles)). Unset: no cache | production builds only |
 | `FEATURE_EN`                  | variable | `true` (English is live, M3). No workflow reads it: `ci.yml`, `pr-preview.yml` and `release.yml` write `"true"` themselves, so a missing or cleared variable never ships the Spanish site alone, and it cannot turn English off ([toggles](#toggles)). Set, it records what ships | none |
 | `PUBLIC_CONTACT`              | variable | The public contact block as JSON (`ContactSchema`: `email`, `telephone` as `+52-81-...`, `address` as a schema.org PostalAddress): the footer, `/contacto` and the Organization JSON-LD. Never in the repo; unset, they leave it out | builds, e2e |
 
@@ -285,6 +286,11 @@ Optional features stay off until their flag is set at build time
 - **Email Sending**: `CF_SEND_EMAIL=1` adds the `EMAIL` binding, allowed to
   send only from `leads@eddyhdzg.com` and `noreply@eddyhdzg.com` (sending is
   enabled on `eddyhdzg.com`).
+- **/admin cache**: `ADMIN_CACHE_KV_ID` set to a KV namespace's id makes
+  production bind it as `ADMIN_CACHE`. /admin's Cloudflare section is then
+  read from it for 5 minutes per range, and for up to a day when Cloudflare's
+  API fails. Create the namespace once (dashboard, Storage & Databases, KV),
+  set the variable, then run the release. Unset, every load asks the API.
 - **English** (on since M3): `FEATURE_EN=true` serves `/en` and every
   page under its translated slug (`src/i18n/url-patterns.ts`), from
   `content/en/`, with the hreflang alternates, the sitemap's English URLs,
@@ -304,9 +310,7 @@ Optional features stay off until their flag is set at build time
   (step 6 above). Add the domain to `AUTH_ALLOWED_HOSTS`
   (`src/server/auth.ts`) and `OWN_HOSTS`
   (`src/server/admin/cloudflare-analytics.ts`), and give it a Web Analytics
-  site. The Cache API that holds /admin's Cloudflare section for 5 minutes
-  only stores on a custom domain, so it starts working then (the cards above
-  it read D1 and never wait for Cloudflare). Point `PRODUCTION_URL`
+  site. Point `PRODUCTION_URL`
   (`src/lib/build-env.ts`) at the domain in the same PR: canonicals, the
   sitemap, llms.txt and the `agent:endpoint` tag follow it. Search moves to
   Cloudflare's Search for Agents

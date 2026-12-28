@@ -3,8 +3,8 @@ import { z } from "zod";
 /**
  * The Worker's runtime env, validated. The generated `Env` type is static (it
  * reads cloudflare.config.ts's type, not the flags), so a binding behind a flag
- * (EMAIL, TURNSTILE_SECRET_KEY, the lead inboxes, the admin secrets) is missing
- * from it. This schema types those as optional and checks the values at
+ * (EMAIL, TURNSTILE_SECRET_KEY, the lead inboxes, the admin secrets,
+ * ADMIN_CACHE) is missing from it. This schema types those as optional and checks the values at
  * runtime.
  */
 function isD1(value: unknown): value is D1Database {
@@ -31,6 +31,17 @@ function isRateLimit(value: unknown): value is RateLimit {
     value !== null &&
     "limit" in value &&
     typeof value.limit === "function"
+  );
+}
+
+function isKv(value: unknown): value is KVNamespace {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "get" in value &&
+    typeof value.get === "function" &&
+    "put" in value &&
+    typeof value.put === "function"
   );
 }
 
@@ -63,6 +74,11 @@ const ServerEnvSchema = z.object({
   // Comma-separated addresses. Only src/lib/roles.ts reads it.
   ADMIN_EMAILS: z.string().optional(),
   CF_ANALYTICS_API_TOKEN: z.string().min(1).optional(),
+  // Production only, with ADMIN_CACHE_KV_ID: /admin's Cloudflare Analytics
+  // (src/server/admin/cloudflare-analytics.ts). Without it, no cache.
+  ADMIN_CACHE: z
+    .custom<KVNamespace>(isKv, "ADMIN_CACHE must be a KV binding")
+    .optional(),
   // Sign-in and redeem's cheap first gate; the strict 10 a minute is a D1
   // count behind it. Optional so the env still parses; production refuses
   // both without it (src/server/rate-limit.ts).

@@ -15,9 +15,10 @@ import {
  * the result is "not-configured" and the API is never called, which is not
  * an error (/admin says the token is missing).
  *
- * Cached 5 minutes per range in the colo's Cache API (the API is rate
- * limited). The Cache API only stores on a custom domain, so on workers.dev
- * every load asks the API until the domain moves (M4).
+ * Cached per range in Workers KV (the API is rate limited; the Cache API
+ * stores nothing on workers.dev). One key holds one answer: fresh for 5
+ * minutes by its `fetchedAt`, then kept for a day as the fallback when the
+ * API fails. Without the ADMIN_CACHE binding every load asks the API.
  */
 const GRAPHQL = "https://api.cloudflare.com/client/v4/graphql";
 const ACCOUNT_ID = "109e7b284e1891b3a16c1a649f5f3143";
@@ -26,7 +27,9 @@ const SITE_TAG = "a7585312fa9049359238dfbe3bf27f40";
 // Referrers from these are our own navigation, not traffic sources.
 const OWN_HOSTS = ["leanmethodsmx.eddyhdzg.workers.dev"];
 const TIMEOUT_MS = 15_000;
-const TTL_S = 300;
+const FRESH_MS = 5 * 60_000;
+// Older than this, an error says more than the numbers do.
+const STALE_TTL_S = 24 * 60 * 60;
 const TOP = 10;
 const CACHE_VERSION = 1;
 
@@ -45,7 +48,7 @@ const AnalyticsSchema = z.object({
   referrers: z.array(RowSchema),
   countries: z.array(RowSchema),
   devices: z.array(RowSchema),
-  fetchedAt: z.string(),
+  fetchedAt: z.iso.datetime(),
 });
 
 type Row = z.infer<typeof RowSchema>;
@@ -188,36 +191,63 @@ async function fetchAnalytics(
 }
 
 const cacheKey = (range: Range) =>
-  new Request(
-    `https://admin-cache.invalid/cloudflare-analytics/v${CACHE_VERSION}/${range}`
-  );
+  `admin:cloudflare-analytics:v${CACHE_VERSION}:${range}`;
+
+/** The stored answer, fresh or stale. A KV failure or a bad value is a miss:
+ * the cache never takes /admin down. */
+async function readCache(
+  cache: KVNamespace | undefined,
+  range: Range
+): Promise<Analytics | null> {
+  try {
+    const stored = await cache?.get(cacheKey(range), "json");
+    return AnalyticsSchema.safeParse(stored).data ?? null;
+  } catch (error) {
+    console.warn("admin analytics cache read failed", String(error));
+    return null;
+  }
+}
+
+async function writeCache(
+  cache: KVNamespace | undefined,
+  range: Range,
+  value: Analytics
+): Promise<void> {
+  try {
+    await cache?.put(cacheKey(range), JSON.stringify(value), {
+      expirationTtl: STALE_TTL_S,
+    });
+  } catch (error) {
+    console.warn("admin analytics cache write failed", String(error));
+  }
+}
 
 export async function cloudflareAnalytics(
   token: string | undefined,
+  cache: KVNamespace | undefined,
   range: Range,
   now: Date = new Date()
 ): Promise<CloudflareAnalytics> {
   if (!token) {
     return { status: "not-configured" };
   }
-  const cache = await caches.open("admin-analytics");
-  const hit = await cache.match(cacheKey(range));
-  const cached = hit ? AnalyticsSchema.safeParse(await hit.json()) : null;
-  if (cached?.success) {
-    return cached.data;
+  const cached = await readCache(cache, range);
+  if (cached && now.getTime() - Date.parse(cached.fetchedAt) < FRESH_MS) {
+    return cached;
   }
-  try {
-    const value = await fetchAnalytics(token, range, now);
-    if (value.status === "ok") {
-      await cache.put(
-        cacheKey(range),
-        Response.json(value, {
-          headers: { "cache-control": `max-age=${TTL_S}` },
-        })
-      );
-    }
+  const value = await fetchAnalytics(token, range, now).catch(
+    (error: unknown): CloudflareAnalytics => ({
+      status: "error",
+      message: String(error),
+    })
+  );
+  if (value.status === "ok") {
+    await writeCache(cache, range, value);
     return value;
-  } catch (error) {
-    return { status: "error", message: String(error) };
   }
+  if (cached) {
+    console.warn(`admin analytics: API failed, serving ${cached.fetchedAt}`);
+    return cached;
+  }
+  return value;
 }
