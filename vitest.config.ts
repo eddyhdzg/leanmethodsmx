@@ -69,7 +69,12 @@ export default defineConfig({
             main: "./test/worker.ts",
             // Never the real database: tests write rows.
             remoteBindings: false,
-            miniflare: { bindings: { TEST_MIGRATIONS: migrations } },
+            miniflare: {
+              bindings: { TEST_MIGRATIONS: migrations },
+              // Behind a flag in cloudflare.config.ts; always on, and local,
+              // here.
+              kvNamespaces: ["ADMIN_CACHE"],
+            },
           }),
         ],
         test: {

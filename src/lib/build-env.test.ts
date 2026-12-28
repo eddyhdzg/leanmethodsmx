@@ -25,6 +25,8 @@ const CONTACT = {
   },
 };
 
+const KV_ID = "0123456789abcdef0123456789abcdef";
+
 const INBOXES = {
   LEAD_RECIPIENT: "leads@example.com",
   LEAD_BCC: "backup@example.com",
@@ -43,6 +45,7 @@ describe("parseBuildEnv", () => {
       LEAD_TEST_RECIPIENT: null,
       PUBLIC_CONTACT: null,
       CF_WEB_ANALYTICS_TOKEN: null,
+      ADMIN_CACHE_KV_ID: null,
     });
   });
 
@@ -56,6 +59,7 @@ describe("parseBuildEnv", () => {
         ...INBOXES,
         PUBLIC_CONTACT: JSON.stringify(CONTACT),
         CF_WEB_ANALYTICS_TOKEN: BEACON_TOKEN,
+        ADMIN_CACHE_KV_ID: KV_ID,
       })
     ).toEqual({
       FEATURE_EN: true,
@@ -65,6 +69,7 @@ describe("parseBuildEnv", () => {
       ...INBOXES,
       PUBLIC_CONTACT: CONTACT,
       CF_WEB_ANALYTICS_TOKEN: BEACON_TOKEN,
+      ADMIN_CACHE_KV_ID: KV_ID,
     });
   });
 
@@ -94,6 +99,7 @@ describe("parseBuildEnv", () => {
     expect(() =>
       parseBuildEnv({ CF_WEB_ANALYTICS_TOKEN: "not-a-token" })
     ).toThrow();
+    expect(() => parseBuildEnv({ ADMIN_CACHE_KV_ID: "admin-cache" })).toThrow();
   });
 });
 

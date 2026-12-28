@@ -1,8 +1,14 @@
+import { env } from "cloudflare:workers";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { parseServerEnv } from "../env";
 import { cloudflareAnalytics } from "./cloudflare-analytics";
 
 const NOW = new Date("2026-11-29T05:30:00.000Z");
 const TOKEN = "analytics-read-token";
+const KV = parseServerEnv(env).ADMIN_CACHE;
+
+const minutesLater = (minutes: number) =>
+  new Date(NOW.getTime() + minutes * 60_000);
 
 const GRAPHQL_BODY = {
   data: {
@@ -47,7 +53,7 @@ afterEach(() => {
 describe("cloudflareAnalytics", () => {
   it("says not configured, and asks nothing, without a token", async () => {
     const fetch = vi.spyOn(globalThis, "fetch");
-    expect(await cloudflareAnalytics(undefined, "7d", NOW)).toEqual({
+    expect(await cloudflareAnalytics(undefined, KV, "7d", NOW)).toEqual({
       status: "not-configured",
     });
     expect(fetch).not.toHaveBeenCalled();
@@ -57,7 +63,7 @@ describe("cloudflareAnalytics", () => {
     const fetch = vi
       .spyOn(globalThis, "fetch")
       .mockResolvedValue(Response.json(GRAPHQL_BODY));
-    const result = await cloudflareAnalytics(TOKEN, "24h", NOW);
+    const result = await cloudflareAnalytics(TOKEN, KV, "24h", NOW);
 
     const [url, init] = fetch.mock.calls[0] ?? [];
     expect(String(url)).toBe("https://api.cloudflare.com/client/v4/graphql");
@@ -95,7 +101,7 @@ describe("cloudflareAnalytics", () => {
 
   it("answers a repeat from the cache for five minutes", async () => {
     const fetch = vi.spyOn(globalThis, "fetch");
-    const result = await cloudflareAnalytics(TOKEN, "24h", NOW);
+    const result = await cloudflareAnalytics(TOKEN, KV, "24h", NOW);
     expect(result.status).toBe("ok");
     expect(fetch).not.toHaveBeenCalled();
   });
@@ -104,7 +110,7 @@ describe("cloudflareAnalytics", () => {
     vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
       Response.json({ data: null, errors: [{ message: "not authorized" }] })
     );
-    expect(await cloudflareAnalytics(TOKEN, "7d", NOW)).toEqual({
+    expect(await cloudflareAnalytics(TOKEN, KV, "7d", NOW)).toEqual({
       status: "error",
       message: "not authorized",
     });
@@ -112,7 +118,7 @@ describe("cloudflareAnalytics", () => {
     vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
       new Response("nope", { status: 401 })
     );
-    expect(await cloudflareAnalytics(TOKEN, "30d", NOW)).toEqual({
+    expect(await cloudflareAnalytics(TOKEN, KV, "30d", NOW)).toEqual({
       status: "error",
       message: "Cloudflare API 401",
     });
@@ -123,8 +129,83 @@ describe("cloudflareAnalytics", () => {
       .spyOn(globalThis, "fetch")
       .mockRejectedValueOnce(new Error("timeout"))
       .mockImplementation(() => Promise.resolve(Response.json(GRAPHQL_BODY)));
-    expect((await cloudflareAnalytics(TOKEN, "7d", NOW)).status).toBe("error");
-    expect((await cloudflareAnalytics(TOKEN, "7d", NOW)).status).toBe("ok");
+    expect((await cloudflareAnalytics(TOKEN, KV, "7d", NOW)).status).toBe(
+      "error"
+    );
+    expect((await cloudflareAnalytics(TOKEN, KV, "7d", NOW)).status).toBe("ok");
+    expect(fetch).toHaveBeenCalledTimes(2);
+  });
+
+  it("asks again after five minutes", async () => {
+    const fetch = vi
+      .spyOn(globalThis, "fetch")
+      .mockImplementation(() => Promise.resolve(Response.json(GRAPHQL_BODY)));
+    await cloudflareAnalytics(TOKEN, KV, "24h", minutesLater(60));
+    await cloudflareAnalytics(TOKEN, KV, "24h", minutesLater(64.9));
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(
+      await cloudflareAnalytics(TOKEN, KV, "24h", minutesLater(65))
+    ).toMatchObject({ fetchedAt: minutesLater(65).toISOString() });
+    expect(fetch).toHaveBeenCalledTimes(2);
+  });
+
+  it("serves the last good numbers when the API fails, whatever the failure", async () => {
+    const warn = vi.spyOn(console, "warn").mockReturnValue();
+    const fetch = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(Response.json(GRAPHQL_BODY));
+    const good = await cloudflareAnalytics(TOKEN, KV, "30d", NOW);
+    expect(good.status).toBe("ok");
+
+    fetch
+      .mockRejectedValueOnce(new Error("timeout"))
+      .mockResolvedValueOnce(new Response("down", { status: 503 }))
+      .mockResolvedValueOnce(
+        Response.json({ data: null, errors: [{ message: "rate limited" }] })
+      );
+    const later = minutesLater(60);
+    expect(await cloudflareAnalytics(TOKEN, KV, "30d", later)).toEqual(good);
+    expect(await cloudflareAnalytics(TOKEN, KV, "30d", later)).toEqual(good);
+    expect(await cloudflareAnalytics(TOKEN, KV, "30d", later)).toEqual(good);
+    expect(fetch).toHaveBeenCalledTimes(4);
+    expect(warn).toHaveBeenCalledTimes(3);
+  });
+
+  it("keeps the stale copy for a day", async () => {
+    const put = vi.fn<KVNamespace["put"]>().mockResolvedValue();
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      Response.json(GRAPHQL_BODY)
+    );
+    const { ADMIN_CACHE } = parseServerEnv({
+      DEPLOY_ENV: "production",
+      DB: env.DB,
+      ADMIN_CACHE: { get: () => Promise.resolve(null), put },
+    });
+    await cloudflareAnalytics(TOKEN, ADMIN_CACHE, "7d", NOW);
+    expect(put).toHaveBeenCalledWith(
+      "admin:cloudflare-analytics:v1:7d",
+      expect.any(String),
+      { expirationTtl: 86_400 }
+    );
+  });
+
+  it("still answers from the API when KV fails or is not bound", async () => {
+    vi.spyOn(console, "warn").mockReturnValue();
+    const fetch = vi
+      .spyOn(globalThis, "fetch")
+      .mockImplementation(() => Promise.resolve(Response.json(GRAPHQL_BODY)));
+    const { ADMIN_CACHE } = parseServerEnv({
+      DEPLOY_ENV: "production",
+      DB: env.DB,
+      ADMIN_CACHE: {
+        get: () => Promise.reject(new Error("KV down")),
+        put: () => Promise.reject(new Error("KV down")),
+      },
+    });
+    const broken = await cloudflareAnalytics(TOKEN, ADMIN_CACHE, "7d", NOW);
+    const unbound = await cloudflareAnalytics(TOKEN, undefined, "7d", NOW);
+    expect(broken.status).toBe("ok");
+    expect(unbound.status).toBe("ok");
     expect(fetch).toHaveBeenCalledTimes(2);
   });
 });

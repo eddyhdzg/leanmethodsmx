@@ -43,7 +43,12 @@ export async function adminTraffic(
   now: Date = new Date()
 ) {
   await requireAdmin(headers, env);
-  return await cloudflareAnalytics(env.CF_ANALYTICS_API_TOKEN, range, now);
+  return await cloudflareAnalytics(
+    env.CF_ANALYTICS_API_TOKEN,
+    env.ADMIN_CACHE,
+    range,
+    now
+  );
 }
 
 /** What does not depend on the range: the latest leads and the content
